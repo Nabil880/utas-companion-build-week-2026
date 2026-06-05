@@ -16,7 +16,13 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
 3. **Paste** Cursor's compact final report into `cursor_implementation_report.md` (AGENTS.md sections 1–5).
 
-4. **Paste** Docker/test output into `optional_test_output.md` when available.
+4. **Collect verification output** (optional but recommended when `apps/` changed):
+
+   ```bash
+   python agent_control/scripts/collect_test_output.py --run agent_control/runs/<run-id> --check --makemigrations-check --tests <targeted_test_label>
+   ```
+
+   Or paste Docker/test output into `optional_test_output.md` manually.
 
 5. **Run review** (recommended daily command):
 
@@ -83,7 +89,7 @@ agent_control/
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A).
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B).
 
 **Not included:** OpenAI/LLM calls, Cursor CLI, Playwright, GitHub Actions, Docker auto-run, Django integration.
 
