@@ -18,14 +18,27 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
 4. **Paste** Docker/test output into `optional_test_output.md` when available.
 
-5. **Collect git context** and **run review**:
+5. **Run review** (recommended daily command):
+
+   ```bash
+   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --print-summary
+   ```
+
+   This collects git context and runs the Phase 0 rule review in one step.
+
+   Options:
+
+   - `--print-summary` — also print `compact_summary.md` to the terminal
+   - `--no-git` — skip git refresh; use existing `git_context.json` / `git_context.md`
+
+   **Advanced / manual two-step flow** (same outputs):
 
    ```bash
    python agent_control/scripts/collect_git_context.py --run agent_control/runs/<run-id>
    python agent_control/scripts/review_run.py --run agent_control/runs/<run-id>
    ```
 
-   `collect_git_context.py` requires `git` on your PATH. If git is unavailable, the script still writes context files with a collection error (exit code 2); restore or hand-edit `git_context.json` when testing offline.
+   Git collection requires `git` on your PATH. If git is unavailable, context files are still written with a collection error (exit code 2); use `--no-git` with hand-edited `git_context.json` when testing offline.
 
 6. **Read outputs**
 
@@ -70,7 +83,7 @@ agent_control/
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`.
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A).
 
 **Not included:** OpenAI/LLM calls, Cursor CLI, Playwright, GitHub Actions, Docker auto-run, Django integration.
 

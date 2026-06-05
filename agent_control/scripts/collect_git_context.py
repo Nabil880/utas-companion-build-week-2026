@@ -10,8 +10,8 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from lib.git_context import collect_git_context, write_git_context
 from lib.paths import resolve_run_dir
+from lib.pipeline import refresh_git_context
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,13 +35,11 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
 
-    ctx = collect_git_context(max_diff_lines=args.max_diff_lines)
-    write_git_context(run_dir, ctx)
+    ctx, exit_code = refresh_git_context(run_dir, max_diff_lines=args.max_diff_lines)
     print(f"Wrote git context to {run_dir / 'git_context.md'}")
     if ctx.collection_error:
         print(f"Warning: {ctx.collection_error}", file=sys.stderr)
-        return 2
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":
