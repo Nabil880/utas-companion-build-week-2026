@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      margin: 24px;
+      color: #111827;
+    }
+    h1, h2 {
+      margin-bottom: 0.35rem;
+    }
+    .muted {
+      color: #4b5563;
+      font-size: 0.95rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid #d1d5db;
+      padding: 0.45rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f3f4f6;
+    }
+    .section {
+      margin-top: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>STUDENT MARKS REPORT</h1>
+  <p class="muted">{{ offering.course.code }} — {{ offering.course.title }}</p>
+  <p class="muted">{{ offering.semester }} · {{ offering.academic_year }} · Generated {{ generated_at|date:"Y-m-d H:i:s" }}</p>
+  <p class="muted">Rounding policy: {{ rounding_policy_label }}</p>
+
+  <div class="section">
+    <h2>Student Final Results</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>S No</th>
+          <th>Sec.No</th>
+          <th>STUDENT ID</th>
+          <th>Student's Name</th>
+          <th>Readiness</th>
+          <th>Final total</th>
+          <th>Final grade</th>
+          <th>Missing required marks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ row.roster_entry.section_number|default:"—" }}</td>
+            <td>{{ row.roster_entry.student_number }}</td>
+            <td>{{ row.roster_entry.student_name }}</td>
+            <td>{{ row.result.readiness_label }}</td>
+            <td>{% if row.result.is_ready %}{{ row.result.final_total }}{% else %}—{% endif %}</td>
+            <td>{{ row.result.final_grade }}</td>
+            <td>{% if row.result.missing_components %}{{ row.result.missing_components|join:", " }}{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Summary Metrics</h2>
+    <table>
+      <tbody>
+        <tr><th>Total registered</th><td>{{ merged_report.manual_totals.total_registered }}</td></tr>
+        <tr><th>Debar = FW</th><td>{{ merged_report.manual_totals.debar_fw }}</td></tr>
+        <tr><th>Absent for final exam</th><td>{{ merged_report.manual_totals.absent_final_exam }}</td></tr>
+        <tr><th>Cheating case</th><td>{{ merged_report.manual_totals.cheating_case }}</td></tr>
+        <tr><th>Withdrawn</th><td>{{ merged_report.manual_totals.withdrawn }}</td></tr>
+        <tr><th>Took final exam</th><td>{{ merged_report.manual_totals.took_final_exam }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Grade Distribution</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Grade</th>
+          <th>Count</th>
+          <th>Percent</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in merged_report.grade_distribution.rows %}
+          <tr>
+            <td>{{ row.grade }}</td>
+            <td>{{ row.count }}</td>
+            <td>{{ row.percent }}</td>
+          </tr>
+        {% endfor %}
+        <tr>
+          <th>Total</th>
+          <th>{{ merged_report.grade_distribution.total_count }}</th>
+          <th>{{ merged_report.grade_distribution.total_percent }}</th>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="section">
+    <h2>Observations</h2>
+    <p>{{ merged_report.narrative.observations|default:"—"|linebreaksbr }}</p>
+  </div>
+
+  <div class="section">
+    <h2>Recommendations</h2>
+    <p>{{ merged_report.narrative.recommendations|default:"—"|linebreaksbr }}</p>
+  </div>
+</body>
+</html>

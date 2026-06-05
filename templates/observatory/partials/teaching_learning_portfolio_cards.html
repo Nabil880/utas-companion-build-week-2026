@@ -1,0 +1,47 @@
+{# Phase AI-8D: T&L portfolio cards for pillar overlay (no page-level heading). #}
+<div class="observatory-tl-portfolio observatory-tl-portfolio--overlay" aria-label="Teaching and Learning evidence portfolio">
+  <p class="observatory-tl-portfolio__intro muted small">
+    Aggregate planning, material delivery, and student-support signals — no individual student records.
+  </p>
+  <div class="observatory-tl-portfolio__grid observatory-tl-portfolio__grid--overlay">
+    {% for section in teaching_learning_portfolio.sections %}
+      <article
+        class="observatory-tl-portfolio-card"
+        aria-labelledby="observatory-tl-overlay-{{ section.key }}-title"
+      >
+        <header class="observatory-tl-portfolio-card__head">
+          <h3 id="observatory-tl-overlay-{{ section.key }}-title" class="observatory-tl-portfolio-card__title">
+            {{ section.title }}
+          </h3>
+          <span
+            class="observatory-tl-portfolio-card__status observatory-tl-portfolio-card__status--{{ section.status_modifier }}"
+          >{{ section.status_label }}</span>
+        </header>
+        <p class="observatory-tl-portfolio-card__meaning muted small">{{ section.short_meaning }}</p>
+        <p class="observatory-tl-portfolio-card__evidence">{{ section.evidence_line }}</p>
+
+        {% if section.priority_points %}
+          <div class="observatory-tl-portfolio-card__block">
+            <h4 class="observatory-tl-portfolio-card__label">Priority signals</h4>
+            <ul class="observatory-tl-portfolio-card__list muted small">
+              {% for point in section.priority_points %}
+                <li>{{ point }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if section.recommended_actions %}
+          <div class="observatory-tl-portfolio-card__block">
+            <h4 class="observatory-tl-portfolio-card__label">Suggested actions</h4>
+            <ul class="observatory-tl-portfolio-card__list observatory-tl-portfolio-card__actions">
+              {% for action in section.recommended_actions %}
+                <li>{{ action }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+</div>

@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% load projection_extras %}
+{% block title %}Projection review · Run #{{ run.pk }}{% endblock %}
+
+{% block content %}
+  <div class="page projection-review-page">
+    <style>
+      .projection-review-page .matrix-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 calc(-1 * var(--space));padding:0 var(--space);border-radius:var(--radius);border:1px solid rgba(57,89,168,.22);}
+      .projection-matrix-table{width:max(100%,720px);border-collapse:collapse;font-size:.82rem;}
+      .projection-matrix-table th,.projection-matrix-table td{padding:.45rem .5rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;white-space:nowrap;}
+      .projection-matrix-table thead th{background:rgba(15,26,48,.92);color:var(--muted);font-weight:700;position:sticky;top:0;z-index:2;}
+      .projection-matrix-table th.meta-col--sticky,.projection-matrix-table td.meta-col--sticky{position:sticky;left:0;z-index:3;box-shadow:4px 0 8px rgba(0,0,0,.12);}
+      .projection-matrix-table thead th.meta-col--sticky{z-index:4;background:rgba(15,26,48,.98);}
+      .projection-matrix-table td.meta-col--sticky{background:rgba(15,26,48,.55);font-weight:600;}
+      .projection-matrix-table td.course-cell{text-align:center;font-weight:700;}
+      .projection-matrix-table tr.row-warn td{background:rgba(246,137,33,.08);}
+      .projection-review-actions{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:var(--space);}
+      .projection-review-filters{display:flex;flex-wrap:wrap;gap:var(--space);align-items:end;margin-bottom:var(--space);}
+      @media print{
+        .projection-review-actions,.projection-review-filters,.page__header a{display:none!important;}
+        .matrix-scroll{overflow:visible;border:none;}
+        .projection-matrix-table thead th{print-color-adjust:exact;-webkit-print-color-adjust:exact;}
+      }
+    </style>
+
+    <div class="page__header">
+      {% if registrar_review_mode %}
+        <p><a href="{% url 'advising_registrar_projection_hub' %}" class="muted">← Registrar inbox</a></p>
+        <h1>Registrar submission review · Run #{{ run.pk }}</h1>
+      {% else %}
+        <p><a href="{% url 'advising_projection_dashboard_run' run_id=run.pk %}" class="muted">← Student-level projection tools</a></p>
+        <h1>Projection review · Run #{{ run.pk }}</h1>
+      {% endif %}
+      <p class="muted">
+        {{ presentation.run_header.advisor_name }} · Target {{ presentation.run_header.target_term }} · {{ presentation.run_header.specialization }}
+        {% if run.policy_version %} · Policy v{{ run.policy_version.version_number }}{% endif %}
+        · {{ presentation.run_header.projection_engine_label|default:projection_engine_label }}
+      </p>
+    </div>
+
+    {% if newer_projection_run %}
+    <section class="card" style="margin-bottom:var(--space-lg);border-color:rgba(246,137,33,.45);background:rgba(246,137,33,.08);">
+      <div class="card__head"><h2>Newer draft available</h2></div>
+      <p style="margin:0;">
+        You are viewing an older projection run. A newer batch exists:
+        <a class="btn btn--primary" href="{% url 'advising_projection_run_review' run_id=newer_projection_run.pk %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">Open run #{{ newer_projection_run.pk }}</a>
+        <span class="muted small">(generated {{ newer_projection_run.generated_at|date:"d M Y, g:i A" }})</span>
+      </p>
+    </section>
+    {% endif %}
+
+    <section class="card" style="margin-bottom:var(--space-lg);border-color:rgba(57,89,168,.30);">
+      {% if active_projection_request %}
+        <div class="card__head"><h2>{% if registrar_review_mode %}Request details{% else %}Registrar request is open{% endif %}</h2><span class="pill">{{ active_projection_request.status }}</span></div>
+        <p style="margin:.2rem 0;"><strong>{{ active_projection_request.title }}</strong></p>
+        <p class="muted small" style="margin:.2rem 0;">
+          Target {{ active_projection_request.target_term_label }}{% if active_projection_request.target_academic_year %} · {{ active_projection_request.target_academic_year }}{% endif %}
+          {% if active_projection_request.target_unit %} · {{ active_projection_request.target_unit }}{% elif active_projection_request.target_department %} · {{ active_projection_request.target_department }}{% endif %}
+          {% if active_projection_request.due_date %} · Due {{ active_projection_request.due_date|date:"d M Y" }}{% endif %}
+        </p>
+        {% if active_projection_request.note %}<p class="muted small" style="margin:.5rem 0 0;">{{ active_projection_request.note }}</p>{% endif %}
+        {% if projection_submission %}
+          <p class="muted small" style="margin:.75rem 0 0;">
+            Submitted as <strong>{{ projection_submission.status }}</strong> on {{ projection_submission.submitted_at|date:"d M Y, g:i A" }}.
+            {% if projection_submission.reviewed_at %} Reviewed {{ projection_submission.reviewed_at|date:"d M Y, g:i A" }}{% if projection_submission.reviewed_by %} by {{ projection_submission.reviewed_by.get_full_name|default:projection_submission.reviewed_by.username }}{% endif %}.{% endif %}
+          </p>
+          {% if projection_submission.return_note %}
+            <div class="card" style="margin-top:var(--space);border-color:rgba(246,137,33,.35);background:rgba(246,137,33,.10);">
+              <strong>Return note:</strong> {{ projection_submission.return_note }}
+            </div>
+          {% endif %}
+          {% if registrar_review_mode %}
+            <p class="muted small" style="margin:.5rem 0 0;">Snapshot {% if projection_submission.snapshot_refreshed_at %}refreshed {{ projection_submission.snapshot_refreshed_at|date:"d M Y, g:i A" }}{% else %}not yet created{% endif %}. Accepted aggregation uses this submission snapshot.</p>
+            {% if projection_submission.status != "ACCEPTED" %}
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space);margin-top:var(--space);">
+                <form method="post" class="form" style="margin:0;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="return_submission">
+                  <label><span class="muted small">Return note</span><textarea name="return_note" rows="3" required placeholder="Explain what the advisor should revise.">{{ projection_submission.return_note }}</textarea></label>
+                  <button type="submit" class="btn btn--secondary">Return for revision</button>
+                </form>
+                <form method="post" style="margin:0;align-self:end;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="accept_submission">
+                  <button type="submit" class="btn btn--primary">Accept submission</button>
+                </form>
+              </div>
+            {% else %}
+              <p class="muted small" style="margin:.75rem 0 0;">Accepted submissions are read-only in this phase.</p>
+            {% endif %}
+          {% elif can_submit_projection %}
+            <form method="post" style="margin-top:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="submit_projection_run">
+              <button type="submit" class="btn btn--primary">Resubmit run to registrar</button>
+            </form>
+          {% endif %}
+        {% elif can_submit_projection %}
+          <form method="post" style="margin-top:var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="submit_projection_run">
+            <button type="submit" class="btn btn--primary">Submit run to registrar</button>
+          </form>
+        {% else %}
+          <p class="muted small" style="margin:.75rem 0 0;">{{ projection_submit_block_reason }}</p>
+        {% endif %}
+      {% else %}
+        <div class="card__head"><h2>No active registrar request</h2></div>
+        <p class="muted" style="margin:0;">Projection drafting remains available. Submission is closed until a matching registrar request opens.</p>
+      {% endif %}
+    </section>
+
+    <section class="card card--accent2" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Run summary</h2>{% if run.stale %}<span class="pill">Stale</span>{% endif %}</div>
+      <div class="advising-summary-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space);">
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.generated_at|date:"d M Y, g:i A" }}</div><div class="muted">Generated</div></article>
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.target_term }}</div><div class="muted">Target term</div></article>
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.projection_engine_label|default:projection_engine_label }}</div><div class="muted">Engine</div></article>
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.curriculum_versions|truncatewords:12 }}</div><div class="muted">Curriculum</div></article>
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.student_count }}</div><div class="muted">Students (filtered)</div></article>
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.total_predictions }}</div><div class="muted">Course predictions</div></article>
+        <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ presentation.run_header.warning_student_count }}</div><div class="muted">Students w/ warnings</div></article>
+      </div>
+    </section>
+
+    <div class="projection-review-actions">
+      <a class="btn btn--primary" href="{% url 'advising_projection_run_registrar_demand' run_id=run.pk %}">Accepted demand summary</a>
+      <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_matrix' run_id=run.pk %}?level={{ filter_level|urlencode }}&status={{ filter_status|urlencode }}{% if filter_warnings_only %}&warnings=1{% endif %}">{% if registrar_review_mode %}Download review matrix PDF{% else %}Download advisor matrix PDF{% endif %}</a>
+      <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_registrar' run_id=run.pk %}">Download registrar summary PDF</a>
+      <span class="muted small">Secondary export:</span>
+      <form method="post" action="{% url 'advising_projection_dashboard_run' run_id=run.pk %}" style="margin:0;display:inline;">{% csrf_token %}<input type="hidden" name="action" value="export_matrix"><button type="submit" class="btn btn--secondary" formnovalidate>Matrix XLSX</button></form>
+    </div>
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Filters</h2></div>
+      <form method="get" class="projection-review-filters">
+        <div>
+          <label for="filter-level">Level contains</label>
+          <input id="filter-level" type="search" name="level" value="{{ filter_level }}" placeholder="e.g. Diploma">
+        </div>
+        <div>
+          <label for="filter-status">Recommendation status</label>
+          <select id="filter-status" name="status">
+            {% for val,label in status_choices %}
+              <option value="{{ val }}" {% if filter_status == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label style="display:flex;align-items:center;gap:.5rem;">
+            <input type="checkbox" name="warnings" value="1" {% if filter_warnings_only %}checked{% endif %}>
+            Warnings only
+          </label>
+        </div>
+        <button type="submit" class="btn btn--secondary">Apply</button>
+      </form>
+      <p class="muted small" style="margin:0;">Showing {{ presentation.filtered_count }} of {{ presentation.total_count }} students in this run.</p>
+    </section>
+
+    <section class="card card--accent2" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Student projections</h2></div>
+      <p class="muted small" style="margin-top:0;">Collapsed rows show ID and name only. Expand for summaries and course sections — edit <strong>Next semester</strong> only; other sections are read-only.</p>
+      <p class="muted small" style="margin-bottom:var(--space);">Showing <strong>{{ student_cards_filtered }}</strong> of <strong>{{ student_cards_total }}</strong> students (same filters as the matrix below).</p>
+      {% for card in student_cards %}
+        <details class="projection-student-card" style="margin-bottom:var(--space);border:1px solid rgba(57,89,168,.22);border-radius:var(--radius);background:rgba(15,26,48,.35);" {% if card.keep_open %}open{% endif %}>
+          <summary style="cursor:pointer;padding:.85rem 1rem;font-weight:700;list-style-position:outside;">
+            {{ card.student.student_id }} · {{ card.student.student_name }}
+          </summary>
+          <div style="padding:var(--space);border-top:1px solid var(--border);">
+            <div class="advising-summary-strip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--space);margin-bottom:var(--space);">
+              <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ card.student.display_academic_level }}</div><div class="muted">Level</div></article>
+              <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ card.student.display_cgpa_text }}</div><div class="muted">CGPA</div></article>
+              <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ card.student.display_level_gpa_text }}</div><div class="muted">Level GPA</div></article>
+              <article class="advising-summary-tile"><div class="advising-summary-tile__value">{% if card.student.display_intake_regime_label %}{{ card.student.display_intake_regime_label }}{% else %}—{% endif %}</div><div class="muted">Intake</div></article>
+              <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ card.student.display_probation_status|truncatechars:28 }}</div><div class="muted">Probation</div></article>
+              <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ card.student.display_english_status }}</div><div class="muted">English</div></article>
+            </div>
+            {% if card.projection.warning_flags_json %}
+              <p class="muted small" style="margin-top:0;">{{ card.projection.warning_flags_json|join:", "|truncatechars:140 }}</p>
+            {% endif %}
+
+            {% if card.mixing_decision.projection_mode %}
+            <div style="margin-bottom:var(--space);padding:.75rem 1rem;border-radius:var(--radius);border:1px solid rgba(57,89,168,.28);background:rgba(57,89,168,.08);font-size:.88rem;">
+              <h3 style="margin:0 0 .5rem;font-size:1rem;">Projection decision</h3>
+              <ul style="margin:0;padding-left:1.2rem;line-height:1.45;">
+                <li><strong>Mode:</strong> {{ card.mixing_decision.projection_mode }}{% if card.mixing_decision.rules_engine_mode %} <span class="muted small">({{ card.mixing_decision.rules_engine_mode }})</span>{% endif %}</li>
+                <li><strong>Current-level obligations (before projection):</strong> {{ card.mixing_decision.current_level_remaining_obligations_before_projection }}</li>
+                <li><strong>Applied cap:</strong> {{ card.mixing_decision.course_count_cap }} courses / {{ card.mixing_decision.credit_cap }} credits</li>
+                {% if card.mixing_decision.projection_mode == "mixing" %}
+                <li><strong>Optimistic Level GPA:</strong> {% if card.mixing_decision.optimistic_level_gpa_for_mixing %}{{ card.mixing_decision.optimistic_level_gpa_for_mixing }}{% else %}—{% endif %} · <strong>Mixing threshold:</strong> {{ card.mixing_decision.mixing_gpa_threshold }}</li>
+                <li><strong>Displayed Level GPA (profile):</strong> {% if card.mixing_decision.displayed_level_gpa %}{{ card.mixing_decision.displayed_level_gpa }}{% else %}—{% endif %}</li>
+                {% endif %}
+                {% if card.mixing_decision.current_registered_assumed_passed and card.mixing_decision.registered_courses_used_for_optimistic_gpa %}
+                <li class="muted small"><strong>Registered courses counted as A for optimistic GPA:</strong> {{ card.mixing_decision.registered_courses_used_for_optimistic_gpa|join:", " }}</li>
+                {% endif %}
+                <li><strong>In this projection:</strong> {{ card.mixing_decision.current_level_projected_count }} current-level · {{ card.mixing_decision.next_level_projected_count }} next-level courses</li>
+              </ul>
+              {% if card.mixing_decision.cap_explanation %}<p style="margin:.5rem 0 0;line-height:1.45;">{{ card.mixing_decision.cap_explanation }}</p>{% endif %}
+            </div>
+            {% endif %}
+
+            <h3 style="margin:var(--space) 0 .5rem;font-size:1rem;">Next semester <span class="muted small">(editable)</span></h3>
+            {% if card.next_semester_items %}
+              <p class="muted small" style="margin:.2rem 0 .5rem;">Total projected credits: <strong>{{ card.projected_total_credits }}</strong></p>
+              <table class="projection-matrix-table" style="margin-bottom:var(--space);">
+                <thead><tr><th>#</th><th>Course</th><th>Credits</th><th>Notes</th><th></th></tr></thead>
+                <tbody>
+                  {% for item in card.next_semester_items %}
+                    <tr>
+                      <td class="muted small">{{ forloop.counter }}</td>
+                      <td><strong>{{ item.course.code }}</strong><br><span class="muted small">{{ item.course.title }}</span>{% if item.manually_added %} <span class="pill" style="font-size:.72rem;">Manual</span>{% endif %}{% if item.run_review_badges %}<br><span class="muted small">{% for t in item.run_review_badges %}<span class="pill" style="font-size:.68rem;margin-top:.25rem;display:inline-block;">{{ t }}</span>{% endfor %}</span>{% endif %}</td>
+                      <td class="muted small">{{ item.credits|default:item.course.credit_hours }}</td>
+                      <td class="muted small">{{ item.review_notes }}</td>
+                      <td>
+                        {% if can_edit_projection_run %}
+                          <form method="post" style="margin:0;display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="review_filters" value="{{ review_filter_query }}">
+                            <input type="hidden" name="open_student" value="{{ card.student.student_id }}">
+                            <input type="hidden" name="action" value="remove_next_semester_course">
+                            <input type="hidden" name="projection_id" value="{{ card.projection.pk }}">
+                            <input type="hidden" name="course_id" value="{{ item.course.pk }}">
+                            <button type="submit" class="btn btn--secondary" style="padding:.35rem .65rem;font-size:.82rem;">Remove</button>
+                          </form>
+                        {% else %}
+                          <span class="muted small">Read-only</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <p class="muted small">No courses in the active next-semester list.</p>
+            {% endif %}
+            {% if can_edit_projection_run %}
+              <form method="post" class="form" style="display:grid;gap:.65rem;max-width:28rem;margin-bottom:var(--space-lg);">
+                {% csrf_token %}
+                <input type="hidden" name="review_filters" value="{{ review_filter_query }}">
+                <input type="hidden" name="open_student" value="{{ card.student.student_id }}">
+                <input type="hidden" name="action" value="add_next_semester_course">
+                <input type="hidden" name="projection_id" value="{{ card.projection.pk }}">
+                {% if card.add_course_form.non_field_errors %}
+                  <div class="errornote">{{ card.add_course_form.non_field_errors }}</div>
+                {% endif %}
+                <label><span class="muted small">{{ card.add_course_form.course.label }}</span>{{ card.add_course_form.course }}{% if card.add_course_form.course.errors %}<div class="errornote">{{ card.add_course_form.course.errors }}</div>{% endif %}</label>
+                <label><span class="muted small">{{ card.add_course_form.override_reason.label }}</span>{{ card.add_course_form.override_reason }}{% if card.add_course_form.override_reason.errors %}<div class="errornote">{{ card.add_course_form.override_reason.errors }}</div>{% endif %}</label>
+                <button type="submit" class="btn btn--secondary">Add course</button>
+              </form>
+            {% else %}
+              <p class="muted small" style="margin-bottom:var(--space-lg);">This submitted run is read-only.</p>
+            {% endif %}
+
+            <h3 style="margin:var(--space) 0 .5rem;font-size:1rem;">Not done <span class="muted small">(current level, read-only)</span></h3>
+            {% if card.not_done_rows %}
+              <ul class="muted small" style="margin:0 0 var(--space-lg) 1rem;">
+                {% for row in card.not_done_rows %}
+                  <li><strong>{{ row.code }}</strong> — {{ row.title }}{% if row.requirement_type_label %} · {{ row.requirement_type_label }}{% endif %}{% if row.planned_only %} <span class="muted">(plan-only)</span>{% endif %}{% if row.not_projectable_reason %}<br><span class="muted">{{ row.not_projectable_reason }}</span>{% endif %}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="muted small" style="margin-bottom:var(--space-lg);">—</p>
+            {% endif %}
+
+            <h3 style="margin:var(--space) 0 .5rem;font-size:1rem;">Blocked / deferred <span class="muted small">(from engine, read-only)</span></h3>
+            {% if card.blocked_deferred_rows %}
+              <ul class="muted small" style="margin:0 0 var(--space-lg) 1rem;">
+                {% for ex in card.blocked_deferred_rows %}
+                  <li>
+                    <strong>{{ ex.course_code }}</strong>
+                    {% if ex.course_title %} — {{ ex.course_title }}{% endif %}
+                    · {% if ex.presentation_reason_title %}{{ ex.presentation_reason_title }}{% else %}{{ ex.reason_code }}{% endif %}
+                    {% if ex.presentation_reason_detail %}
+                      <br><span class="muted">{{ ex.presentation_reason_detail }}</span>
+                    {% elif ex.reason_text %}
+                      <br><span class="muted">{{ ex.reason_text }}</span>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="muted small" style="margin-bottom:var(--space-lg);">—</p>
+            {% endif %}
+
+            {% if card.elective_optional_rows %}
+            <h3 style="margin:var(--space) 0 .5rem;font-size:1rem;">Elective alternatives <span class="muted small">(optional)</span></h3>
+              <ul class="muted small" style="margin:0 0 var(--space-lg) 1rem;">
+                {% for row in card.elective_optional_rows %}
+                  <li><strong>{{ row.code }}</strong> — {{ row.title }}{% if row.requirement_type_label %} · {{ row.requirement_type_label }}{% elif row.rules_bucket %} · {{ row.rules_bucket }}{% endif %} <span class="muted">(not required)</span></li>
+                {% endfor %}
+              </ul>
+            {% endif %}
+
+            <h3 style="margin:var(--space) 0 .5rem;font-size:1rem;">Registered <span class="muted small">(timetable, read-only)</span></h3>
+            {% if card.registered_rows %}
+              <ul class="muted small" style="margin:0 0 var(--space-lg) 1rem;">
+                {% for row in card.registered_rows %}
+                  <li><strong>{{ row.course_code }}</strong> — {{ row.course_title|default:"—" }}{% if row.course_type_label %} · {{ row.course_type_label }}{% endif %} {% if row.section %}· sec {{ row.section }}{% endif %}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="muted small" style="margin-bottom:var(--space-lg);">—</p>
+            {% endif %}
+
+            <h3 style="margin:var(--space) 0 .5rem;font-size:1rem;">Passed <span class="muted small">(current level, read-only)</span></h3>
+            {% if card.passed_level_rows %}
+              <ul class="muted small" style="margin:0 0 var(--space-lg) 1rem;">
+                {% for row in card.passed_level_rows %}
+                  <li><strong>{{ row.code }}</strong> — {{ row.title }}{% if row.requirement_type_label %} · {{ row.requirement_type_label }}{% endif %}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              <p class="muted small" style="margin-bottom:var(--space-lg);">—</p>
+            {% endif %}
+
+            <details style="margin-top:var(--space);">
+              <summary class="muted small" style="cursor:pointer;">Original engine output &amp; advisor changes</summary>
+              <div style="margin-top:.75rem;">
+                <p class="muted small" style="margin:0 0 .35rem;">
+                  <strong>Engine output (snapshot at generation):</strong>
+                  {% if card.engine_predicted_codes %}{{ card.engine_predicted_codes|join:", " }}{% else %}—{% endif %}
+                </p>
+                <p class="muted small" style="margin:0 0 .75rem;">This list is the raw {{ projection_engine_label }} output stored when run #{{ run.pk }} was generated. Use <strong>Next semester</strong> above for the active editable list.</p>
+                {% if card.removed_generated_items %}
+                  <p class="muted small" style="margin:0 0 .35rem;"><strong>Removed from active list (rows retained):</strong></p>
+                  <ul class="muted small">
+                    {% for item in card.removed_generated_items %}
+                      <li>{{ item.course.code }} · {{ item.reason_text|truncatechars:80 }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+                {% if card.override_logs %}
+                  <p class="muted small" style="margin:.75rem 0 .35rem;"><strong>Override log:</strong></p>
+                  <ul class="muted small">
+                    {% for log in card.override_logs %}
+                      <li>{{ log.created_at|date:"d M Y H:i" }} — {{ log.get_action_display }}{% if log.course %} {{ log.course.code }}{% endif %}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+              </div>
+            </details>
+          </div>
+        </details>
+      {% empty %}
+        <p class="muted">No students in this run.</p>
+      {% endfor %}
+    </section>
+
+    <section class="card">
+      <div class="card__head"><h2>Student × course matrix</h2></div>
+      <div class="matrix-scroll">
+        <table class="projection-matrix-table">
+          <thead>
+            <tr>
+              {% for col in presentation.metadata_columns %}
+                <th class="meta-col{% if forloop.first %} meta-col--sticky{% endif %}">{{ col.label }}</th>
+              {% endfor %}
+              {% for col in presentation.course_columns %}
+                <th title="{{ col.label }}">{{ col.key }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in presentation.rows %}
+              <tr class="{% if row.has_warning %}row-warn{% endif %}">
+                {% for col in presentation.metadata_columns %}
+                  {% if col.key == "student_detail_link" %}
+                    <td class="meta-col"><a href="{{ row|dict_get:col.key }}">Open detail</a></td>
+                  {% else %}
+                    <td class="meta-col{% if forloop.first %} meta-col--sticky{% endif %}">{{ row|dict_get:col.key }}</td>
+                  {% endif %}
+                {% endfor %}
+                {% for col in presentation.course_columns %}
+                  <td class="course-cell">{% if row|dict_get:col.key == "✓" %}✓{% else %}·{% endif %}</td>
+                {% endfor %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="{{ presentation.all_columns|length }}">No rows match the current filters.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}

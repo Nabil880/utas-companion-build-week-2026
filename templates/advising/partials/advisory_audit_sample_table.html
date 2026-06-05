@@ -1,0 +1,48 @@
+{% if samples %}
+  <div class="advisory-audit-sample-wrap" style="overflow-x:auto;">
+    <table class="projection-course-table advisory-audit-sample-table" style="width:100%;border-collapse:collapse;min-width:960px;">
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Level</th>
+          <th>A Transcript</th>
+          <th>B Projection</th>
+          <th>C My Advisee</th>
+          <th>D Timetable</th>
+          <th>E SPS return</th>
+          <th>F Mapping</th>
+          <th>G Withdrawal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in samples %}
+          {% with s=row.sample %}
+          <tr>
+            <td class="advisory-audit-check-cell">
+              <strong>{{ s.student_id }}</strong>
+              <p class="muted small" style="margin:.25rem 0 0;">{{ s.student_name }}</p>
+              {% if s.stratification_tags %}
+                <p class="muted small" style="margin:.15rem 0 0;">{{ s.stratification_tags|join:", " }}</p>
+              {% endif %}
+              {% if row.can_edit_sample and run and advisor_row %}
+                <p style="margin:.35rem 0 0;">
+                  <a class="btn btn--secondary" style="font-size:.82rem;padding:.2rem .55rem;" href="{% url 'advising_advisory_audit_edit_sample' run_id=run.pk advisor_row_id=advisor_row.pk sample_id=s.pk %}">Edit</a>
+                </p>
+              {% endif %}
+            </td>
+            <td class="advisory-audit-check-cell">{{ s.academic_level|default:"—" }}</td>
+            {% for chk in row.checks %}
+              <td class="advisory-audit-check-cell">
+                <span class="pill">{{ chk.value|default:"—" }}</span>
+                {% if chk.remark %}
+                  <p class="muted small aa-check-remark">{{ chk.remark }}</p>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}

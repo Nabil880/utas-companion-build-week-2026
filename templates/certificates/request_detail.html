@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}{{ certificate_request.reference_number|default:"Certificate request" }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <div style="display:flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;">
+        <h1 style="margin: 0;">{{ certificate_request.reference_number|default:"Certificate request" }}</h1>
+        <span class="badge badge--{{ certificate_request.status|lower }}">{{ certificate_request.get_status_display }}</span>
+      </div>
+      <p class="muted" style="margin-bottom: 0.75rem;">Unit (snapshot): {{ certificate_request.unit_snapshot|default:"—" }} · Department (snapshot): {{ certificate_request.department_snapshot|default:"—" }}</p>
+
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: var(--space-md);">
+        <a class="btn" href="{% url 'certificates:list' %}">Back to list</a>
+        {% if can_edit %}<a class="btn btn--primary" href="{% url 'certificates:edit' certificate_request.pk %}">{% if certificate_request.status == 'RETURNED_BY_HOU' or certificate_request.status == 'RETURNED_BY_HOD' %}Edit and resubmit{% else %}Edit draft{% endif %}</a>{% endif %}
+        {% if can_submit %}
+          <form method="post" action="{% url 'certificates:submit' certificate_request.pk %}" style="display: inline;">
+            {% csrf_token %}
+            <button class="btn btn--primary" type="submit">Submit to Head of Unit</button>
+          </form>
+        {% endif %}
+        {% if has_preview_docx and can_preview_docx %}
+          <a class="btn" href="{% url 'certificates:preview_docx_download' certificate_request.pk %}">Download preview (Word)</a>
+        {% endif %}
+        {% if certificate_request.status == 'COMPLETED' and has_final_docx and can_final_docx %}
+          <a class="btn" href="{% url 'certificates:final_docx_download' certificate_request.pk %}">Download final (Word)</a>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if request.user.is_superuser %}
+      {% if show_hou_review or show_hod_review %}
+      <section class="card card--narrow" style="margin-bottom: var(--space-lg); border-left: 3px solid var(--color-accent, #2563eb);">
+        <p class="muted small" style="margin:0;">You are signed in as superuser. Review actions bypass unit and department checks for support; actions are logged.</p>
+      </section>
+      {% endif %}
+    {% endif %}
+
+    {% if certificate_request.status == 'COMPLETED' %}
+      <section class="card card--narrow" style="margin-bottom: var(--space-lg);">
+        <p class="muted small" style="margin:0;">This request is complete.{% if certificate_request.completed_at %} Completed {{ certificate_request.completed_at|date:"d M Y, g:i A" }}.{% endif %} Generate or download the final Word certificate below when needed.</p>
+      </section>
+    {% endif %}
+
+    {% if show_hou_review %}
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Head of Unit review</h2></div>
+        <p class="muted small">Approve to forward to the Head of Department, or return to the requester with remarks.</p>
+        <form method="post" action="{% url 'certificates:hou_approve' certificate_request.pk %}" style="margin-bottom: var(--space-md);">
+          {% csrf_token %}
+          <button class="btn btn--primary" type="submit">Approve (forward to Head of Department)</button>
+        </form>
+        <form method="post" action="{% url 'certificates:hou_return' certificate_request.pk %}" class="form">
+          {% csrf_token %}
+          <div class="form__group">
+            <label for="hou-return-remarks">Return remarks (required)</label>
+            <textarea id="hou-return-remarks" name="remarks" rows="4" class="form__input" style="width:100%;max-width:100%;" required placeholder="Explain what needs to change…"></textarea>
+          </div>
+          <button class="btn" type="submit">Return to requester</button>
+        </form>
+      </section>
+    {% endif %}
+
+    {% if show_hod_review %}
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Head of Department review</h2></div>
+        <p class="muted small">Approve to complete the request, or return to the requester with remarks.</p>
+        <form method="post" action="{% url 'certificates:hod_approve' certificate_request.pk %}" style="margin-bottom: var(--space-md);">
+          {% csrf_token %}
+          <button class="btn btn--primary" type="submit">Approve (complete)</button>
+        </form>
+        <form method="post" action="{% url 'certificates:hod_return' certificate_request.pk %}" class="form">
+          {% csrf_token %}
+          <div class="form__group">
+            <label for="hod-return-remarks">Return remarks (required)</label>
+            <textarea id="hod-return-remarks" name="remarks" rows="4" class="form__input" style="width:100%;max-width:100%;" required placeholder="Explain what needs to change…"></textarea>
+          </div>
+          <button class="btn" type="submit">Return to requester</button>
+        </form>
+      </section>
+    {% endif %}
+
+    {% if show_review_section %}
+      <section class="card card--narrow" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Review record</h2></div>
+        <dl class="detail-list muted small" style="display: grid; gap: 0.35rem 1rem;">
+          {% if certificate_request.hou_reviewer or certificate_request.hou_approved_at %}
+            <dt>Head of Unit</dt>
+            <dd>{% if certificate_request.hou_reviewer %}{{ certificate_request.hou_reviewer.get_full_name|default:certificate_request.hou_reviewer.username }}{% endif %}{% if certificate_request.hou_approved_at %}{% if certificate_request.hou_reviewer %} · {% endif %}{{ certificate_request.hou_approved_at|date:"d M Y, g:i A" }}{% endif %}</dd>
+          {% endif %}
+          {% if certificate_request.hod_reviewer or certificate_request.hod_approved_at %}
+            <dt>Head of Department</dt>
+            <dd>{% if certificate_request.hod_reviewer %}{{ certificate_request.hod_reviewer.get_full_name|default:certificate_request.hod_reviewer.username }}{% endif %}{% if certificate_request.hod_approved_at %}{% if certificate_request.hod_reviewer %} · {% endif %}{{ certificate_request.hod_approved_at|date:"d M Y, g:i A" }}{% endif %}</dd>
+          {% endif %}
+          {% if certificate_request.completed_at %}
+            <dt>Completed</dt>
+            <dd>{{ certificate_request.completed_at|date:"d M Y, g:i A" }}</dd>
+          {% endif %}
+        </dl>
+      </section>
+    {% endif %}
+
+    {% if can_preview_docx or can_final_docx or has_preview_docx or has_final_docx %}
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Certificate document (Word)</h2></div>
+        {% if certificate_template_unavailable %}
+          <p class="muted">Certificate template is not available yet. Please contact the system administrator.</p>
+          {% if has_preview_docx and can_preview_docx %}
+            <p style="margin-bottom: var(--space-md); margin-top: var(--space-md);">
+              <a class="btn" href="{% url 'certificates:preview_docx_download' certificate_request.pk %}">Download preview</a>
+            </p>
+          {% endif %}
+          {% if certificate_request.status == 'COMPLETED' and has_final_docx and can_final_docx %}
+            <p>
+              <a class="btn" href="{% url 'certificates:final_docx_download' certificate_request.pk %}">Download final certificate</a>
+            </p>
+          {% endif %}
+        {% else %}
+          <p class="muted small">Uses the approved department .docx templates stored on the server. Download is available after you generate a file.</p>
+          {% if can_preview_docx %}
+            <form method="post" action="{% url 'certificates:preview_docx_generate' certificate_request.pk %}" style="margin-bottom: var(--space-md);">
+              {% csrf_token %}
+              <button class="btn btn--primary" type="submit">Generate preview</button>
+            </form>
+          {% endif %}
+          {% if has_preview_docx and can_preview_docx %}
+            <p style="margin-bottom: var(--space-md);">
+              <a class="btn" href="{% url 'certificates:preview_docx_download' certificate_request.pk %}">Download preview</a>
+            </p>
+          {% endif %}
+          {% if certificate_request.status == 'COMPLETED' %}
+            {% if can_final_docx %}
+              <form method="post" action="{% url 'certificates:final_docx_generate' certificate_request.pk %}" style="margin-bottom: var(--space-md);">
+                {% csrf_token %}
+                <button class="btn btn--primary" type="submit">Generate final certificate</button>
+              </form>
+            {% endif %}
+            {% if has_final_docx and can_final_docx %}
+              <p>
+                <a class="btn" href="{% url 'certificates:final_docx_download' certificate_request.pk %}">Download final certificate</a>
+              </p>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      </section>
+    {% endif %}
+
+    <div class="grid" style="display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: var(--space-lg);">
+      <section class="card">
+        <div class="card__head"><h2>Certificate</h2></div>
+        <div class="cert-detail-tiles">
+          {% include "certificates/partials/detail_tile.html" with label="Type" value=certificate_request.get_certificate_type_display only %}
+          {% include "certificates/partials/detail_tile.html" with label="Category" value=certificate_request.get_category_display only %}
+          {% include "certificates/partials/detail_tile.html" with label="Status" value=certificate_request.get_status_display only %}
+        </div>
+      </section>
+
+      {% if has_event_activity_section %}
+        <section class="card">
+          <div class="card__head"><h2>Event & activity</h2></div>
+          <div class="cert-detail-tiles">
+            {% if certificate_request.event_name %}
+              {% include "certificates/partials/detail_tile.html" with label="Event name" value=certificate_request.event_name only %}
+            {% endif %}
+            {% if certificate_request.event_date %}
+              {% include "certificates/partials/detail_tile.html" with label="Event date" value=certificate_request.event_date|date:"d M Y" only %}
+            {% endif %}
+            {% if certificate_request.certificate_date %}
+              {% include "certificates/partials/detail_tile.html" with label="Certificate date" value=certificate_request.certificate_date|date:"d M Y" only %}
+            {% endif %}
+            {% if certificate_request.lecture_or_topic_title %}
+              {% include "certificates/partials/detail_tile.html" with label="Lecture or topic" value=certificate_request.lecture_or_topic_title only %}
+            {% endif %}
+            {% if certificate_request.activity_type %}
+              {% include "certificates/partials/detail_tile.html" with label=activity_type_label value=certificate_request.activity_type only %}
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
+
+      {% if has_academic_section %}
+        <section class="card">
+          <div class="card__head"><h2>Academic & project</h2></div>
+          <div class="cert-detail-tiles">
+            {% if certificate_request.academic_year %}
+              {% include "certificates/partials/detail_tile.html" with label="Academic year" value=certificate_request.academic_year only %}
+            {% endif %}
+            {% if certificate_request.semester %}
+              {% include "certificates/partials/detail_tile.html" with label="Semester" value=certificate_request.get_semester_display only %}
+            {% endif %}
+            {% if certificate_request.academic_level %}
+              {% include "certificates/partials/detail_tile.html" with label="Academic level" value=certificate_request.get_academic_level_display only %}
+            {% endif %}
+            {% if certificate_request.specialization %}
+              {% include "certificates/partials/detail_tile.html" with label="Specialisation" value=certificate_request.specialization only %}
+            {% endif %}
+            {% if certificate_request.project_title %}
+              {% include "certificates/partials/detail_tile.html" with label="Project title" value=certificate_request.project_title only %}
+            {% endif %}
+          </div>
+        </section>
+      {% endif %}
+
+      {% if has_org_section %}
+        <section class="card">
+          <div class="card__head"><h2>Organisation</h2></div>
+          <div class="cert-detail-tiles">
+            {% include "certificates/partials/detail_tile.html" with label="External organisation" value=certificate_request.external_organization only %}
+          </div>
+        </section>
+      {% endif %}
+
+      {% if has_evidence_section %}
+        <section class="card">
+          <div class="card__head"><h2>Evidence</h2></div>
+          <div class="cert-detail-tiles">
+            <div class="cert-detail-tile">
+              <div class="cert-detail-tile__label">Supporting evidence</div>
+              <div class="cert-detail-tile__value"><a href="{{ certificate_request.supporting_evidence.url }}">Download</a></div>
+            </div>
+          </div>
+        </section>
+      {% endif %}
+    </div>
+
+    <section class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Recipients</h2></div>
+      {% if certificate_request.recipients.count %}
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                {% if recipient_cols.show_type %}<th>Type</th>{% endif %}
+                {% if recipient_cols.show_title %}<th>Title</th>{% endif %}
+                {% if recipient_cols.show_designation %}<th>Designation</th>{% endif %}
+                {% if recipient_cols.show_organization %}<th>Organisation</th>{% endif %}
+                {% if recipient_cols.show_pronoun %}<th>Pronouns</th>{% endif %}
+                {% if recipient_cols.show_role %}<th>Role in activity</th>{% endif %}
+                {% if recipient_cols.show_display_order %}<th>Order</th>{% endif %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in certificate_request.recipients.all %}
+                <tr>
+                  <td>{{ r.full_name }}</td>
+                  {% if recipient_cols.show_type %}<td>{{ r.get_recipient_type_display }}</td>{% endif %}
+                  {% if recipient_cols.show_title %}<td>{{ r.get_title_prefix_display }}</td>{% endif %}
+                  {% if recipient_cols.show_designation %}<td>{{ r.designation }}</td>{% endif %}
+                  {% if recipient_cols.show_organization %}<td>{{ r.organization }}</td>{% endif %}
+                  {% if recipient_cols.show_pronoun %}<td>{{ r.get_pronoun_style_display }}</td>{% endif %}
+                  {% if recipient_cols.show_role %}<td>{{ r.role_in_activity }}</td>{% endif %}
+                  {% if recipient_cols.show_display_order %}<td>{{ r.display_order }}</td>{% endif %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No recipients recorded.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

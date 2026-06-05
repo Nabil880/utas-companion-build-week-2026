@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}New Exam Moderation · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>New Exam Moderation</h1>
+      {% if user.is_superuser %}
+      <p class="muted">Start an exam moderation request from a course in the catalog or an existing CDP document.</p>
+      {% else %}
+      <p class="muted">Select one of your <strong>approved</strong> CDPs to start a moderation draft. You must have an approved CDP for that course first.</p>
+      {% endif %}
+    </div>
+
+    <div class="card card--narrow">
+      <form method="post" class="form" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="form__errors">
+            {% for err in form.non_field_errors %}
+              <li>{{ err }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+
+        {% if user.is_superuser %}
+        <div class="form__group">
+          <label for="{{ form.source_type.id_for_label }}">Source</label>
+          {{ form.source_type }}
+        </div>
+
+        <div class="form__group">
+          <label for="{{ form.source_course.id_for_label }}">Course (from database)</label>
+          {{ form.source_course }}
+        </div>
+
+        <div class="form__group">
+          <label for="{{ form.cdp_file.id_for_label }}">Or upload CDP document (.docx)</label>
+          {{ form.cdp_file }}
+        </div>
+        {% else %}
+        <div class="form__group">
+          <label for="{{ form.source_approved_cdp.id_for_label }}">{{ form.source_approved_cdp.label }}</label>
+          {{ form.source_approved_cdp }}
+          <p class="muted small" style="margin-top: 0.5rem;">Only CDPs you own and that are approved appear here.</p>
+        </div>
+        {% endif %}
+
+        <div class="form__group">
+          <label for="{{ form.number_of_students_enrolled.id_for_label }}">Number of enrolled students</label>
+          {{ form.number_of_students_enrolled }}
+          {% if form.number_of_students_enrolled.help_text %}
+            <p class="muted small" style="margin-top: 0.5rem;">{{ form.number_of_students_enrolled.help_text }}</p>
+          {% endif %}
+          {% if form.number_of_students_enrolled.errors %}
+            <ul class="form__errors">
+              {% for err in form.number_of_students_enrolled.errors %}
+                <li>{{ err }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Create draft</button>
+          <a class="btn btn--ghost" href="{% url 'exam_moderation_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Panel review · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Panel review</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:detail' template.pk %}">Back to template</a></p>
+    </div>
+
+    {% if fyp_panel_phase3 %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Proposal</h2></div>
+      <table class="table" style="width:100%;">
+        <tbody>
+          <tr><th scope="row" style="text-align:left; width:12rem;">Template</th><td>{{ template.specialization }} · {{ template.semester }} {{ template.academic_year }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Unit / branch</th><td>{{ template.unit }} · {{ template.get_branch_display }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Supervisor</th><td>{{ proposal.assignment.supervisor.get_full_name|default:proposal.assignment.supervisor.username }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Level</th><td>{{ proposal.assignment.get_level_display }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Slot</th><td>{{ proposal.slot }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Status</th><td><span class="badge badge--{{ proposal.status|lower }}">{{ proposal.get_status_display }}</span></td></tr>
+          <tr><th scope="row" style="text-align:left;">Proposed title</th><td>{{ proposal.title|default:"—" }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Abstract</th><td>{{ proposal.description|default:"—"|linebreaksbr }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Objectives</th><td>{{ proposal.objectives|default:"—"|linebreaksbr }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Expected outcomes</th><td>{{ proposal.expected_outcomes|default:"—"|linebreaksbr }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Nature of project</th><td>{{ proposal.nature_of_project|default:"—" }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Software used</th><td>{{ proposal.software_used|default:"—" }}</td></tr>
+          <tr><th scope="row" style="text-align:left;">Idea source</th><td>{{ proposal.idea_source|default:"—" }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <div class="card card--narrow">
+      <div class="card__head"><h2>Your decision</h2></div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="form__field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn--primary">Submit review</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

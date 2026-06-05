@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Manage Department Resources · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Manage Department Resources</h1>
+      <p class="muted">Create sections, upload documents, and archive outdated items.</p>
+    </div>
+
+    <p style="margin-bottom: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem;">
+      <a class="btn btn--primary" href="{% url 'department_resources:section_create' %}">New section</a>
+      <a class="btn btn--primary" href="{% url 'department_resources:document_upload' %}">Upload document</a>
+      <a class="btn" href="{% url 'department_resources:list' %}">View resources</a>
+    </p>
+
+    {% if sections %}
+      {% for section in sections %}
+        <section class="card" style="margin-bottom: var(--space-lg);">
+          <div class="card__head" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+            <h2 style="margin:0;">
+              {{ section.title }}
+              {% if not section.is_active %}<span class="badge badge--blocked">Archived</span>{% endif %}
+            </h2>
+            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+              <a class="btn" href="{% url 'department_resources:section_edit' section.id %}">Edit section</a>
+              {% if section.is_active %}
+                <form method="post" action="{% url 'department_resources:section_archive' section.id %}">
+                  {% csrf_token %}
+                  <button class="btn" type="submit">Archive section</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+          <p class="muted small" style="margin-top:0;">Sort order: {{ section.sort_order }}</p>
+          {% if section.description %}
+            <p class="muted">{{ section.description }}</p>
+          {% endif %}
+          <div class="table-wrap">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>File</th>
+                  <th>Sort</th>
+                  <th>Active</th>
+                  <th>Uploaded</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for doc in section.documents.all %}
+                  <tr>
+                    <td>{{ doc.title }}</td>
+                    <td>{{ doc.original_filename|default:"—" }}</td>
+                    <td>{{ doc.sort_order }}</td>
+                    <td>{% if doc.is_active %}Yes{% else %}No{% endif %}</td>
+                    <td>{{ doc.created_at|date:"Y-m-d H:i" }}</td>
+                    <td style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                      <a class="btn" href="{% url 'department_resources:document_edit' doc.id %}">Edit</a>
+                      {% if doc.is_active %}
+                        <form method="post" action="{% url 'department_resources:document_archive' doc.id %}">
+                          {% csrf_token %}
+                          <button class="btn" type="submit">Archive</button>
+                        </form>
+                      {% endif %}
+                      <a class="btn" href="{% url 'department_resources:document_download' doc.id %}">Download</a>
+                    </td>
+                  </tr>
+                {% empty %}
+                  <tr>
+                    <td colspan="6" class="muted">No documents yet in this section.</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endfor %}
+    {% else %}
+      <section class="card">
+        <p class="muted">No sections yet. Create a section first, then upload documents.</p>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
+

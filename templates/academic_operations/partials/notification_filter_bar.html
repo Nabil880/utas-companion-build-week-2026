@@ -1,0 +1,63 @@
+{% comment %} Server-side GET filter for notification center. {% endcomment %}
+<details class="ops-filter-wrap" style="margin-bottom:var(--space-lg);padding:0.25rem 0;border-bottom:1px solid var(--border);" {% if notif_filters_active %}open{% endif %}>
+  <summary class="muted small" style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0;">
+    <span style="font-weight:600;color:var(--text);">Filters</span>
+    {% if notif_filters_active %}
+      <span class="badge">Active</span>
+    {% endif %}
+    <span class="muted small" style="margin-left:auto;">Expand</span>
+  </summary>
+  <form method="get" class="ops-filter-bar muted small" action="{% url 'academic_operations_notifications' %}" style="display:flex;flex-wrap:wrap;gap:0.65rem 1rem;align-items:flex-end;padding:0.5rem 0 0.75rem;">
+    <div>
+      <label for="id_n_focus" style="display:block;margin-bottom:0.2rem;">Section focus</label>
+      <select id="id_n_focus" name="focus" class="form__select" style="min-width:11rem;">
+        <option value="all" {% if notif_filter.focus == "all" %}selected{% endif %}>All sections</option>
+        <option value="overdue" {% if notif_filter.focus == "overdue" %}selected{% endif %}>Overdue</option>
+        <option value="due_soon" {% if notif_filter.focus == "due_soon" %}selected{% endif %}>Due soon</option>
+        <option value="unread" {% if notif_filter.focus == "unread" %}selected{% endif %}>Unread</option>
+        <option value="everything_else" {% if notif_filter.focus == "everything_else" %}selected{% endif %}>Everything else</option>
+      </select>
+    </div>
+    <div>
+      <label for="id_n_ack" style="display:block;margin-bottom:0.2rem;">Acknowledgement</label>
+      <select id="id_n_ack" name="ack" class="form__select">
+        <option value="all" {% if notif_filter.ack == "all" %}selected{% endif %}>All</option>
+        <option value="yes" {% if notif_filter.ack == "yes" %}selected{% endif %}>Required</option>
+        <option value="no" {% if notif_filter.ack == "no" %}selected{% endif %}>Not required</option>
+      </select>
+    </div>
+    <div>
+      <label for="id_n_unread" style="display:block;margin-bottom:0.2rem;">Read state</label>
+      <select id="id_n_unread" name="unread" class="form__select">
+        <option value="all" {% if notif_filter.unread == "all" %}selected{% endif %}>All</option>
+        <option value="unread_only" {% if notif_filter.unread == "unread_only" %}selected{% endif %}>Unread only</option>
+      </select>
+    </div>
+    <div>
+      <label for="id_n_pri" style="display:block;margin-bottom:0.2rem;">Priority</label>
+      <select id="id_n_pri" name="priority" class="form__select">
+        <option value="all" {% if notif_filter.priority == "all" %}selected{% endif %}>All</option>
+        <option value="low" {% if notif_filter.priority == "low" %}selected{% endif %}>Low</option>
+        <option value="medium" {% if notif_filter.priority == "medium" %}selected{% endif %}>Medium</option>
+        <option value="high" {% if notif_filter.priority == "high" %}selected{% endif %}>High</option>
+      </select>
+    </div>
+    <div>
+      <label for="id_n_sort" style="display:block;margin-bottom:0.2rem;">Sort (within each section)</label>
+      <select id="id_n_sort" name="sort" class="form__select" style="min-width:10rem;">
+        <option value="" {% if not notif_filter.sort %}selected{% endif %}>Default order</option>
+        <option value="due_asc" {% if notif_filter.sort == "due_asc" %}selected{% endif %}>Due date (earliest first)</option>
+        <option value="due_desc" {% if notif_filter.sort == "due_desc" %}selected{% endif %}>Due date (latest first)</option>
+        <option value="priority_desc" {% if notif_filter.sort == "priority_desc" %}selected{% endif %}>Priority (highest first)</option>
+        <option value="newest" {% if notif_filter.sort == "newest" %}selected{% endif %}>Newest first</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:0.5rem;align-items:center;">
+      <button type="submit" class="btn" style="font-size:0.9rem;">Apply</button>
+      <a class="btn" href="{% url 'academic_operations_notifications' %}" style="font-size:0.9rem;">Clear</a>
+    </div>
+  </form>
+  <style>
+    .ops-filter-wrap > summary::-webkit-details-marker { display:none; }
+  </style>
+</details>

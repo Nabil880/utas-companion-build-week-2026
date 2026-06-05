@@ -1,0 +1,161 @@
+{# Phase AI-8D: unified leadership + AI synthesis readout (deterministic + scan when available). #}
+{% load observatory_extras %}
+<section
+  id="observatory-executive-brief"
+  class="observatory-executive-brief observatory-glass"
+  aria-labelledby="observatory-executive-brief-title"
+>
+  <header class="observatory-executive-brief__head">
+    <h2 id="observatory-executive-brief-title" class="observatory-executive-brief__title">
+      Executive Intelligence Brief
+    </h2>
+    <p class="observatory-executive-brief__headline">{{ leadership_explanation.headline }}</p>
+    {% if observatory_ai_brief_status %}
+      <p
+        class="observatory-executive-brief__ai-status observatory-ai-status observatory-ai-status--{{ observatory_ai_brief_status.css_modifier }}"
+        role="status"
+        title="{{ observatory_ai_brief_status.message }}"
+      >{{ observatory_ai_brief_status.overview_line }}</p>
+    {% endif %}
+  </header>
+
+  <div class="observatory-executive-brief__chips" role="list" aria-label="Headline interpretation">
+    <article class="observatory-executive-brief__chip" role="listitem">
+      <h3 class="observatory-executive-brief__chip-label">Performance signal</h3>
+      <p class="observatory-executive-brief__chip-text muted small">{{ leadership_explanation.score_explanation }}</p>
+    </article>
+    <article class="observatory-executive-brief__chip" role="listitem">
+      <h3 class="observatory-executive-brief__chip-label">Evidence coverage</h3>
+      <p class="observatory-executive-brief__chip-text muted small">{{ leadership_explanation.evidence_coverage_explanation }}</p>
+    </article>
+    <article class="observatory-executive-brief__chip" role="listitem">
+      <h3 class="observatory-executive-brief__chip-label">Confidence</h3>
+      <p class="observatory-executive-brief__chip-text muted small">{{ leadership_explanation.confidence_explanation }}</p>
+    </article>
+  </div>
+
+  {% if leadership_explanation.priority_messages %}
+    <section class="observatory-executive-brief__block" aria-labelledby="obs-executive-priority-title">
+      <h3 id="obs-executive-priority-title" class="observatory-executive-brief__section-title">Priority signals</h3>
+      <div class="observatory-executive-brief__badges" role="list">
+        {% for msg in leadership_explanation.priority_messages|slice:":3" %}
+          <span class="observatory-executive-brief__badge" role="listitem">{{ msg }}</span>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if leadership_explanation.cdp_ai_summary %}
+    <section class="observatory-executive-brief__block observatory-executive-brief__block--cdp" aria-labelledby="obs-executive-cdp-title">
+      <h3 id="obs-executive-cdp-title" class="observatory-executive-brief__section-title">CDP quality evidence</h3>
+      <ul class="observatory-executive-brief__lines muted small">
+        {% for line in leadership_explanation.cdp_ai_summary|slice:":3" %}
+          <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if show_latest_scan_completed_ai and latest_run and latest_run.synthesis %}
+    {% with sout=latest_run.synthesis.output_json %}
+      <section class="observatory-executive-brief__ai" aria-label="AI leadership synthesis">
+        {% if sout is not None %}
+          <div class="observatory-executive-brief__ai-meta">
+            <p class="muted small observatory-executive-brief__ai-kicker">
+              AI scan synthesis
+              {% if latest_run.completed_at %}· {{ latest_run.completed_at|date:"j M Y, g:i A" }}{% endif %}
+            </p>
+            <div class="observatory-executive-brief__ai-badges" role="group" aria-label="Risk and confidence">
+              <span class="{{ sout.risk_level|observatory_risk_class }}">Risk: {{ sout.risk_level|default:"—" }}</span>
+              <span class="{{ sout.confidence_level|observatory_confidence_class }}">Confidence: {{ sout.confidence_level|default:"—" }}</span>
+            </div>
+          </div>
+
+          {% if sout.overall_interpretation %}
+            <div class="observatory-executive-brief__interpretation">{{ sout.overall_interpretation }}</div>
+          {% endif %}
+
+          <div class="observatory-executive-brief__strip" role="group" aria-label="Comparative signals">
+            <div class="observatory-executive-brief__strip-item">
+              <span class="observatory-executive-brief__strip-label">Strongest pillar</span>
+              {% with pk=sout.strongest_pillar %}
+              {% with lbl=pillar_label_map|observatory_dict_get:pk %}
+              <span class="observatory-executive-brief__strip-value">{% if lbl %}{{ lbl }}{% else %}{{ pk|default:"—" }}{% endif %}</span>
+              {% endwith %}
+              {% endwith %}
+            </div>
+            <div class="observatory-executive-brief__strip-item">
+              <span class="observatory-executive-brief__strip-label">Weakest pillar</span>
+              {% with pk=sout.weakest_pillar %}
+              {% with lbl=pillar_label_map|observatory_dict_get:pk %}
+              <span class="observatory-executive-brief__strip-value">{% if lbl %}{{ lbl }}{% else %}{{ pk|default:"—" }}{% endif %}</span>
+              {% endwith %}
+              {% endwith %}
+            </div>
+            <div class="observatory-executive-brief__strip-item observatory-executive-brief__strip-item--wide">
+              <span class="observatory-executive-brief__strip-label">Biggest bottleneck</span>
+              <span class="observatory-executive-brief__strip-value">{{ sout.biggest_bottleneck|default:"—" }}</span>
+            </div>
+          </div>
+
+          <div class="observatory-executive-brief__grid">
+            {% with pri=sout.leadership_priorities|observatory_ai_as_list short=sout.short_term_actions|observatory_ai_as_list med=sout.medium_term_actions|observatory_ai_as_list %}
+              {% if pri %}
+                <div class="observatory-executive-brief__panel">
+                  <h3 class="observatory-executive-brief__panel-title">Leadership priorities</h3>
+                  <ul class="observatory-action-list">{% for x in pri|slice:":4" %}<li>{{ x }}</li>{% endfor %}</ul>
+                </div>
+              {% endif %}
+              {% if short %}
+                <div class="observatory-executive-brief__panel">
+                  <h3 class="observatory-executive-brief__panel-title">Short-term actions</h3>
+                  <ul class="observatory-action-list">{% for x in short|slice:":4" %}<li>{{ x }}</li>{% endfor %}</ul>
+                </div>
+              {% endif %}
+              {% if med %}
+                <div class="observatory-executive-brief__panel">
+                  <h3 class="observatory-executive-brief__panel-title">Medium-term actions</h3>
+                  <ul class="observatory-action-list">{% for x in med|slice:":4" %}<li>{{ x }}</li>{% endfor %}</ul>
+                </div>
+              {% endif %}
+            {% endwith %}
+          </div>
+
+          {% with eg=sout.evidence_gaps|observatory_ai_as_list %}
+            {% if eg %}
+              <div class="observatory-executive-brief__gaps">
+                <h3 class="observatory-executive-brief__panel-title">Evidence gaps</h3>
+                <ul class="observatory-action-list">{% for x in eg|slice:":5" %}<li>{{ x }}</li>{% endfor %}</ul>
+              </div>
+            {% endif %}
+          {% endwith %}
+
+          {% if sout.coverage_warning %}
+            <p class="observatory-executive-brief__coverage-warning muted small" role="note">{{ sout.coverage_warning }}</p>
+          {% endif %}
+        {% else %}
+          <p class="muted small">No synthesis output stored.</p>
+        {% endif %}
+      </section>
+    {% endwith %}
+  {% elif observatory_show_scope_intel_empty %}
+    <p class="observatory-executive-brief__empty muted small" role="status">
+      No AI leadership brief has been generated for this scope yet.
+    </p>
+  {% endif %}
+
+  {% if leadership_explanation.recommended_actions %}
+    <section class="observatory-executive-brief__block" aria-labelledby="obs-executive-actions-title">
+      <h3 id="obs-executive-actions-title" class="observatory-executive-brief__section-title">Recommended next actions</h3>
+      <div class="observatory-executive-brief__actions">
+        {% for action in leadership_explanation.recommended_actions|slice:":4" %}
+          <article class="observatory-executive-brief__action-card">
+            <p class="observatory-executive-brief__action-text">{{ action }}</p>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <p class="observatory-executive-brief__caution muted small">{{ leadership_explanation.caution_note }}</p>
+</section>

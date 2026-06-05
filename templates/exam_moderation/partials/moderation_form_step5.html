@@ -1,0 +1,580 @@
+{# Step 5 · Moderation Form: header + lecturer date; moderator section; PC placeholder. #}
+<div
+  class="card__head"
+  style="margin-top:var(--space-lg); border-top:1px solid var(--border); padding-top:var(--space);"
+  id="step5-moderation-form"
+>
+  <h2>Step 5 · Moderation Form</h2>
+</div>
+{% if focus_anchor == "submit-actions" and error %}
+  <div class="card" style="margin-bottom: var(--space); border-color:#e0a0a0;">
+    <p class="muted small">{{ error }}</p>
+  </div>
+{% endif %}
+<div class="form" style="display:grid; gap: var(--space); grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
+  <div>
+    <label class="muted small">Branch</label>
+    <div>{{ moderation_form_header.branch }}</div>
+  </div>
+  <div>
+    <label class="muted small">Semester (from today’s month)</label>
+    <div>{{ moderation_form_header.semester }}</div>
+  </div>
+  <div>
+    <label class="muted small">Academic Year</label>
+    <div>{{ moderation_form_header.academic_year }}</div>
+  </div>
+  <div>
+    <label class="muted small">Course Code</label>
+    <div>{{ moderation_form_header.course_code }}</div>
+  </div>
+  <div>
+    <label class="muted small">Course Title</label>
+    <div>{{ moderation_form_header.course_title }}</div>
+  </div>
+  <div>
+    <label class="muted small">Template (exam)</label>
+    <div>{{ moderation_form_header.template_used_for }}</div>
+  </div>
+  <div>
+    {% if moderation_form_step5_readonly %}
+    <label class="muted small">Section No(s)</label>
+    <div style="white-space:normal;">{{ moderation_form_header.section_numbers }}</div>
+    {% else %}
+    <label for="{{ form.section_numbers_text.id_for_label }}" class="muted small">Section No(s)</label>
+    {{ form.section_numbers_text }}
+    {% if form.section_numbers_text.errors %}
+      <p class="muted small" style="color:#c96a6a;margin-top:0.35rem;">{{ form.section_numbers_text.errors.0 }}</p>
+    {% endif %}
+    {% endif %}
+  </div>
+  <div>
+    <label class="muted small">Unit</label>
+    <div>{{ moderation_form_header.unit }}</div>
+  </div>
+  <div>
+    <label class="muted small">Specialization</label>
+    <div>{{ moderation_form_header.specialization }}</div>
+  </div>
+  <div>
+    <label class="muted small">Level</label>
+    <div>{{ moderation_form_header.level }}</div>
+  </div>
+  <div>
+    <label class="muted small">Course teacher / Coordinator</label>
+    <div>{{ moderation_form_header.course_teacher_coordinator }}</div>
+  </div>
+  <div>
+    <label class="muted small">Date for Moderation</label>
+    <div>
+      {% if moderation_form_header.date_for_moderation %}
+        {{ moderation_form_header.date_for_moderation|date:"j M Y" }}
+      {% else %}
+        —
+      {% endif %}
+    </div>
+  </div>
+  {% if moderation_form_step5_readonly %}
+  <div>
+    <label class="muted small">Date of Examination</label>
+    <div>
+      {% if request_obj.date_of_examination %}
+        {{ request_obj.date_of_examination|date:"j M Y" }}
+      {% else %}
+        —
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div>
+    <label for="{{ form.date_of_examination.id_for_label }}">Date of Examination</label>
+    {{ form.date_of_examination }}
+    {% if form.date_of_examination.errors %}
+      <p class="muted small" style="color:#c96a6a;margin-top:0.35rem;">{{ form.date_of_examination.errors.0 }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{# --- Moderator section (Step 5) --- #}
+<div style="margin-top:var(--space-lg); padding:var(--space); background:var(--bg); border-radius:var(--radius); border:1px solid var(--border);">
+  <h3 style="margin:0 0 var(--space) 0; font-size:1rem;">Moderator — Moderation Form</h3>
+
+  {% if moderator_view and step5_moderator_can_edit %}
+    <form method="post" action="{% url 'exam_moderation_moderator_return_to_lecturer' request_obj.pk %}" class="form" id="moderator-step5-return-form">
+      {% csrf_token %}
+    <div class="form__group" style="margin-bottom:var(--space);">
+      <p class="muted small" style="margin:0 0 0.5rem 0;"><strong>Moderator checklist</strong> (required)</p>
+      <div style="display:grid; gap:0.5rem;">
+        {% for row in step5_moderator_checklist_rows %}
+          <div style="display:grid; gap:0.35rem; padding:0.5rem; border:1px solid var(--border); border-radius:var(--radius);">
+            <div style="font-size:0.95rem;">{{ forloop.counter }}. {{ row.label }}</div>
+            <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+              <label class="muted small" style="display:flex; gap:0.35rem; align-items:center;">
+                <input
+                  type="radio"
+                  name="mf5_ck_{{ row.key }}"
+                  value="YES"
+                  {% if row.value == "YES" %}checked{% endif %}
+                />
+                Yes
+              </label>
+              <label class="muted small" style="display:flex; gap:0.35rem; align-items:center;">
+                <input
+                  type="radio"
+                  name="mf5_ck_{{ row.key }}"
+                  value="NO"
+                  {% if row.value == "NO" %}checked{% endif %}
+                />
+                No
+              </label>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div style="margin-top:var(--space); border-top:1px solid var(--border-subtle); padding-top:var(--space);">
+      <h4 style="margin:0 0 0.5rem 0; font-size:1rem;">Return to lecturer</h4>
+      <div class="form__group">
+        <label for="moderator-return-remarks">Remarks for the lecturer</label>
+        <textarea class="form__input" id="moderator-return-remarks" name="remarks" rows="5" required placeholder="Explain what should be revised…">{{ step5_moderator_remarks }}</textarea>
+      </div>
+      <button type="submit" class="btn btn--secondary" name="action" value="return_to_lecturer">Return to lecturer with remarks</button>
+    </div>
+    </form>
+
+    <dialog id="mod-package-sign-dialog" class="tos-sign-dialog" style="padding:0;border:1px solid var(--border);border-radius:8px;max-width:min(100%, 560px);background:var(--card-bg, #1a1d24);color:var(--text);">
+      <form method="post" action="{% url 'exam_moderation_moderator_sign_package' request_obj.pk %}" id="mod-package-sign-form" enctype="multipart/form-data" style="padding:var(--space-lg);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="moderator_sign_submit_to_pc">
+        {% for row in step5_moderator_checklist_rows %}
+          <input type="hidden" name="mf5_ck_{{ row.key }}" value="" data-mod-sign-ck="{{ row.key }}">
+        {% endfor %}
+        <h3 style="margin-top:0;">Sign and submit to PC</h3>
+        <div class="form__group">
+          <label for="id_moderation_form_moderator_remarks_sign">Moderator remarks (Step 5)</label>
+          <textarea name="moderation_form_moderator_remarks" id="id_moderation_form_moderator_remarks_sign" rows="4" class="form__input" style="width:100%; max-width:100%;" required placeholder="Enter your remarks for the lecturer…">{{ step5_moderator_remarks }}</textarea>
+        </div>
+        <p class="muted small">Draw your signature below, or upload an image of your signature.</p>
+        <div class="signature-canvas-wrap" style="margin:var(--space) 0;">
+          <div style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#fff;overflow:hidden;">
+            <canvas id="mod-package-signature-canvas" width="480" height="220" style="display:block;max-width:100%;cursor:crosshair;touch-action:none;vertical-align:middle;"></canvas>
+          </div>
+          <button type="button" class="btn btn--ghost" id="mod-package-signature-clear" style="margin-top:0.5rem;">Clear</button>
+        </div>
+        <div class="form__group" style="margin-top: var(--space);">
+          <label for="mod-package-signature-file" class="muted small">Or upload signature image</label>
+          <input id="mod-package-signature-file" type="file" name="signature_file" accept="image/*" class="form__input">
+        </div>
+        <input type="hidden" name="signature_data" id="mod-package-signature-data" value="" />
+        <div style="display:flex;gap:var(--space);flex-wrap:wrap;margin-top:var(--space);">
+          <button type="submit" class="btn btn--primary">Sign and submit to PC</button>
+          <button type="button" class="btn btn--ghost" id="mod-package-sign-dialog-close">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <script>
+      (function() {
+        var dialog = document.getElementById("mod-package-sign-dialog");
+        var closeBtn = document.getElementById("mod-package-sign-dialog-close");
+        var canvas = document.getElementById("mod-package-signature-canvas");
+        var dataInput = document.getElementById("mod-package-signature-data");
+        var form = document.getElementById("mod-package-sign-form");
+        var clearBtn = document.getElementById("mod-package-signature-clear");
+        var fileInput = document.getElementById("mod-package-signature-file");
+        if (!dialog || !canvas || !form || !dataInput) return;
+        var ctx = canvas.getContext("2d");
+        function strokeStyle() {
+          ctx.strokeStyle = "#111";
+          ctx.lineWidth = 2;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+        }
+        function resizeCanvas() {
+          var wrap = canvas.closest(".signature-canvas-wrap");
+          var inner = wrap ? wrap.querySelector("div") : null;
+          var w = inner ? Math.max(280, Math.floor(inner.clientWidth - 2)) : 480;
+          canvas.width = w;
+          canvas.height = 220;
+          canvas.style.width = w + "px";
+          canvas.style.height = "220px";
+          strokeStyle();
+        }
+        var drawing = false;
+        function getPos(e) {
+          var rect = canvas.getBoundingClientRect();
+          var ev = e;
+          if (e.touches && e.touches.length) ev = e.touches[0];
+          else if (e.changedTouches && e.changedTouches.length) ev = e.changedTouches[0];
+          if (!rect.width || !rect.height) return { x: 0, y: 0 };
+          var sx = canvas.width / rect.width;
+          var sy = canvas.height / rect.height;
+          return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+        }
+        function start(e) {
+          e.preventDefault();
+          drawing = true;
+          var p = getPos(e);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+        }
+        function move(e) {
+          e.preventDefault();
+          if (!drawing) return;
+          var p = getPos(e);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+        function end(e) {
+          e.preventDefault();
+          if (drawing) dataInput.value = canvas.toDataURL("image/png");
+          drawing = false;
+        }
+        canvas.addEventListener("mousedown", start);
+        canvas.addEventListener("mousemove", move);
+        canvas.addEventListener("mouseup", end);
+        canvas.addEventListener("mouseleave", end);
+        canvas.addEventListener("touchstart", start, { passive: false });
+        canvas.addEventListener("touchmove", move, { passive: false });
+        canvas.addEventListener("touchend", end, { passive: false });
+        document.addEventListener("click", function(e) {
+          var t = e && e.target;
+          if (!t || t.id !== "mod-package-open-sign-dialog") return;
+          if (dialog.showModal) dialog.showModal();
+          requestAnimationFrame(function() {
+            requestAnimationFrame(function() {
+              resizeCanvas();
+            });
+          });
+        });
+        if (closeBtn) closeBtn.addEventListener("click", function() { dialog.close(); });
+        dialog.addEventListener("close", function() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          dataInput.value = "";
+          if (fileInput) fileInput.value = "";
+        });
+        if (clearBtn) {
+          clearBtn.addEventListener("click", function() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            dataInput.value = "";
+            if (fileInput) fileInput.value = "";
+          });
+        }
+        if (fileInput) {
+          fileInput.addEventListener("change", function() {
+            if (fileInput.files && fileInput.files.length) dataInput.value = "";
+          });
+        }
+        form.addEventListener("submit", function(e) {
+          var hiddenInputs = form.querySelectorAll("input[data-mod-sign-ck]");
+          hiddenInputs.forEach(function(hidden) {
+            var key = hidden.getAttribute("data-mod-sign-ck");
+            if (!key) return;
+            var checked = document.querySelector('#moderator-step5-return-form input[name="mf5_ck_' + key + '"]:checked');
+            hidden.value = checked ? checked.value : "";
+          });
+          var hasFile = fileInput && fileInput.files && fileInput.files.length;
+          if ((!dataInput.value || dataInput.value.length < 80) && !hasFile) {
+            e.preventDefault();
+            window.alert("Please draw your signature or upload a signature image.");
+          }
+        });
+      })();
+    </script>
+  {% else %}
+    {# Lecturer, PC, or locked moderator: read-only #}
+    {% if step5_moderator_signed %}
+      <p class="muted small" style="margin:0 0 var(--space) 0;">Signed and locked{% if step5_moderator_signed_at %} · {{ step5_moderator_signed_at|date:"j M Y, g:i A" }}{% endif %}</p>
+    {% elif moderator_view %}
+      <p class="muted small" style="margin:0 0 var(--space) 0;">Complete this section while the request is with you for review.</p>
+    {% else %}
+      <p class="muted small" style="margin:0 0 var(--space) 0;">Moderator completion appears here (read-only for course staff and Program Coordinator).</p>
+    {% endif %}
+    {% if step5_moderator_checklist_rows %}
+      <div style="margin-bottom:var(--space);">
+        <span class="muted small">Moderator checklist (Step 5)</span>
+        <div style="margin-top:0.35rem; display:grid; gap:0.5rem;">
+          {% for row in step5_moderator_checklist_rows %}
+            <div style="padding:0.5rem; border:1px solid var(--border); border-radius:var(--radius); background:rgba(255,255,255,0.02);">
+              <div style="font-size:0.95rem;">{{ forloop.counter }}. {{ row.label }}</div>
+              <div class="muted small" style="margin-top:0.25rem;">
+                Answer: <strong>{{ row.value|lower|capfirst|default:"—" }}</strong>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    {% if step5_moderator_remarks %}
+      <div style="margin-bottom:var(--space);">
+        <span class="muted small">Moderator remarks (Step 5)</span>
+        <div style="white-space:pre-wrap; margin-top:0.25rem; padding:var(--space); background:rgba(0,0,0,0.15); border-radius:var(--radius); border:1px solid var(--border);">{{ step5_moderator_remarks }}</div>
+      </div>
+    {% else %}
+      <p class="muted small" style="margin-bottom:var(--space);">No Step 5 moderator remarks yet.</p>
+    {% endif %}
+    {% if request_obj.moderation_form_moderator_signature and request_obj.moderation_form_moderator_signature.file %}
+      <div>
+        <span class="muted small">Moderator signature (Step 5)</span>
+        <div style="margin-top:0.35rem;">
+          <img src="{{ request_obj.moderation_form_moderator_signature.file.url }}" alt="Moderator Step 5 signature" style="max-height:96px;max-width:220px;border:1px solid var(--border);border-radius:4px;background:#fff;" />
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+{% if moderator_view and step5_moderator_can_edit %}
+  <div style="margin-top:var(--space);">
+    <p class="muted small" style="margin:0 0 0.5rem 0;">When you are ready, sign once to apply your signature to both <strong>Step 4 (ToS)</strong> and <strong>Step 5 (Moderation Form)</strong>.</p>
+    <p style="margin:0;">
+      <button type="button" class="btn btn--primary" id="mod-package-open-sign-dialog">Sign and submit to PC</button>
+    </p>
+  </div>
+{% endif %}
+
+{# --- Program Coordinator section (Step 5): final moderation package sign-off (hidden on moderator-only page) --- #}
+{% if not moderator_view %}
+{% if step5_pc_viewer_is_pc or step5_pc_signed %}
+<div style="margin-top:var(--space-lg); padding:var(--space); background:var(--bg); border-radius:var(--radius); border:1px solid var(--border);">
+  <h3 style="margin:0 0 var(--space) 0; font-size:1rem;">Program Coordinator — Moderation Form</h3>
+
+  {% if step5_pc_viewer_is_pc and step5_pc_needs_moderator_step5 %}
+    <p class="muted small" style="margin:0 0 var(--space) 0; color:#c96a6a;">The assigned moderator must complete and sign the Moderator section above before you can sign as Program Coordinator.</p>
+  {% endif %}
+
+  {% if step5_pc_can_edit %}
+    <div class="form__group" style="margin-bottom:var(--space);">
+      <p class="muted small" style="margin:0 0 0.5rem 0;"><strong>Program Coordinator checklist</strong> (required)</p>
+      <div style="display:grid; gap:0.5rem;">
+        {% for row in step5_pc_checklist_rows %}
+          <div style="display:grid; gap:0.35rem; padding:0.5rem; border:1px solid var(--border); border-radius:var(--radius);">
+            <div style="font-size:0.95rem;">{{ forloop.counter }}. {{ row.label }}</div>
+            <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+              <label class="muted small" style="display:flex; gap:0.35rem; align-items:center;">
+                <input
+                  type="radio"
+                  name="mf5_pc_ck_{{ row.key }}"
+                  value="YES"
+                  form="mf5-pc-sign-form"
+                  {% if row.value == "YES" %}checked{% endif %}
+                  required
+                />
+                Yes
+              </label>
+              <label class="muted small" style="display:flex; gap:0.35rem; align-items:center;">
+                <input
+                  type="radio"
+                  name="mf5_pc_ck_{{ row.key }}"
+                  value="NO"
+                  form="mf5-pc-sign-form"
+                  {% if row.value == "NO" %}checked{% endif %}
+                />
+                No
+              </label>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <dialog id="mf5-pc-sign-dialog" class="tos-sign-dialog" style="padding:0;border:1px solid var(--border);border-radius:8px;max-width:min(100%, 560px);background:var(--card-bg, #1a1d24);color:var(--text);">
+      <form method="post" action="{% url 'exam_moderation_pc_sign_package' request_obj.pk %}" class="form" id="mf5-pc-sign-form" enctype="multipart/form-data" style="padding:var(--space-lg);">
+        {% csrf_token %}
+        <h3 style="margin-top:0;">Sign and approve moderation</h3>
+        <div class="form__group">
+          <label for="id_moderation_form_pc_remarks_sign">Program Coordinator remarks (Step 5)</label>
+          <textarea name="moderation_form_pc_remarks" id="id_moderation_form_pc_remarks_sign" rows="4" class="form__input" style="width:100%; max-width:100%;" required placeholder="Enter your final remarks…">{{ step5_pc_remarks }}</textarea>
+        </div>
+        <p class="muted small">Draw your signature below, or upload an image of your signature.</p>
+        <div class="signature-canvas-wrap" style="margin:var(--space) 0;">
+          <div style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#fff;overflow:hidden;">
+            <canvas id="mf5-pc-signature-canvas" width="480" height="200" style="display:block;max-width:100%;cursor:crosshair;touch-action:none;vertical-align:middle;"></canvas>
+          </div>
+          <button type="button" class="btn btn--ghost" id="mf5-pc-signature-clear" style="margin-top:0.5rem;">Clear</button>
+        </div>
+        <div class="form__group" style="margin-top: var(--space);">
+          <label for="mf5-pc-signature-file" class="muted small">Or upload signature image</label>
+          <input id="mf5-pc-signature-file" type="file" name="signature_file" accept="image/*" class="form__input">
+        </div>
+        <input type="hidden" name="signature_data" id="mf5-pc-signature-data" value="" />
+        <div style="display:flex;gap:var(--space);flex-wrap:wrap;margin-top:var(--space);">
+          <button type="submit" class="btn btn--primary">Sign and approve moderation</button>
+          <button type="button" class="btn btn--ghost" id="mf5-pc-sign-dialog-close">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+    (function() {
+      var dialog = document.getElementById("mf5-pc-sign-dialog");
+      var closeBtn = document.getElementById("mf5-pc-sign-dialog-close");
+      var canvas = document.getElementById("mf5-pc-signature-canvas");
+      var dataInput = document.getElementById("mf5-pc-signature-data");
+      var form = document.getElementById("mf5-pc-sign-form");
+      var clearBtn = document.getElementById("mf5-pc-signature-clear");
+      var fileInput = document.getElementById("mf5-pc-signature-file");
+      if (!dialog || !canvas || !form || !dataInput) return;
+      var ctx = canvas.getContext("2d");
+      function strokeStyle() {
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+      function resizeCanvas() {
+        var wrap = canvas.closest(".signature-canvas-wrap");
+        var inner = wrap ? wrap.querySelector("div") : null;
+        var w = inner ? Math.max(280, Math.floor(inner.clientWidth - 2)) : 480;
+        canvas.width = w;
+        canvas.height = 200;
+        canvas.style.width = w + "px";
+        canvas.style.height = "200px";
+        strokeStyle();
+      }
+      var drawing = false;
+      function getPos(e) {
+        var rect = canvas.getBoundingClientRect();
+        var ev = e;
+        if (e.touches && e.touches.length) ev = e.touches[0];
+        else if (e.changedTouches && e.changedTouches.length) ev = e.changedTouches[0];
+        if (!rect.width || !rect.height) return { x: 0, y: 0 };
+        var sx = canvas.width / rect.width;
+        var sy = canvas.height / rect.height;
+        return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+      }
+      function start(e) {
+        e.preventDefault();
+        drawing = true;
+        var p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      }
+      function move(e) {
+        e.preventDefault();
+        if (!drawing) return;
+        var p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      function end(e) {
+        e.preventDefault();
+        if (drawing) dataInput.value = canvas.toDataURL("image/png");
+        drawing = false;
+      }
+      canvas.addEventListener("mousedown", start);
+      canvas.addEventListener("mousemove", move);
+      canvas.addEventListener("mouseup", end);
+      canvas.addEventListener("mouseleave", end);
+      canvas.addEventListener("touchstart", start, { passive: false });
+      canvas.addEventListener("touchmove", move, { passive: false });
+      canvas.addEventListener("touchend", end, { passive: false });
+      document.addEventListener("click", function(e) {
+        var t = e && e.target;
+        if (!t || t.id !== "mf5-pc-open-sign-dialog") return;
+        if (dialog.showModal) dialog.showModal();
+        requestAnimationFrame(function() {
+          requestAnimationFrame(function() {
+            resizeCanvas();
+          });
+        });
+      });
+      if (closeBtn) closeBtn.addEventListener("click", function() { dialog.close(); });
+      dialog.addEventListener("close", function() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        dataInput.value = "";
+        if (fileInput) fileInput.value = "";
+      });
+      if (clearBtn) {
+        clearBtn.addEventListener("click", function() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          dataInput.value = "";
+          if (fileInput) fileInput.value = "";
+        });
+      }
+      if (fileInput) {
+        fileInput.addEventListener("change", function() {
+          if (fileInput.files && fileInput.files.length) dataInput.value = "";
+        });
+      }
+      var modReturnForm = document.querySelector('form[action$="/moderate/return/"]');
+      if (modReturnForm) {
+        modReturnForm.addEventListener("submit", function() {
+          var hiddenInputs = modReturnForm.querySelectorAll("input[data-moderator-return-ck]");
+          hiddenInputs.forEach(function(hidden) {
+            var key = hidden.getAttribute("data-moderator-return-ck");
+            if (!key) return;
+            var checked = document.querySelector('input[name="mf5_ck_' + key + '"]:checked');
+            hidden.value = checked ? checked.value : "";
+          });
+        });
+      }
+      form.addEventListener("submit", function(e) {
+        var hasFile = fileInput && fileInput.files && fileInput.files.length;
+        if ((!dataInput.value || dataInput.value.length < 80) && !hasFile) {
+          e.preventDefault();
+          window.alert("Please draw your signature or upload a signature image.");
+        }
+      });
+    })();
+    </script>
+  {% else %}
+    {% if step5_pc_signed %}
+      <p class="muted small" style="margin:0 0 var(--space) 0;">
+        <strong>Moderation approved</strong>{% if step5_pc_signed_at %} · signed {{ step5_pc_signed_at|date:"j M Y, g:i A" }}{% endif %}
+      </p>
+      <p class="muted small" style="margin:0 0 var(--space) 0;">Program Coordinator section locked.</p>
+    {% elif step5_pc_viewer_is_pc and request_obj.status == "SUBMITTED_TO_PROGRAM_COORDINATOR" and not step5_pc_needs_moderator_step5 %}
+      <p class="muted small" style="margin:0 0 var(--space) 0;">Complete this section when you are ready to finalize the moderation package.</p>
+    {% endif %}
+    {% if step5_pc_checklist_rows %}
+      <div style="margin-bottom:var(--space);">
+        <span class="muted small">Program Coordinator checklist (Step 5)</span>
+        <div style="margin-top:0.35rem; display:grid; gap:0.5rem;">
+          {% for row in step5_pc_checklist_rows %}
+            <div style="padding:0.5rem; border:1px solid var(--border); border-radius:var(--radius); background:rgba(255,255,255,0.02);">
+              <div style="font-size:0.95rem;">{{ forloop.counter }}. {{ row.label }}</div>
+              <div class="muted small" style="margin-top:0.25rem;">
+                Answer: <strong>{{ row.value|default:"—" }}</strong>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    {% if step5_pc_remarks %}
+      <div style="margin-bottom:var(--space);">
+        <span class="muted small">Program Coordinator remarks (Step 5)</span>
+        <div style="white-space:pre-wrap; margin-top:0.25rem; padding:var(--space); background:rgba(0,0,0,0.15); border-radius:var(--radius); border:1px solid var(--border);">{{ step5_pc_remarks }}</div>
+      </div>
+    {% endif %}
+    {% if request_obj.moderation_form_pc_signature and request_obj.moderation_form_pc_signature.file %}
+      <div>
+        <span class="muted small">Program Coordinator signature (Step 5)</span>
+        <div style="margin-top:0.35rem;">
+          <img src="{{ request_obj.moderation_form_pc_signature.file.url }}" alt="Program Coordinator Step 5 signature" style="max-height:96px;max-width:220px;border:1px solid var(--border);border-radius:4px;background:#fff;" />
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+{% if step5_pc_can_edit %}
+  <div style="margin-top:var(--space);">
+    <h4 style="margin:0 0 0.5rem 0; font-size:1rem;">Return for correction</h4>
+    <form method="post" action="{% url 'exam_moderation_pc_return_for_correction' request_obj.pk %}" class="form" style="margin-bottom:var(--space);">
+      {% csrf_token %}
+      <div class="form__group">
+        <label for="pc-return-remarks">PC return remarks</label>
+        <textarea class="form__input" id="pc-return-remarks" name="pc_return_remarks" rows="4" required placeholder="Explain what should be corrected…">{{ step5_pc_remarks }}</textarea>
+      </div>
+      <button type="submit" class="btn btn--secondary">Return for correction</button>
+    </form>
+    <p class="muted small" style="margin:0 0 0.5rem 0;">When you are ready, sign once to apply your signature to both <strong>Step 4 (ToS)</strong> and <strong>Step 5 (Moderation Form)</strong>.</p>
+    <p style="margin:0;">
+      <button type="button" class="btn btn--primary" id="mf5-pc-open-sign-dialog">Sign and approve moderation</button>
+    </p>
+  </div>
+{% endif %}
+{% endif %}
+{% endif %}

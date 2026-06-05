@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}Authentication security overview · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <style>
+      .auth-sec-overview .page__header { margin-bottom: var(--space-md); }
+      .auth-sec-warnings {
+        border: 1px solid rgba(246, 137, 33, 0.45);
+        background: rgba(246, 137, 33, 0.08);
+        border-radius: var(--radius);
+        padding: var(--space-md);
+        margin-bottom: var(--space-lg);
+      }
+      .auth-sec-warnings h2 { margin: 0 0 0.5rem; font-size: 1rem; color: #f6a94d; }
+      .auth-sec-warnings ul { margin: 0; padding-left: 1.2rem; }
+      .auth-sec-warnings li { margin-bottom: 0.35rem; font-size: 0.92rem; }
+      .auth-sec-grid {
+        display: grid;
+        gap: var(--space-md);
+        margin-bottom: var(--space-lg);
+      }
+      @media (min-width: 720px) {
+        .auth-sec-grid--posture { grid-template-columns: repeat(3, 1fr); }
+        .auth-sec-grid--two { grid-template-columns: 1fr 1fr; }
+      }
+      .auth-sec-stat {
+        border: 1px solid rgba(57, 89, 168, 0.35);
+        background: rgba(15, 30, 60, 0.45);
+        border-radius: var(--radius);
+        padding: var(--space-md);
+      }
+      .auth-sec-stat__label { font-size: 0.85rem; color: var(--muted, #9aa8c7); margin: 0; }
+      .auth-sec-stat__value { font-size: 1.05rem; font-weight: 600; margin: 0.35rem 0 0; }
+      .auth-sec-stat__value--ok { color: #4ade80; }
+      .auth-sec-stat__value--warn { color: #f6a94d; }
+      .auth-sec-section { margin-bottom: var(--space-lg); }
+      .auth-sec-section h2 { font-size: 1.15rem; margin-bottom: 0.75rem; }
+      .auth-sec-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+      .auth-sec-table th,
+      .auth-sec-table td {
+        text-align: left;
+        padding: 0.5rem 0.65rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        vertical-align: top;
+      }
+      .auth-sec-table th { color: var(--muted, #9aa8c7); font-weight: 600; }
+      .auth-sec-map code { font-size: 0.85rem; }
+    </style>
+
+    <div class="auth-sec-overview">
+      <div class="page__header">
+        <h1>Authentication security overview</h1>
+        <p class="muted">
+          Read-only summary of login protections for technical and security review. Sensitive values are never shown here.
+        </p>
+        <p class="muted small" style="margin-top: 0.5rem;">
+          MFA demo readiness: TOTP works locally and in production (time-based). Secrets are encrypted, recovery codes are hashed, and MFA can be made mandatory via environment flags. Email OTP requires SMTP configuration.
+        </p>
+      </div>
+
+      {% if warnings %}
+        <section class="auth-sec-warnings" aria-label="Recommended before production">
+          <h2>Recommended before production</h2>
+          <ul>
+            {% for warning in warnings %}
+              <li>{{ warning }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="auth-sec-section">
+        <h2>Authentication security posture</h2>
+        <div class="auth-sec-grid auth-sec-grid--posture">
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Brute-force protection</p>
+            <p class="auth-sec-stat__value {% if posture.brute_force_active %}auth-sec-stat__value--ok{% endif %}">
+              {% if posture.brute_force_active %}Active{% else %}Disabled{% endif %}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Password hashing</p>
+            <p class="auth-sec-stat__value {% if posture.argon2_active %}auth-sec-stat__value--ok{% endif %}">
+              {% if posture.argon2_active %}Argon2 active{% else %}Not Argon2-primary{% endif %}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Password validation</p>
+            <p class="auth-sec-stat__value auth-sec-stat__value--ok">Active</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Breached-password check</p>
+            <p class="auth-sec-stat__value">
+              {% if posture.pwned_check_enabled %}Enabled{% else %}Disabled{% endif %}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">MFA</p>
+            <p class="auth-sec-stat__value {% if posture.mfa_available %}auth-sec-stat__value--ok{% endif %}">
+              {% if posture.mfa_available %}Available{% else %}Unavailable{% endif %}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">MFA enforcement</p>
+            <p class="auth-sec-stat__value">
+              {% if posture.mfa_globally_enforced %}Policy flags on{% else %}Not globally enforced yet{% endif %}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">SESSION_COOKIE_SECURE</p>
+            <p class="auth-sec-stat__value {% if posture.session_cookie_secure %}auth-sec-stat__value--ok{% else %}auth-sec-stat__value--warn{% endif %}">
+              {{ posture.session_cookie_secure|yesno:"Enabled,Disabled" }}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">CSRF_COOKIE_SECURE</p>
+            <p class="auth-sec-stat__value {% if posture.csrf_cookie_secure %}auth-sec-stat__value--ok{% else %}auth-sec-stat__value--warn{% endif %}">
+              {{ posture.csrf_cookie_secure|yesno:"Enabled,Disabled" }}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Login event logging</p>
+            <p class="auth-sec-stat__value auth-sec-stat__value--ok">Active</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Central audit integration</p>
+            <p class="auth-sec-stat__value auth-sec-stat__value--ok">Active</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-sec-section">
+        <h2>Brute-force protection</h2>
+        <div class="auth-sec-grid auth-sec-grid--two">
+          <div class="card">
+            <p class="muted small">Configured thresholds (no raw usernames or IP addresses are shown).</p>
+            <ul class="muted small" style="margin: 0.75rem 0 0; padding-left: 1.2rem;">
+              <li>Username failure limit: <strong>{{ brute_force.username_failure_limit }}</strong></li>
+              <li>IP failure limit: <strong>{{ brute_force.ip_failure_limit }}</strong></li>
+              <li>Failure window: <strong>{{ brute_force.window_minutes }}</strong> minutes</li>
+              <li>Lockout duration: <strong>{{ brute_force.lockout_minutes }}</strong> minutes</li>
+              <li>Progressive lockout: <strong>{{ brute_force.progressive_lockout|yesno:"Yes,No" }}</strong></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-sec-section">
+        <h2>MFA protection (aggregates)</h2>
+        <div class="auth-sec-grid auth-sec-grid--posture">
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Active users</p>
+            <p class="auth-sec-stat__value">{{ mfa_stats.active_users }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">MFA enabled</p>
+            <p class="auth-sec-stat__value">{{ mfa_stats.mfa_enabled }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">MFA not enabled</p>
+            <p class="auth-sec-stat__value">{{ mfa_stats.mfa_not_enabled }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Superusers (active)</p>
+            <p class="auth-sec-stat__value">{{ mfa_stats.superusers_active }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Superusers with MFA</p>
+            <p class="auth-sec-stat__value">{{ mfa_stats.superusers_mfa_enabled }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Superusers without MFA</p>
+            <p class="auth-sec-stat__value {% if mfa_stats.superusers_mfa_not_enabled %}auth-sec-stat__value--warn{% endif %}">
+              {{ mfa_stats.superusers_mfa_not_enabled }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-sec-section card">
+        <h2>Mandatory MFA rollout</h2>
+        <p class="muted small">Policy flags are environment-driven. Roll back by setting flags to 0 and restarting the service.</p>
+        <div class="auth-sec-grid auth-sec-grid--posture" style="margin-top: 0.75rem;">
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Required for superusers</p>
+            <p class="auth-sec-stat__value">{% if mfa_rollout.policy_flags.required_for_superusers %}On{% else %}Off{% endif %}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Required for staff</p>
+            <p class="auth-sec-stat__value">{% if mfa_rollout.policy_flags.required_for_staff %}On{% else %}Off{% endif %}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Required for all users</p>
+            <p class="auth-sec-stat__value">{% if mfa_rollout.policy_flags.required_for_all_users %}On{% else %}Off{% endif %}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Users in policy scope</p>
+            <p class="auth-sec-stat__value">{{ mfa_rollout.required_user_count }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">With MFA enabled</p>
+            <p class="auth-sec-stat__value auth-sec-stat__value--ok">{{ mfa_rollout.required_with_mfa_enabled }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Missing MFA</p>
+            <p class="auth-sec-stat__value {% if mfa_rollout.required_missing_mfa %}auth-sec-stat__value--warn{% endif %}">
+              {{ mfa_rollout.required_missing_mfa }}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Superusers missing MFA</p>
+            <p class="auth-sec-stat__value {% if mfa_rollout.superusers_missing_mfa %}auth-sec-stat__value--warn{% endif %}">
+              {{ mfa_rollout.superusers_missing_mfa }}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Staff missing MFA</p>
+            <p class="auth-sec-stat__value {% if mfa_rollout.staff_missing_mfa %}auth-sec-stat__value--warn{% endif %}">
+              {{ mfa_rollout.staff_missing_mfa }}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">MFA users with 0 recovery codes</p>
+            <p class="auth-sec-stat__value">{{ mfa_rollout.recovery_codes_zero }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">MFA users with low recovery codes (1–2)</p>
+            <p class="auth-sec-stat__value">{{ mfa_rollout.recovery_codes_low }}</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-sec-section card">
+        <h2>Email OTP readiness</h2>
+        <p class="muted small">
+          Email OTP is configured through environment variables. SMTP credentials are not stored in the database or displayed in the UI.
+        </p>
+        {% if email_readiness.email_otp_enabled and not email_readiness.smtp_config_complete %}
+          <p style="margin-top: 0.75rem;">
+            <span class="badge badge--blocked">Warning</span>
+            <span class="muted small">Email OTP is enabled but SMTP configuration is incomplete.</span>
+          </p>
+        {% endif %}
+        <div class="auth-sec-grid auth-sec-grid--posture" style="margin-top: 0.75rem;">
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Email OTP (master)</p>
+            <p class="auth-sec-stat__value">{% if email_readiness.email_otp_enabled %}Enabled{% else %}Disabled{% endif %}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Login OTP (effective)</p>
+            <p class="auth-sec-stat__value">{% if email_readiness.login_otp_enabled %}Enabled{% else %}Disabled{% endif %}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Password reset OTP (effective)</p>
+            <p class="auth-sec-stat__value">{% if email_readiness.password_reset_otp_enabled %}Enabled{% else %}Disabled{% endif %}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">SMTP readiness</p>
+            <p class="auth-sec-stat__value {% if email_readiness.smtp_config_complete %}auth-sec-stat__value--ok{% else %}auth-sec-stat__value--warn{% endif %}">
+              {{ email_readiness.smtp_readiness_label }}
+            </p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Email backend</p>
+            <p class="auth-sec-stat__value">{{ email_readiness.email_backend }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">From address (masked)</p>
+            <p class="auth-sec-stat__value">{{ email_readiness.masked_from_email|default:"Missing" }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">SMTP host (masked)</p>
+            <p class="auth-sec-stat__value">{{ email_readiness.masked_host }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">SMTP user (masked)</p>
+            <p class="auth-sec-stat__value">{{ email_readiness.masked_host_user|default:"—" }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">OTP sent today</p>
+            <p class="auth-sec-stat__value">{{ email_otp_stats.otp_sent_today }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">OTP failures today</p>
+            <p class="auth-sec-stat__value">{{ email_otp_stats.otp_failed_today }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">OTP rate-limited today</p>
+            <p class="auth-sec-stat__value">{{ email_otp_stats.otp_rate_limited_today }}</p>
+          </div>
+          <div class="auth-sec-stat">
+            <p class="auth-sec-stat__label">Password resets completed today</p>
+            <p class="auth-sec-stat__value">{{ email_otp_stats.password_resets_completed_today }}</p>
+          </div>
+        </div>
+        {% if email_readiness.warnings %}
+          <ul class="muted small" style="margin: 0.75rem 0 0; padding-left: 1.2rem; color: #f6a94d;">
+            {% for w in email_readiness.warnings %}
+              <li>{{ w }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        <div class="card" style="margin-top: var(--space-md);">
+          <h3 class="h3">Send test email</h3>
+          <p class="muted small">Confirms SMTP delivery to your own account only. No OTP or password data is included.</p>
+          {% if not superuser_has_email %}
+            <p class="muted small" style="margin-top: 0.5rem;">Add an email address to your account before sending a test email.</p>
+          {% elif not email_readiness.mail_delivery_configured %}
+            <p class="muted small" style="margin-top: 0.5rem;">Complete SMTP environment variables before sending a test email.</p>
+          {% else %}
+            <form method="post" action="{% url 'auth_security_send_test_email' %}" style="margin-top: 0.75rem;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--secondary">Send test email to my account</button>
+            </form>
+          {% endif %}
+        </div>
+        <div class="card" style="margin-top: var(--space-md);">
+          <h3 class="h3">Email deployment notes</h3>
+          <ul class="muted small" style="margin: 0.5rem 0 0; padding-left: 1.2rem;">
+            {% for note in email_otp_recommendations %}
+              <li>{{ note }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+
+      <section class="auth-sec-section card">
+        <h2>Recent authentication security events</h2>
+        <p class="muted small">Last 20 events. No passwords, codes, secrets, tokens, or raw network identifiers.</p>
+        {% if recent_events %}
+          <table class="auth-sec-table" style="margin-top: 0.75rem;">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Event</th>
+                <th>Subject</th>
+                <th>Path</th>
+                <th>Metadata</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in recent_events %}
+                <tr>
+                  <td>{{ row.created_at|date:"Y-m-d H:i:s" }}</td>
+                  <td>{{ row.event_type }}</td>
+                  <td>{{ row.subject }}</td>
+                  <td>{{ row.path }}</td>
+                  <td class="muted small">{{ row.metadata_summary }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted small" style="margin-top: 0.75rem;">No events recorded yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="auth-sec-section card auth-sec-map">
+        <h2>Where this is implemented</h2>
+        <p class="muted small">Read-only map for security review and AVC demonstration.</p>
+        <table class="auth-sec-table" style="margin-top: 0.75rem;">
+          <thead>
+            <tr>
+              <th>Control</th>
+              <th>Location</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for label, path in implementation_map %}
+              <tr>
+                <td>{{ label }}</td>
+                <td><code>{{ path }}</code></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <p>
+        <a class="btn btn--secondary" href="{% url 'account_security' %}">Account security (staff)</a>
+        <a class="btn btn--secondary" href="{% url 'dashboard_home' %}">Dashboard</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

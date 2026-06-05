@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Academic operations · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Academic operations tasks</h1>
+      <p class="muted">Tasks you can manage for your department or unit. Inactive tasks stay in the list for audit; they are hidden from the default staff view.</p>
+    </div>
+
+    <p style="margin-bottom: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+      <a class="btn btn--primary" href="{% url 'academic_operations_create' %}">New task</a>
+      <a class="btn" href="{% url 'academic_operations_template_list' %}">Task templates</a>
+      <a class="btn" href="{% url 'academic_operations_template_batch_generate' %}">Batch generate</a>
+      <a class="btn" href="{% url 'dashboard_home' %}">Back to dashboard</a>
+    </p>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Your manageable tasks</h2>
+      </div>
+      {% if task_rows %}
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Scope</th>
+                <th>Target</th>
+                <th>Priority</th>
+                <th>Status</th>
+                <th>Due</th>
+                <th>Overdue</th>
+                <th>Active</th>
+                <th>Created</th>
+                <th>Status actions</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t, status_options in task_rows %}
+                <tr>
+                  <td>{{ t.title }}</td>
+                  <td>{{ t.get_scope_type_display }}</td>
+                  <td>
+                    {% if t.scope_type == "department" %}
+                      <code>{{ t.target_department|default:"—" }}</code>
+                    {% else %}
+                      <code>{{ t.target_unit|default:"—" }}</code>
+                    {% endif %}
+                  </td>
+                  <td>{{ t.get_priority_display }}</td>
+                  <td>{{ t.get_status_display }}</td>
+                  <td>{% if t.due_date %}{{ t.due_date|date:"Y-m-d" }}{% else %}—{% endif %}</td>
+                  <td>
+                    {% if t.is_overdue %}
+                      <span class="badge badge--blocked">Overdue</span>
+                    {% else %}
+                      <span class="muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td>{% if t.is_active %}Yes{% else %}No{% endif %}</td>
+                  <td class="muted small">{{ t.created_at|date:"Y-m-d H:i" }}</td>
+                  <td style="white-space:normal;max-width:14rem;">
+                    {% if status_options %}
+                      {% for opt in status_options %}
+                        <form method="post" action="{% url 'academic_operations_change_status' t.id %}" style="display:inline-block;margin:0 0.25rem 0.25rem 0;">
+                          {% csrf_token %}
+                          <input type="hidden" name="next" value="manage" />
+                          <input type="hidden" name="new_status" value="{{ opt.code }}" />
+                          <button type="submit" class="btn" style="padding:4px 8px;font-size:0.8rem;">{{ opt.label }}</button>
+                        </form>
+                      {% endfor %}
+                    {% else %}
+                      <span class="muted small">—</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <a class="btn" style="padding:8px 12px;font-size:0.95rem;" href="{% url 'academic_operations_edit' t.id %}">Edit</a>
+                    {% if t.is_active %}
+                      <a class="btn" style="padding:8px 12px;font-size:0.95rem;" href="{% url 'academic_operations_deactivate' t.id %}">Deactivate</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No tasks yet. Create one to publish operational work to your department or unit.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

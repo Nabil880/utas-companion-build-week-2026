@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Certificates & Recognition · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Certificates & Recognition</h1>
+      <p class="muted">Draft and submit appreciation or participation certificates. Head of Unit and Head of Department review steps arrive in later phases.</p>
+    </div>
+
+    {% if can_create %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <a class="btn btn--primary" href="{% url 'certificates:create_start' %}">Create request</a>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Requests</h2>
+        <p class="muted small" style="margin-top: 0.25rem;">Shows requests you created and (for Heads) requests in scope for your unit or department.</p>
+      </div>
+      {% if requests %}
+        <ul class="list">
+          {% for req in requests %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">
+                  <a href="{% url 'certificates:detail' req.pk %}">{{ req.reference_number|default:"(pending ref)" }}</a>
+                  {% if req.event_name %} — {{ req.event_name }}{% endif %}
+                </div>
+                <div class="muted small">
+                  {{ req.get_certificate_type_display|default:"—" }} · {{ req.get_category_display|default:"—" }} · Unit: {{ req.unit_snapshot|default:"—" }} · Dept: {{ req.department_snapshot|default:"—" }}
+                </div>
+                <div class="muted small">
+                  Owner: {{ req.created_by.get_full_name|default:req.created_by.username }} · {{ req.updated_at|date:"d M Y, g:i A" }}
+                </div>
+              </div>
+              <span class="badge badge--{{ req.status|lower }}">{{ req.get_status_display }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No certificate requests yet.</p>
+      {% endif %}
+    </div>
+
+    <p style="margin-top: var(--space-lg);">
+      <a class="btn" href="{% url 'dashboard_home' %}">Back to dashboard</a>
+    </p>
+  </div>
+{% endblock %}

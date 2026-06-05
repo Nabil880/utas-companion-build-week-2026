@@ -1,0 +1,89 @@
+<div class="form__field fyp-panel-picker" x-data="fypPanelPicker_{{ level }}()" x-init="init()">
+  <label for="panel_user_search_{{ level }}">{{ level_label }} panel</label>
+  <template x-for="id in selected" :key="id">
+    <input type="hidden" name="panel_users_{{ level }}" :value="id">
+  </template>
+
+  <div class="fyp-panel-picker__control">
+    <input
+      id="panel_user_search_{{ level }}"
+      type="search"
+      class="form__input"
+      x-model="query"
+      @focus="open = true"
+      @keydown.escape="open = false"
+      placeholder="Search staff by name or email"
+      autocomplete="off"
+    >
+    <button type="button" class="btn btn--small" @click="open = !open" x-text="open ? 'Close' : 'Select'"></button>
+  </div>
+
+  <div class="fyp-panel-picker__selected" x-show="selected.length" x-cloak>
+    <template x-for="item in selectedItems" :key="item.id">
+      <button type="button" class="fyp-panel-picker__chip" @click="toggle(item.id)">
+        <span x-text="item.name"></span>
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </template>
+  </div>
+
+  <div class="fyp-panel-picker__menu" x-show="open" x-cloak>
+    <template x-for="item in filtered" :key="item.id">
+      <label class="fyp-panel-picker__option">
+        <input type="checkbox" :checked="selected.includes(item.id)" @change="toggle(item.id)">
+        <span>
+          <strong x-text="item.name"></strong>
+          <small x-text="item.email"></small>
+        </span>
+      </label>
+    </template>
+    <p class="fyp-panel-picker__empty" x-show="filtered.length === 0">No matching staff member.</p>
+  </div>
+
+  <noscript>
+    <select class="form__input" name="panel_users_{{ level }}" multiple size="8">
+      {% for u in staff_users %}
+      <option value="{{ u.pk }}" {% if u.pk in panel_ids %}selected{% endif %}>{{ u.staff_profile.name }} ({{ u.email }})</option>
+      {% endfor %}
+    </select>
+  </noscript>
+
+  <script>
+    function fypPanelPicker_{{ level }}() {
+      return {
+        open: false,
+        query: "",
+        selected: [
+          {% for u in staff_users %}{% if u.pk in panel_ids %}"{{ u.pk }}"{% if not forloop.last %},{% endif %}{% endif %}{% endfor %}
+        ].filter(Boolean),
+        items: [
+          {% for u in staff_users %}
+          {
+            id: "{{ u.pk }}",
+            name: "{{ u.staff_profile.name|escapejs }}",
+            email: "{{ u.email|escapejs }}",
+            search: "{{ u.staff_profile.name|escapejs }} {{ u.email|escapejs }}".toLowerCase()
+          }{% if not forloop.last %},{% endif %}
+          {% endfor %}
+        ],
+        init() {},
+        get filtered() {
+          const q = this.query.trim().toLowerCase();
+          const rows = q ? this.items.filter((item) => item.search.includes(q)) : this.items;
+          return rows.slice(0, 80);
+        },
+        get selectedItems() {
+          return this.items.filter((item) => this.selected.includes(item.id));
+        },
+        toggle(id) {
+          const value = String(id);
+          if (this.selected.includes(value)) {
+            this.selected = this.selected.filter((x) => x !== value);
+          } else {
+            this.selected = [...this.selected, value];
+          }
+        }
+      };
+    }
+  </script>
+</div>

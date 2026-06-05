@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ bundle.group.label }} · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ bundle.group.label }}</h1>
+      <p class="muted">Editing version {{ policy_version.version_number }} of {{ policy_version.policy_pack.name }}. Structured values stay editable in the UI and are stored as auditable policy data.</p>
+    </div>
+
+    <section class="card card--accent" style="margin-bottom:var(--space-lg);">
+      <div class="card__head">
+        <h2>About This Group</h2>
+        <span class="pill">{{ bundle.values|length }} rows</span>
+      </div>
+      <p class="muted">{{ bundle.group.description }}</p>
+      <p><a class="btn btn--secondary" href="{% url 'advising_policy_overview' %}">Back to Policy Overview</a></p>
+    </section>
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head">
+        <h2>Existing Rules</h2>
+      </div>
+      {% if row_forms %}
+        <div style="display:grid;gap:var(--space);">
+          {% for item in row_forms %}
+            <form method="post" class="card" style="margin:0;display:grid;gap:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="save">
+              <input type="hidden" name="value_id" value="{{ item.value.pk }}">
+              <div class="card__head" style="padding:0;">
+                <h3 style="margin:0;">{{ item.value.json_value.scope_label|default:item.value.scope_value|default:item.value.rule_definition.label }}</h3>
+                <span class="pill">Row {{ item.value.display_order }}</span>
+              </div>
+              <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space);">
+                {% for field in item.form.visible_fields %}
+                  <label>
+                    <span class="muted small">{{ field.label }}</span>
+                    {{ field }}
+                    {% if field.help_text %}
+                      <span class="muted small">{{ field.help_text }}</span>
+                    {% endif %}
+                    {% for error in field.errors %}
+                      <span class="small" style="color:#b42318;">{{ error }}</span>
+                    {% endfor %}
+                  </label>
+                {% endfor %}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:var(--space-sm);">
+                <button type="submit" class="btn btn--primary">Save Row</button>
+              </div>
+            </form>
+            <form method="post" style="margin-top:calc(var(--space) * -0.5);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="value_id" value="{{ item.value.pk }}">
+              <button type="submit" class="btn btn--secondary">Delete Row</button>
+            </form>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No rows exist for this group yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2>Add Rule Row</h2>
+      </div>
+      <form method="post" style="display:grid;gap:var(--space);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save">
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space);">
+          {% for field in new_form.visible_fields %}
+            <label>
+              <span class="muted small">{{ field.label }}</span>
+              {{ field }}
+              {% if field.help_text %}
+                <span class="muted small">{{ field.help_text }}</span>
+              {% endif %}
+              {% for error in field.errors %}
+                <span class="small" style="color:#b42318;">{{ error }}</span>
+              {% endfor %}
+            </label>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn--primary">Add Rule Row</button>
+      </form>
+    </section>
+  </div>
+{% endblock %}

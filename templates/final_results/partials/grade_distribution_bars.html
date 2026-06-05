@@ -1,0 +1,17 @@
+{# Reusable, server-rendered bar chart. Expects: rows=[{grade, percent, count}], title(optional) #}
+{% if title %}
+  <h4 style="margin:0 0 0.5rem 0; font-size:0.95rem;">{{ title }}</h4>
+{% endif %}
+
+<div data-grade-chart style="display:flex; flex-direction:column; gap:0.45rem;">
+  {% for row in rows %}
+    <div style="display:grid; grid-template-columns: 46px 1fr 56px; gap:0.5rem; align-items:center;">
+      <div style="font-weight:600; font-size:0.9rem;">{{ row.grade }}</div>
+      <div style="background: color-mix(in srgb, var(--surface, #fff) 80%, #e5e7eb 20%); border:1px solid var(--border, #e5e7eb); height: 14px; border-radius: 999px; overflow:hidden;">
+        <div style="height:100%; width: {{ row.percent|cut:"%" }}%; background: #3b82f6;"></div>
+      </div>
+      <div class="muted small" style="text-align:right; white-space:nowrap;">{{ row.percent }}</div>
+    </div>
+  {% endfor %}
+</div>
+

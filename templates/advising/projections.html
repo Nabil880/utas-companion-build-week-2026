@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Course Projections · Academic Advising{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .projection-summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space);margin-bottom:var(--space-lg);}
+      .projection-tile{background:rgba(15,26,48,.85);border:1px solid rgba(57,89,168,.22);border-radius:var(--radius);padding:var(--space);box-shadow:var(--shadow);}
+      .projection-tile__value{font-size:var(--text-2xl);font-weight:800;line-height:1.1;}
+      .projection-course-table{width:100%;border-collapse:collapse;}
+      .projection-course-table th,.projection-course-table td{padding:.55rem .65rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+      .projection-course-table th{color:var(--muted);}
+    </style>
+
+    <div class="page__header">
+      <p><a href="{% url 'advising_list' %}" class="muted">← Back to Academic Advising</a></p>
+      <h1>Course projections</h1>
+      <p class="muted">
+        Advising uploads use transcript PDFs, timetable PDFs, and a My Advisee report PDF in the ZIP.
+        Generate deterministic draft projections, then open the projection report for cohort review — per-student overrides live on student detail pages linked from that report.
+      </p>
+    </div>
+
+    <section class="card" style="margin-bottom:var(--space-lg);border-color:rgba(57,89,168,.30);">
+      {% if active_projection_request %}
+        <div class="card__head">
+          <h2>Registrar request is open</h2>
+          <span class="pill">{{ active_projection_request.status }}</span>
+        </div>
+        <p style="margin:.2rem 0;"><strong>{{ active_projection_request.title }}</strong></p>
+        <p class="muted small" style="margin:.2rem 0;">
+          Current semester: <strong>{{ projection_context.current_term_label|default:"Not resolved" }}</strong> ·
+          Projection target: <strong>{{ active_projection_request.target_term_label }}</strong>{% if active_projection_request.target_academic_year %} · {{ active_projection_request.target_academic_year }}{% endif %}
+          {% if active_projection_request.target_unit %} · {{ active_projection_request.target_unit }}{% elif active_projection_request.target_department %} · {{ active_projection_request.target_department }}{% endif %}
+          {% if active_projection_request.due_date %} · Due {{ active_projection_request.due_date|date:"d M Y" }}{% endif %}
+        </p>
+        {% if active_projection_request.note %}<p class="muted small" style="margin:.5rem 0 0;">{{ active_projection_request.note }}</p>{% endif %}
+        {% if projection_submission %}
+          <p class="muted small" style="margin:.75rem 0 0;">Submitted as <strong>{{ projection_submission.status }}</strong> on {{ projection_submission.submitted_at|date:"d M Y, g:i A" }}.</p>
+          {% if projection_submission.return_note %}
+            <div class="card" style="margin-top:var(--space);border-color:rgba(246,137,33,.35);background:rgba(246,137,33,.10);">
+              <strong>Return note:</strong> {{ projection_submission.return_note }}
+            </div>
+          {% endif %}
+          {% if can_submit_projection %}
+            <form method="post" style="margin-top:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="submit_projection_run">
+              <button type="submit" class="btn btn--primary">Resubmit current run to registrar</button>
+            </form>
+          {% elif projection_submission.status == "ACCEPTED" %}
+            <p class="muted small" style="margin:.75rem 0 0;">This submitted run has been accepted and is read-only. You can still generate a new draft run anytime.</p>
+          {% endif %}
+        {% elif current_run and can_submit_projection %}
+          <form method="post" style="margin-top:var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="submit_projection_run">
+            <button type="submit" class="btn btn--primary">Submit current run to registrar</button>
+          </form>
+        {% elif current_run %}
+          <p class="muted small" style="margin:.75rem 0 0;">{{ projection_submit_block_reason }}</p>
+        {% endif %}
+      {% else %}
+        <div class="card__head"><h2>No active registrar request</h2></div>
+        <p class="muted" style="margin:0;">Projection drafting is available. Submission is closed until a matching registrar request opens for your unit or department.</p>
+        {% if can_create_projection_requests %}
+          <p style="margin:var(--space) 0 0;">
+            <a class="btn btn--primary" href="{% url 'advising_registrar_projection_hub' %}">Create / manage registrar requests</a>
+          </p>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <section class="card card--accent2" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Generate next-semester projection draft</h2></div>
+      <div class="card" style="margin-bottom:var(--space);border-color:rgba(57,89,168,.20);background:rgba(57,89,168,.08);">
+        <strong>Projection semester context</strong>
+        <p class="muted small" style="margin:.35rem 0 0;">
+          Current semester: <strong>{{ projection_context.current_term_label|default:"Not resolved" }}</strong> ·
+          Target semester: <strong>{{ projection_context.target_term_label }}</strong>
+          <br>Course projections always target the next regular semester. Summer is skipped unless explicitly handled outside this normal workflow.
+        </p>
+        {% if projection_context.warning %}
+          <p class="muted small" style="margin:.5rem 0 0;color:#f6b15f;">{{ projection_context.warning }}</p>
+        {% endif %}
+      </div>
+      <p class="muted small" style="margin-bottom:var(--space);">
+        <strong>Effective for your projection batches:</strong>
+        min {{ engine_settings.minimum_target_credits }} / normal {{ engine_settings.normal_target_credits }} / max {{ engine_settings.upper_caution_credits }} credits,
+        up to {{ engine_settings.max_recommended_courses_per_student }} courses.
+        {% if projection_engine_settings_source == "unit" %}
+          These values come from the <strong>unit override</strong> for <strong>{{ projection_engine_unit_key }}</strong> (not from global defaults alone).
+          {% if projection_engine_differs_from_global %}
+            Global defaults are currently min {{ global_projection_settings.minimum_target_credits }} / normal {{ global_projection_settings.normal_target_credits }} / max {{ global_projection_settings.upper_caution_credits }} credits, up to {{ global_projection_settings.max_recommended_courses_per_student }} courses — edit the unit row on the settings page to align them.
+          {% endif %}
+        {% else %}
+          These values are the <strong>global defaults</strong> (no unit-specific override applies to your staff profile).
+        {% endif %}
+        {% if can_manage_projection_engine_settings %}
+          <a href="{% url 'advising_projection_engine_settings' %}">Edit projection engine settings</a>
+        {% endif %}
+      </p>
+      {% if current_run %}
+        <p class="muted small" style="margin-bottom:var(--space);">
+          Run <strong>#{{ current_run.pk }}</strong> is your latest draft. Clicking the button <strong>regenerates</strong> projections for all advisees using a fresh {{ projection_context.target_term_label }} engine pass (Projection Engine v2). Advisor edits in the previous run are not copied into the new run.
+        </p>
+      {% endif %}
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="generate_run">
+        <button type="submit" class="btn btn--primary">{% if current_run %}Regenerate{% else %}Generate{% endif %} {{ projection_context.target_term_label }} projections</button>
+      </form>
+    </section>
+
+    {% if summary %}
+      <section class="projection-summary-strip">
+        <article class="projection-tile"><div class="projection-tile__value">{{ summary.total_students }}</div><div class="muted">Total students in current run</div></article>
+        <article class="projection-tile"><div class="projection-tile__value">{{ summary.reviewed_count }}</div><div class="muted">Reviewed</div></article>
+        <article class="projection-tile"><div class="projection-tile__value">{{ summary.finalized_count }}</div><div class="muted">Finalized</div></article>
+        <article class="projection-tile"><div class="projection-tile__value">{{ summary.students_with_warnings }}</div><div class="muted">Students with warnings</div></article>
+        <article class="projection-tile"><div class="projection-tile__value">{{ summary.students_blocked_by_policy }}</div><div class="muted">Blocked by policy</div></article>
+      </section>
+    {% endif %}
+
+    {% if current_run %}
+      <section class="card" style="margin-bottom:var(--space-lg);">
+        <div class="card__head">
+          <h2>Current Run #{{ current_run.pk }}</h2>
+          <span class="pill">{{ current_run.target_term }} · {{ current_run.status }}{% if current_run.stale %} · Stale{% endif %}</span>
+        </div>
+        <p class="muted">Generated {{ current_run.generated_at|date:"d M Y, g:i A" }}{% if current_run.policy_version %} · Policy v{{ current_run.policy_version.version_number }}{% endif %}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:var(--space);">
+          <a class="btn btn--primary" href="{% url 'advising_projection_run_review' run_id=current_run.pk %}">Review students</a>
+          <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_matrix' run_id=current_run.pk %}">Download advisor PDF</a>
+          <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_registrar' run_id=current_run.pk %}">Download registrar PDF</a>
+          <a class="btn btn--secondary" href="{% url 'advising_projection_run_registrar_demand' run_id=current_run.pk %}">Registrar demand (web)</a>
+          <details style="margin:0;">
+            <summary class="muted small" style="cursor:pointer;">Spreadsheet exports</summary>
+            <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:.75rem;">
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="action" value="export_detailed"><button type="submit" class="btn btn--secondary">Detailed XLSX</button></form>
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="action" value="export_aggregated"><button type="submit" class="btn btn--secondary">Aggregated XLSX</button></form>
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="action" value="export_matrix"><button type="submit" class="btn btn--secondary">Matrix XLSX</button></form>
+              <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="action" value="export_registrar_demand"><button type="submit" class="btn btn--secondary">Registrar demand XLSX</button></form>
+            </div>
+          </details>
+        </div>
+        {% if current_run.stale %}
+          <div class="card" style="margin-top:var(--space);border-color:rgba(246,137,33,.35);background:rgba(246,137,33,.10);">This projection run is stale because one or more dependent advising inputs changed after generation. Review or regenerate before export use.</div>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2>Aggregation</h2>
+          {% if not show_aggregation %}
+            <a class="btn btn--secondary" href="?show_aggregation=1">Load aggregation</a>
+          {% endif %}
+        </div>
+        {% if not show_aggregation %}
+          <p class="muted">Aggregation is available on demand to keep this landing page fast.</p>
+        {% elif aggregation %}
+          <table class="projection-course-table">
+            <thead>
+              <tr><th>Course</th><th>Students</th><th>Sources</th><th>Credits demand</th></tr>
+            </thead>
+            <tbody>
+              {% for row in aggregation %}
+                <tr>
+                  <td><strong>{{ row.course_code }}</strong><br><span class="muted small">{{ row.title }}</span></td>
+                  <td>{{ row.projected_student_count }}</td>
+                  <td>{{ row.source_breakdown }}</td>
+                  <td>{{ row.total_credit_demand }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="muted">No aggregated demand is available yet.</p>
+        {% endif %}
+      </section>
+    {% else %}
+      <section class="card"><p class="muted">Generate a projection batch to begin advisor review and export.</p></section>
+    {% endif %}
+  </div>
+{% endblock %}

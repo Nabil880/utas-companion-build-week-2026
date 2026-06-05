@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ action.title }}</title>
+    <style>
+      body{font-family:Georgia,serif;color:#1c2330;margin:2rem;line-height:1.45;}
+      h1,h2,h3{margin:0 0 .5rem;}
+      .muted{color:#5b6475;}
+      .section{margin-top:1.5rem;padding-top:1rem;border-top:1px solid #d6dbe5;}
+      .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}
+      .label{font-size:.85rem;color:#5b6475;text-transform:uppercase;letter-spacing:.04em;}
+      .value{font-weight:700;}
+      table{width:100%;border-collapse:collapse;margin-top:.75rem;}
+      th,td{border:1px solid #cfd6e3;padding:.5rem;text-align:left;vertical-align:top;}
+      .signature{margin-top:2rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem;}
+      .signature-line{margin-top:2rem;border-top:1px solid #1c2330;padding-top:.35rem;}
+    </style>
+  </head>
+  <body>
+    <h1>{{ action.title }}</h1>
+    <p class="muted">{{ action.get_action_type_display }} · Generated {{ generated_at|date:"d M Y, g:i A" }}</p>
+
+    <div class="section">
+      <h2>Student</h2>
+      <div class="grid">
+        <div><div class="label">Student name</div><div class="value">{{ student.student_name }}</div></div>
+        <div><div class="label">Student ID</div><div class="value">{{ student.student_id }}</div></div>
+        <div><div class="label">Specialization</div><div class="value">{{ student.specialization|default:student.program|default:"—" }}</div></div>
+        <div><div class="label">Academic level</div><div class="value">{{ student.academic_level|default:student.level|default:"—" }}</div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Advisor</h2>
+      <div class="grid">
+        <div><div class="label">Advisor</div><div class="value">{{ advisor.get_full_name|default:advisor.username }}</div></div>
+        <div><div class="label">Owner</div><div class="value">{{ action.owner.get_full_name|default:action.owner.username }}</div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Action Detail</h2>
+      <div class="grid">
+        <div><div class="label">Status</div><div class="value">{{ action.status }}</div></div>
+        <div><div class="label">Urgency</div><div class="value">{{ action.urgency }}</div></div>
+        <div><div class="label">Meeting date</div><div class="value">{{ action.meeting_date|default:"—" }}</div></div>
+        <div><div class="label">Follow-up date</div><div class="value">{{ action.follow_up_date|default:"—" }}</div></div>
+      </div>
+      {% if action.summary %}<p><strong>Summary:</strong> {{ action.summary }}</p>{% endif %}
+      {% if action.student_reason %}<p><strong>Student reason:</strong> {{ action.student_reason }}</p>{% endif %}
+      {% if action.advisor_remarks %}<p><strong>Advisor remarks:</strong> {{ action.advisor_remarks }}</p>{% endif %}
+      {% if action.concerns_discussed %}<p><strong>Concerns discussed:</strong> {{ action.concerns_discussed }}</p>{% endif %}
+      {% if action.agreed_actions %}<p><strong>Agreed actions:</strong> {{ action.agreed_actions }}</p>{% endif %}
+      {% if action.undertaking_reason %}<p><strong>Undertaking reason:</strong> {{ action.undertaking_reason }}</p>{% endif %}
+      {% if action.escalation_reason %}<p><strong>Escalation reason:</strong> {{ action.escalation_reason }}</p>{% endif %}
+      {% if action.recommended_decision %}<p><strong>Recommended decision:</strong> {{ action.recommended_decision }}</p>{% endif %}
+      {% if action.notes %}<p><strong>Notes:</strong> {{ action.notes }}</p>{% endif %}
+    </div>
+
+    {% if courses %}
+      <div class="section">
+        <h2>Linked Courses</h2>
+        <table>
+          <thead><tr><th>Course code</th><th>Title</th><th>Credits</th></tr></thead>
+          <tbody>
+            {% for course in courses %}
+              <tr><td>{{ course.code }}</td><td>{{ course.title }}</td><td>{{ course.credit_hours }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    {% if rule_snapshot.items %}
+      <div class="section">
+        <h2>Rule Snapshot</h2>
+        <table>
+          <thead><tr><th>Rule</th><th>Status</th><th>Reason</th><th>Recommendation</th></tr></thead>
+          <tbody>
+            {% for item in rule_snapshot.items %}
+              <tr>
+                <td>{{ item.rule_label }}</td>
+                <td>{{ item.status }}</td>
+                <td>{{ item.short_reason }}</td>
+                <td>{{ item.recommendation }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+    <div class="signature">
+      <div>
+        <div class="signature-line">Advisor signature / name: {{ action.typed_advisor_name|default:"____________________" }}</div>
+      </div>
+      <div>
+        <div class="signature-line">Student acknowledgment / name: {{ action.typed_student_name|default:"____________________" }}</div>
+      </div>
+    </div>
+    {% if action.acknowledgment_checked %}
+      <p class="muted">Acknowledgment checkbox was marked at the time this record was generated.</p>
+    {% endif %}
+  </body>
+</html>

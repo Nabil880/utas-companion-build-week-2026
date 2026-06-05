@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Exam Moderation History · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:1rem;">
+      <div>
+        <h1>Exam Moderation History</h1>
+        <p class="muted">Approved exam moderation records within your access scope.</p>
+      </div>
+      <div style="flex-shrink:0;">
+        <a class="btn btn--secondary" href="{% url 'exam_moderation_history_export_pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">Export PDF</a>
+      </div>
+    </div>
+
+    <section class="card" style="margin-bottom: var(--space-lg);">
+      <form method="get" class="form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;align-items:end;">
+        <p style="margin:0;">
+          <label class="muted small" for="id_academic_year">Academic year</label>
+          <select id="id_academic_year" name="academic_year" class="form__select">
+            <option value="">All</option>
+            {% for y in year_options %}
+              <option value="{{ y }}" {% if filters.academic_year == y %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </p>
+        <p style="margin:0;">
+          <label class="muted small" for="id_semester">Semester</label>
+          <select id="id_semester" name="semester" class="form__select">
+            <option value="">All</option>
+            {% for s in semester_options %}
+              <option value="{{ s }}" {% if filters.semester == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </p>
+        <p style="margin:0;">
+          <label class="muted small" for="id_exam_type">Exam type</label>
+          <select id="id_exam_type" name="exam_type" class="form__select">
+            <option value="">All</option>
+            <option value="MID" {% if filters.exam_type == "MID" %}selected{% endif %}>MID</option>
+            <option value="FINAL" {% if filters.exam_type == "FINAL" %}selected{% endif %}>FINAL</option>
+          </select>
+        </p>
+        <p style="margin:0;">
+          <label class="muted small" for="id_course_q">Course code</label>
+          <input id="id_course_q" type="text" name="course_q" value="{{ filters.course_q }}" class="form__input" placeholder="e.g. EECE3120" />
+        </p>
+        <p style="margin:0;display:flex;gap:0.5rem;">
+          <button class="btn btn--primary" type="submit">Filter</button>
+          <a class="btn" href="{% url 'exam_moderation_history' %}">Reset</a>
+          <a class="btn" href="{% url 'exam_moderation_list' %}">Back</a>
+        </p>
+      </form>
+    </section>
+
+    <section class="card">
+      {% if rows %}
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Academic Year</th>
+                <th>Semester</th>
+                <th>Course Code</th>
+                <th>Course Title</th>
+                <th>Exam Type</th>
+                <th>Course Coordinator / Initiator</th>
+                <th>Moderator</th>
+                <th>Program Coordinator / PC</th>
+                <th>Approval / Finalized Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for req in rows %}
+                <tr>
+                  <td>{{ req.academic_year|default:"—" }}</td>
+                  <td>{{ req.semester|default:"—" }}</td>
+                  <td>{{ req.course_code }}</td>
+                  <td>{{ req.course_title }}</td>
+                  <td>{{ req.template_used_for }}</td>
+                  <td>{{ req.created_by.get_full_name|default:req.created_by.username|default:"—" }}</td>
+                  <td>{{ req.moderator.get_full_name|default:req.moderator.username|default:"—" }}</td>
+                  <td>{{ req.program_coordinator.get_full_name|default:req.program_coordinator.username|default:"—" }}</td>
+                  <td>{% if req.approved_at %}{{ req.approved_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</td>
+                  <td><span class="badge badge--{{ req.status|lower }}">{{ req.get_status_display }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No approved exam moderation history is available for your scope.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}
+

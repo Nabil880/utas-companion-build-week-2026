@@ -1,0 +1,241 @@
+{% load observatory_extras %}
+<div
+  class="observatory-status-panel"
+  role="region"
+  aria-label="Observatory scan status and results"
+  data-obs-active="{{ observatory_scan_active_for_this_scope|yesno:'true,false' }}"
+>
+  {% if observatory_show_scan_controls %}
+    {% if observatory_latest_run_is_active and latest_run %}
+      <p class="observatory-scan-status muted small" role="status">
+        <span class="observatory-scan-status__dot" aria-hidden="true"></span>
+        AI Observatory scan in progress (run {{ latest_run.pk }}, {{ latest_run.get_status_display }}).
+      </p>
+    {% elif observatory_scan_active_globally and not observatory_scan_active_for_this_scope %}
+      <p class="observatory-scan-status muted small" role="status">
+        <span class="observatory-scan-status__dot" aria-hidden="true"></span>
+        Another Observatory scan is currently running.
+      </p>
+    {% endif %}
+
+    <div class="card observatory-glass observatory-hero__scan">
+      <div class="card__head observatory-scan-card__head">
+        <h2 class="observatory-glass__h2">Observatory AI scan</h2>
+        <a class="btn btn--secondary" href="{{ request.path }}">Refresh page</a>
+      </div>
+      <p class="muted small" style="margin-top:0;">
+        {% if observatory_scan_controls_leadership %}
+          Generate a leadership AI brief for the current Observatory scope:
+          <strong>{{ observatory_intel_scope_label }}</strong>.
+        {% else %}
+          Starts a new scan using the frozen snapshot and OpenAI (real usage when configured).
+        {% endif %}
+        {% if observatory_scan_active_for_this_scope %}
+          This panel refreshes automatically every few seconds while a scan is running.
+        {% else %}
+          Use <strong>Refresh page</strong> for a full page reload.
+        {% endif %}
+      </p>
+
+      {% if not observatory_openai_ready %}
+        <p class="muted" role="status">OpenAI API key is not configured for Observatory scans. Set <code>OPENAI_API_KEY</code> in the environment for the web app and Celery worker, then recreate containers.</p>
+      {% elif observatory_scan_active_for_this_scope %}
+        <p class="muted" role="status">An Observatory scan is already in progress for this selected scope.</p>
+        <p class="muted small">The <strong>Run Observatory Scan</strong> action is unavailable until this run finishes.</p>
+      {% elif observatory_scan_daily_limit_exhausted %}
+        <p class="muted observatory-scan-daily-limit" role="status">{{ observatory_scan_daily_limit_message }}</p>
+      {% else %}
+        <form method="post" action="{% url 'observatory:overview' %}{% if observatory_scope_query_string %}?{{ observatory_scope_query_string }}{% endif %}" class="observatory-scan-start-form">
+          {% csrf_token %}
+          <input type="hidden" name="observatory_post_action" value="{{ observatory_post_action_scan_active }}" />
+          {% for name, value in observatory_scope_hidden_fields %}
+            <input type="hidden" name="{{ name }}" value="{{ value }}" />
+          {% endfor %}
+          <button type="submit" class="btn btn--primary">Run Observatory Scan</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {% if observatory_other_scope_completed_brief_note %}
+    <p class="muted small observatory-scope-intel-cross-scope-hint" role="note">
+      A completed AI brief exists for another scope, but it is not shown here.
+    </p>
+  {% endif %}
+
+  {% include "observatory/partials/executive_intelligence_brief.html" %}
+
+  {% if latest_run %}
+    {% if show_latest_scan_completed_ai %}
+      <details class="observatory-pillar-intel-details observatory-glass">
+        <summary class="observatory-pillar-intel-details__summary">Full AI Pillar Intelligence</summary>
+        <div class="observatory-pillar-intel-details__body">
+      <div class="observatory-ai-pillar-grid observatory-intel-deck">
+        {% for pa in latest_run.pillar_analyses.all %}
+          {% with body=pa.output_json %}
+          <section
+            id="pillar-{{ pa.pillar_key }}-ai"
+            class="card observatory-glass observatory-pillar-card observatory-ai-card"
+            aria-labelledby="observatory-ai-pillar-{{ pa.pk }}"
+          >
+            <header class="observatory-ai-card__head">
+              <div class="observatory-ai-card__title-block">
+                <h3 id="observatory-ai-pillar-{{ pa.pk }}" class="observatory-ai-card__title">{{ pillar_label_map|observatory_dict_get:pa.pillar_key|default:pa.pillar_key }}</h3>
+                <p class="observatory-ai-card__sub muted small">
+                  <a class="observatory-ai-card__pillar-link" href="#pillar-{{ pa.pillar_key }}">Live pillar metrics</a>
+                </p>
+              </div>
+              {% if pa.output_json is not None %}
+                <div class="observatory-ai-card__badges" role="group" aria-label="Risk and confidence">
+                  <span class="{{ body.risk_level|observatory_risk_class }}">Risk: {{ body.risk_level|default:"—" }}</span>
+                  <span class="{{ body.confidence_level|observatory_confidence_class }}">Confidence: {{ body.confidence_level|default:"—" }}</span>
+                </div>
+              {% endif %}
+            </header>
+
+            {% if pa.output_json is not None %}
+              <div class="observatory-ai-section observatory-ai-card__exec">
+                <h4 class="observatory-ai-section__title">Executive summary</h4>
+                {% if body.executive_summary %}
+                  <div class="observatory-ai-card__exec-body">{{ body.executive_summary }}</div>
+                {% else %}
+                  <p class="muted small observatory-ai-empty">No executive summary in stored output.</p>
+                {% endif %}
+              </div>
+
+              {% with st=body.strengths|observatory_ai_as_list wa=body.weak_areas|observatory_ai_as_list %}
+                <div class="observatory-ai-card__split">
+                  <div class="observatory-ai-section">
+                    <h4 class="observatory-ai-section__title">Strengths</h4>
+                    {% if st %}
+                      <ul class="observatory-action-list observatory-action-list--compact">{% for x in st %}<li>{{ x }}</li>{% endfor %}</ul>
+                    {% else %}
+                      <p class="muted small observatory-ai-empty">No specific items reported.</p>
+                    {% endif %}
+                  </div>
+                  <div class="observatory-ai-section">
+                    <h4 class="observatory-ai-section__title">Weak areas</h4>
+                    {% if wa %}
+                      <ul class="observatory-action-list observatory-action-list--compact">{% for x in wa %}<li>{{ x }}</li>{% endfor %}</ul>
+                    {% else %}
+                      <p class="muted small observatory-ai-empty">No specific items reported.</p>
+                    {% endif %}
+                  </div>
+                </div>
+              {% endwith %}
+
+              {% with bn=body.bottlenecks|observatory_ai_as_list %}
+                <div class="observatory-ai-section">
+                  <h4 class="observatory-ai-section__title">Bottlenecks</h4>
+                  {% if bn %}
+                    <ul class="observatory-action-list observatory-action-list--compact">{% for x in bn %}<li>{{ x }}</li>{% endfor %}</ul>
+                  {% else %}
+                    <p class="muted small observatory-ai-empty">No specific items reported.</p>
+                  {% endif %}
+                </div>
+              {% endwith %}
+
+              {% with eg=body.evidence_gaps|observatory_ai_as_list %}
+                <div class="observatory-ai-section observatory-evidence-gap">
+                  <h4 class="observatory-ai-section__title">Evidence gaps</h4>
+                  {% if eg %}
+                    <ul class="observatory-action-list observatory-action-list--compact">{% for x in eg %}<li>{{ x }}</li>{% endfor %}</ul>
+                  {% else %}
+                    <p class="muted small observatory-ai-empty">No specific items reported.</p>
+                  {% endif %}
+                </div>
+              {% endwith %}
+
+              {% with ra=body.recommended_actions|observatory_ai_as_list %}
+                <div class="observatory-ai-section">
+                  <h4 class="observatory-ai-section__title">Recommended actions</h4>
+                  {% if ra %}
+                    <ul class="observatory-action-list">{% for x in ra %}<li>{{ x }}</li>{% endfor %}</ul>
+                  {% else %}
+                    <p class="muted small observatory-ai-empty">No specific items reported.</p>
+                  {% endif %}
+                </div>
+              {% endwith %}
+
+              {% with lm=body.limitations|observatory_ai_as_list %}
+                <div class="observatory-ai-section observatory-ai-card__limitations">
+                  <h4 class="observatory-ai-section__title">Limitations</h4>
+                  {% if lm %}
+                    <ul class="observatory-action-list observatory-action-list--muted">{% for x in lm %}<li>{{ x }}</li>{% endfor %}</ul>
+                  {% else %}
+                    <p class="muted small observatory-ai-empty">No specific items reported.</p>
+                  {% endif %}
+                </div>
+              {% endwith %}
+            {% else %}
+              <p class="muted small">No output stored for this pillar.</p>
+            {% endif %}
+          </section>
+          {% endwith %}
+        {% endfor %}
+      </div>
+        </div>
+      </details>
+
+    {% elif show_latest_scan_failed_panel %}
+      <section class="card observatory-glass observatory-glass--alert observatory-ai-failed-panel">
+        <div class="card__head"><h2>Latest scan for {{ observatory_intel_scope_label }} — status (run {{ latest_run.pk }})</h2></div>
+        <p class="observatory-ai-failed-panel__lead">Analysis did not complete fully.</p>
+        <p class="observatory-ai-failed-panel__status">
+          <span class="observatory-run-badge observatory-run-badge--failed">{{ latest_run.get_status_display }}</span>
+          {% if latest_run.completed_at %}<span class="muted small">Completed timestamp: {{ latest_run.completed_at }}</span>{% endif %}
+        </p>
+        {% if latest_run.overall_error %}
+          <div class="observatory-ai-failed-panel__error">
+            <h3 class="observatory-ai-section__title">Error summary</h3>
+            <pre class="observatory-json-pre observatory-ai-failed-panel__pre">{{ latest_run.overall_error|truncatechars:2000 }}</pre>
+          </div>
+        {% endif %}
+        <h3 class="observatory-ai-failed-panel__h">Pillar rows</h3>
+        <div class="table-wrap">
+          <table class="audit-table observatory-table">
+            <thead>
+              <tr><th>Pillar</th><th>Status</th><th>Error</th><th>Output</th></tr>
+            </thead>
+            <tbody>
+              {% for pa in latest_run.pillar_analyses.all %}
+                <tr>
+                  <td class="muted small">{{ pillar_label_map|observatory_dict_get:pa.pillar_key|default:pa.pillar_key }}</td>
+                  <td><span class="observatory-run-badge observatory-run-badge--other">{{ pa.get_status_display }}</span></td>
+                  <td class="muted small">{{ pa.error_message|default:""|truncatechars:160 }}</td>
+                  <td class="muted small">{% if pa.output_json %}yes{% else %}no{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if latest_run.synthesis %}
+          <div class="observatory-ai-failed-panel__syn muted small">
+            <strong>Synthesis</strong> — {{ latest_run.synthesis.get_status_display }}
+          </div>
+          {% if latest_run.synthesis.error_message %}
+            <p class="muted small">{{ latest_run.synthesis.error_message|truncatechars:400 }}</p>
+          {% endif %}
+        {% endif %}
+        {% if latest_run.status == "PARTIAL" or latest_run.status == "FAILED" %}
+          <h3 class="observatory-ai-failed-panel__h">Completed pillar outputs (if any)</h3>
+          <div class="observatory-ai-failed-partial-grid">
+            {% for pa in latest_run.pillar_analyses.all %}
+              {% if pa.status == "COMPLETED" and pa.output_json %}
+                {% with body=pa.output_json %}
+                <section class="card observatory-glass observatory-ai-card observatory-ai-card--compact">
+                  <div class="card__head"><h3 class="observatory-ai-card__title">{{ pillar_label_map|observatory_dict_get:pa.pillar_key|default:pa.pillar_key }}</h3></div>
+                  <p class="muted small"><a class="observatory-ai-card__pillar-link" href="#pillar-{{ pa.pillar_key }}">Live pillar metrics</a></p>
+                  <div class="observatory-ai-card__exec-body">{{ body.executive_summary|default:"No executive summary in stored output." }}</div>
+                </section>
+                {% endwith %}
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+    {% elif observatory_latest_run_is_active %}
+      <p class="muted small" role="status">An Observatory scan is in progress for this selected scope.</p>
+    {% endif %}
+  {% endif %}
+</div>

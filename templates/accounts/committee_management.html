@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Committee Management · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Committee Management</h1>
+      <p class="muted">Assign staff to committees and appoint them as members or heads.</p>
+    </div>
+
+    <section class="card card--accent" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Add Committee</h2>
+      </div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_committee">
+
+        <label for="committee-name">Committee name</label>
+        <input class="form__input" id="committee-name" type="text" name="committee_name" required>
+
+        {% if manager_scope.mode == "ALL" %}
+          {{ committee_org|json_script:"committee-org-data" }}
+          <script>
+            document.addEventListener("alpine:init", () => {
+              Alpine.data("committeeAddForm", () => {
+                const el = document.getElementById("committee-org-data");
+                const org = el ? JSON.parse(el.textContent) : { unitsByBranch: {}, deptsByBranch: {}, allDepartments: [] };
+                return {
+                  scopeLevel: "",
+                  branch: "",
+                  unit: "",
+                  department: "",
+                  unitsByBranch: org.unitsByBranch || {},
+                  deptsByBranch: org.deptsByBranch || {},
+                  allDepartments: org.allDepartments || [],
+                  get unitsForBranch() {
+                    return this.branch ? (this.unitsByBranch[this.branch] || []) : [];
+                  },
+                  get deptsForBranch() {
+                    if (this.scopeLevel === "COLLEGE") {
+                      if (this.branch) {
+                        return this.deptsByBranch[this.branch] || [];
+                      }
+                      return this.allDepartments;
+                    }
+                    if (this.scopeLevel === "DEPARTMENT") {
+                      return this.branch ? (this.deptsByBranch[this.branch] || []) : [];
+                    }
+                    return [];
+                  },
+                  branchChanged() {
+                    const us = this.unitsForBranch;
+                    if (!us.includes(this.unit)) this.unit = "";
+                    const ds = this.deptsForBranch;
+                    if (!ds.includes(this.department)) this.department = "";
+                  },
+                  scopeChanged() {
+                    this.branch = "";
+                    this.unit = "";
+                    this.department = "";
+                  },
+                };
+              });
+            });
+          </script>
+
+          <div x-data="committeeAddForm()">
+          <label for="committee-scope">Scope level</label>
+          <select
+            class="form__select"
+            id="committee-scope"
+            name="scope_level"
+            required
+            x-model="scopeLevel"
+            @change="scopeChanged()"
+          >
+            <option value="">— Select —</option>
+            {% for value, label in committee_scope_choices %}
+              <option value="{{ value }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+
+          <div x-show="['UNIT', 'DEPARTMENT', 'BRANCH', 'COLLEGE'].includes(scopeLevel)">
+            <label for="committee-branch">Branch</label>
+            <select
+              class="form__select"
+              id="committee-branch"
+              name="branch"
+              x-model="branch"
+              @change="branchChanged()"
+              :required="['UNIT', 'DEPARTMENT', 'BRANCH'].includes(scopeLevel)"
+            >
+              <option value="">— Select —</option>
+              {% for b in staff_branch_choices %}
+                <option value="{{ b }}">{{ b }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div x-show="scopeLevel === 'UNIT'" x-cloak>
+            <label for="committee-unit">Unit</label>
+            <select class="form__select" id="committee-unit" name="unit" x-model="unit" :required="scopeLevel === 'UNIT'">
+              <option value="">— Select —</option>
+              <template x-for="u in unitsForBranch" :key="u">
+                <option :value="u" x-text="u"></option>
+              </template>
+            </select>
+            <p class="muted small" x-show="scopeLevel === 'UNIT' && branch && unitsForBranch.length === 0">
+              No units recorded for this branch in staff profiles yet.
+            </p>
+          </div>
+
+          <div x-show="['DEPARTMENT', 'COLLEGE'].includes(scopeLevel)" x-cloak>
+            <label for="committee-department">Department</label>
+            <select
+              class="form__select"
+              id="committee-department"
+              name="department"
+              x-model="department"
+              :required="['DEPARTMENT', 'COLLEGE'].includes(scopeLevel)"
+            >
+              <option value="">— Select —</option>
+              <template x-for="d in deptsForBranch" :key="d">
+                <option :value="d" x-text="d"></option>
+              </template>
+            </select>
+            <p class="muted small" x-show="(['DEPARTMENT', 'COLLEGE'].includes(scopeLevel)) && branch && deptsForBranch.length === 0">
+              No departments recorded for this branch in staff profiles yet.
+            </p>
+          </div>
+          </div>
+        {% elif manager_scope.mode == "UNIT" %}
+          <p class="muted">New committees you create here are unit-level for {{ manager_scope.unit }}{% if manager_scope.branch %} · {{ manager_scope.branch }}{% endif %}.</p>
+        {% elif manager_scope.mode == "DEPARTMENT" %}
+          <p class="muted">New committees you create here are department-level for {{ manager_scope.department }}{% if manager_scope.branch %} · {{ manager_scope.branch }}{% endif %}.</p>
+        {% endif %}
+
+        <button type="submit" class="btn btn--primary">Add committee</button>
+      </form>
+    </section>
+
+    <div class="grid">
+      {% for committee in committees %}
+        <section class="card card--accent">
+          <div class="card__head">
+            <h2>{{ committee.name }}</h2>
+          </div>
+          <p class="muted small" style="margin-top:0;">
+            {{ committee.get_scope_level_display }}
+            {% if committee.branch %} · {{ committee.branch }}{% endif %}
+            {% if committee.unit %} · {{ committee.unit }}{% endif %}
+            {% if committee.department %} · {{ committee.department }}{% endif %}
+          </p>
+
+          {% if committee.memberships.all %}
+            <ul class="list" style="margin-bottom: var(--space);">
+              {% for membership in committee.memberships.all %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">{{ membership.staff_profile.name }}</div>
+                    <div class="muted small">{{ membership.staff_profile.email }} · {{ membership.get_role_display }}</div>
+                  </div>
+                  <form method="post" style="margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="remove">
+                    <input type="hidden" name="membership_id" value="{{ membership.id }}">
+                    <button type="submit" class="btn btn--ghost">Remove</button>
+                  </form>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No members assigned yet.</p>
+          {% endif %}
+
+          <form method="post" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="assign">
+            <input type="hidden" name="committee_id" value="{{ committee.id }}">
+
+            <label for="staff-{{ committee.id }}">Staff member</label>
+            <select class="form__select" id="staff-{{ committee.id }}" name="staff_profile_id" required>
+              <option value="">— Select —</option>
+              {% for profile in staff_profiles %}
+                <option value="{{ profile.id }}">{{ profile.name }}{% if profile.email %} · {{ profile.email }}{% endif %}</option>
+              {% endfor %}
+            </select>
+
+            <label for="role-{{ committee.id }}">Committee role</label>
+            <select class="form__select" id="role-{{ committee.id }}" name="membership_role" required>
+              {% for value, label in membership_roles %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+
+            <button type="submit" class="btn btn--primary">Save assignment</button>
+          </form>
+
+          <form method="post" style="margin-top: var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_committee">
+            <input type="hidden" name="committee_id" value="{{ committee.id }}">
+            <button type="submit" class="btn btn--ghost">Remove committee</button>
+          </form>
+        </section>
+      {% empty %}
+        <section class="card">
+          <p class="muted">No committees are defined in your scope yet.</p>
+        </section>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

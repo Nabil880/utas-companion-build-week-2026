@@ -1,0 +1,77 @@
+{% comment %}Phase AI-6G: superuser-only bulk Observatory AI brief enqueue (visible constellation children only). Phase AI-6I: visible-child AI brief status grid (read-only).{% endcomment %}
+<section class="card observatory-glass observatory-ai-coverage-manager" aria-labelledby="observatory-ai-coverage-heading">
+  <div class="card__head observatory-ai-coverage-manager__head">
+    <h2 id="observatory-ai-coverage-heading" class="observatory-glass__h2">AI brief coverage manager</h2>
+    <span class="muted small observatory-ai-coverage-manager__badge">{{ observatory_ai_brief_bulk_coverage.visible_children }} visible child scopes</span>
+  </div>
+
+  <p class="muted small observatory-ai-coverage-manager__active-line">
+    <strong>This scope — AI brief</strong>
+    <span class="observatory-ai-status observatory-ai-status--{{ observatory_ai_brief_status.css_modifier }}" title="{{ observatory_ai_brief_status.message }}">
+      {{ observatory_ai_brief_status.label }}
+    </span>
+  </p>
+
+  <dl class="observatory-ai-coverage-manager__counts muted small">
+    <div><dt>Missing</dt><dd>{{ observatory_ai_brief_bulk_coverage.missing }}</dd></div>
+    <div><dt>Stale</dt><dd>{{ observatory_ai_brief_bulk_coverage.stale }}</dd></div>
+    <div><dt>Failed</dt><dd>{{ observatory_ai_brief_bulk_coverage.failed }}</dd></div>
+    <div><dt>Partial</dt><dd>{{ observatory_ai_brief_bulk_coverage.partial }}</dd></div>
+    <div><dt>Ready</dt><dd>{{ observatory_ai_brief_bulk_coverage.ready }}</dd></div>
+    <div><dt>Running</dt><dd>{{ observatory_ai_brief_bulk_coverage.running }}</dd></div>
+    <div class="observatory-ai-coverage-manager__counts--highlight"><dt>Need attention</dt><dd>{{ observatory_ai_brief_bulk_coverage.needing_attention }}</dd></div>
+  </dl>
+
+  <div class="observatory-ai-coverage-visible" aria-labelledby="observatory-ai-coverage-visible-heading">
+    <h3 id="observatory-ai-coverage-visible-heading" class="observatory-ai-coverage-visible__title">Visible scope AI brief status</h3>
+    {% if observatory_ai_brief_visible_scope_rows %}
+      <div class="observatory-ai-coverage-visible__grid" role="list">
+        {% for row in observatory_ai_brief_visible_scope_rows %}
+          <article
+            role="listitem"
+            class="observatory-ai-coverage-visible__card{% if row.is_active_scope %} observatory-ai-coverage-visible__card--active{% endif %}"
+          >
+            <div class="observatory-ai-coverage-visible__scope-head">
+              <a class="observatory-ai-coverage-visible__scope-name" href="{{ row.href }}">{{ row.label }}</a>
+              <span class="muted small observatory-ai-coverage-visible__scope-type">{{ row.scope_type }}</span>
+            </div>
+            <span
+              class="observatory-ai-status observatory-ai-status--{{ row.ai_brief_css }}"
+              title="{{ row.ai_brief_message }}"
+            >{{ row.ai_brief_label }}</span>
+            <p class="muted small observatory-ai-coverage-visible__msg">{{ row.ai_brief_message }}</p>
+            {% if row.ai_brief_generated_at %}
+              <p class="muted small observatory-ai-coverage-visible__meta">
+                Last generated {{ row.ai_brief_generated_at|date:"j M Y, H:i" }}
+              </p>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted small observatory-ai-coverage-visible__empty" role="status">No visible child scopes for this constellation.</p>
+    {% endif %}
+  </div>
+
+  {% if not observatory_openai_ready %}
+    <p class="muted small" role="status">OpenAI API key is not configured for Observatory scans — bulk queue is unavailable.</p>
+  {% else %}
+    <form method="post" action="{% url 'observatory:overview' %}{% if observatory_scope_query_string %}?{{ observatory_scope_query_string }}{% endif %}" class="observatory-ai-coverage-manager__form">
+      {% csrf_token %}
+      <input type="hidden" name="observatory_post_action" value="{{ observatory_post_action_bulk_visible_briefs }}" />
+      {% for name, value in observatory_scope_hidden_fields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}" />
+      {% endfor %}
+      <p class="muted small observatory-ai-coverage-manager__hints">
+        {% if observatory_coverage_manager_leadership %}
+          Queues only visible child scopes that need an AI brief and have not already had a scan started today.
+          Ready and running scopes are skipped.
+        {% else %}
+          Limited to {{ observatory_bulk_scan_limit }} scopes per submission.
+          Ready and running scopes are skipped.
+        {% endif %}
+      </p>
+      <button type="submit" class="btn btn--secondary">Queue scans for visible scopes needing attention</button>
+    </form>
+  {% endif %}
+</section>

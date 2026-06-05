@@ -1,0 +1,72 @@
+{# Phase AI-6C / AI-6C.1: deterministic leadership readout — concise, role-safe. #}
+<section
+  id="observatory-leadership-readout"
+  class="observatory-leadership-readout observatory-glass"
+  aria-labelledby="observatory-leadership-readout-title"
+>
+  <header class="observatory-leadership-readout__head">
+    <h2 id="observatory-leadership-readout-title" class="observatory-leadership-readout__title">
+      Leadership readout
+    </h2>
+    <p class="observatory-leadership-readout__headline">{{ leadership_explanation.headline }}</p>
+    {% if observatory_ai_brief_status %}
+      <p
+        class="observatory-leadership-readout__ai-brief-status observatory-ai-status observatory-ai-status--{{ observatory_ai_brief_status.css_modifier }}"
+        role="status"
+        title="{{ observatory_ai_brief_status.message }}"
+      >{{ observatory_ai_brief_status.overview_line }}</p>
+    {% endif %}
+  </header>
+
+  <div class="observatory-leadership-readout__chips" role="list" aria-label="Headline interpretation">
+    <article class="observatory-leadership-readout__chip" role="listitem">
+      <h3 class="observatory-leadership-readout__chip-label">Performance signal</h3>
+      <p class="observatory-leadership-readout__chip-text muted small">{{ leadership_explanation.score_explanation }}</p>
+    </article>
+    <article class="observatory-leadership-readout__chip" role="listitem">
+      <h3 class="observatory-leadership-readout__chip-label">Evidence coverage</h3>
+      <p class="observatory-leadership-readout__chip-text muted small">{{ leadership_explanation.evidence_coverage_explanation }}</p>
+    </article>
+    <article class="observatory-leadership-readout__chip" role="listitem">
+      <h3 class="observatory-leadership-readout__chip-label">Confidence</h3>
+      <p class="observatory-leadership-readout__chip-text muted small">{{ leadership_explanation.confidence_explanation }}</p>
+    </article>
+  </div>
+
+  {% if leadership_explanation.priority_messages %}
+    <section class="observatory-leadership-readout__block" aria-labelledby="observatory-readout-priority-title">
+      <h3 id="observatory-readout-priority-title" class="observatory-leadership-readout__section-title">Priority signals</h3>
+      <div class="observatory-leadership-readout__badges" role="list">
+        {% for msg in leadership_explanation.priority_messages|slice:":3" %}
+          <span class="observatory-leadership-readout__badge" role="listitem">{{ msg }}</span>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if leadership_explanation.cdp_ai_summary %}
+    <section class="observatory-leadership-readout__block observatory-leadership-readout__block--cdp" aria-labelledby="observatory-readout-cdp-title">
+      <h3 id="observatory-readout-cdp-title" class="observatory-leadership-readout__section-title">CDP quality evidence</h3>
+      <ul class="observatory-leadership-readout__lines muted small">
+        {% for line in leadership_explanation.cdp_ai_summary|slice:":3" %}
+          <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="observatory-leadership-readout__block" aria-labelledby="observatory-readout-actions-title">
+    <h3 id="observatory-readout-actions-title" class="observatory-leadership-readout__section-title">Recommended next actions</h3>
+    <div class="observatory-leadership-readout__actions">
+      {% for action in leadership_explanation.recommended_actions|slice:":4" %}
+        <article class="observatory-leadership-readout__action-card">
+          <p class="observatory-leadership-readout__action-text">{{ action }}</p>
+        </article>
+      {% empty %}
+        <p class="muted small observatory-leadership-readout__empty">Continue building operational evidence in this scope.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <p class="observatory-leadership-readout__caution muted small">{{ leadership_explanation.caution_note }}</p>
+</section>

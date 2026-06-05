@@ -1,0 +1,85 @@
+{# Requires Alpine scope: structuredDisplay (creator v3 payload). All dynamic text uses x-text. #}
+<div class="cdp-ai-review-v3" x-show="structuredDisplay">
+  <div class="cdp-ai-review-v3__summary card" style="padding: var(--space); margin-bottom: var(--space);">
+    <p class="cdp-ai-review-v3__eyebrow muted small">Quick summary</p>
+    <p class="cdp-ai-review-v3__lead" x-text="structuredDisplay.quick_summary"></p>
+    <div style="margin-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+      <span class="muted small">Improvement priority</span>
+      <span :class="structuredDisplay.priority_badge_class" x-text="structuredDisplay.improvement_priority" style="text-transform: capitalize;"></span>
+    </div>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--issue" x-show="structuredDisplay.has_main_problem" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__card-title">Main issue</h3>
+    <p x-text="structuredDisplay.main_problem"></p>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--guidance" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__card-title">What to improve next</h3>
+    <p x-text="structuredDisplay.creator_guidance"></p>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.strengths && structuredDisplay.strengths.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Strengths</h3>
+    <ul class="cdp-ai-review-v3__chip-list">
+      <template x-for="(s, si) in structuredDisplay.strengths" :key="'str-' + si">
+        <li class="cdp-ai-review-v3__chip" x-text="s"></li>
+      </template>
+    </ul>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.priority_weekly_rows && structuredDisplay.priority_weekly_rows.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Priority weekly rows</h3>
+    <template x-for="(row, ri) in structuredDisplay.priority_weekly_rows" :key="'pwr-' + ri">
+      <div class="cdp-ai-review-v3__row-card">
+        <p class="cdp-ai-review-v3__row-meta muted small" x-text="'Week ' + row.week_no + ' · ' + row.section_label"></p>
+        <p class="cdp-ai-review-v3__row-topic" x-text="row.topic"></p>
+        <p><span class="muted small">Issue:</span> <span x-text="row.problem"></span></p>
+        <p><span class="muted small">Suggested fix:</span> <span x-text="row.suggested_fix"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.improvement_findings && structuredDisplay.improvement_findings.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Improvement findings</h3>
+    <template x-for="(f, fi) in structuredDisplay.improvement_findings" :key="'f-' + fi">
+      <div class="cdp-ai-review-v3__finding" :class="f.item_class">
+        <p class="cdp-ai-review-v3__finding-meta muted small">
+          <span x-text="f.area_label"></span><span> · </span><span x-text="f.severity" style="text-transform: capitalize;"></span>
+        </p>
+        <p><strong>Issue:</strong> <span x-text="f.issue"></span></p>
+        <p class="muted small"><strong>Why it matters:</strong> <span x-text="f.why_it_matters"></span></p>
+        <p><strong>Suggested fix:</strong> <span x-text="f.suggested_fix"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Checklist</h3>
+    <div class="cdp-ai-checklist">
+      <template x-for="(c, ci) in structuredDisplay.checklist" :key="'chk-' + ci">
+        <div :class="c.status_class">
+          <span class="cdp-ai-checklist__label" x-text="c.label"></span>
+          <span class="cdp-ai-checklist__value" x-text="c.value" style="text-transform: capitalize;"></span>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.next_steps && structuredDisplay.next_steps.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Next steps</h3>
+    <ol class="cdp-ai-review-v3__steps">
+      <template x-for="(step, ni) in structuredDisplay.next_steps" :key="'ns-' + ni">
+        <li class="cdp-ai-review-v3__step-card">
+          <span class="cdp-ai-review-v3__step-num" x-text="ni + 1"></span>
+          <span x-text="step"></span>
+        </li>
+      </template>
+    </ol>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--note">
+    <h3 class="cdp-ai-review-v3__card-title">Final note</h3>
+    <p x-text="structuredDisplay.final_note"></p>
+  </div>
+</div>

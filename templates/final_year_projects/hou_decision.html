@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}HoU decision · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Head of Unit decision</h1>
+      <p class="muted">{{ proposal.title|default:"Proposal" }} · <a href="{% url 'final_year_projects:detail' template.pk %}">Back</a></p>
+    </div>
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="form__field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn--primary">Record decision</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

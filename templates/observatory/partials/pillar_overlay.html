@@ -1,0 +1,175 @@
+{% load observatory_extras %}
+<div
+  id="observatory-pillar-overlay"
+  class="observatory-pillar-overlay"
+  hidden
+  aria-hidden="true"
+>
+  <div class="observatory-pillar-overlay__backdrop" data-obs-overlay-backdrop tabindex="-1"></div>
+  <div
+    class="observatory-pillar-overlay__panel observatory-glass"
+    role="dialog"
+    aria-modal="true"
+    id="observatory-pillar-overlay-dialog"
+    aria-label="Pillar intelligence"
+  >
+    <div class="observatory-pillar-overlay__toolbar">
+      <button type="button" class="btn btn--secondary observatory-pillar-overlay__close observatory-pillar-overlay__close-btn" data-obs-overlay-close>
+        Close
+      </button>
+    </div>
+    {% for row in pillar_overlay_rows %}
+      {% with p=row.pillar body=row.ai_body %}
+      <div
+        class="observatory-overlay-pane"
+        id="observatory-overlay-pane-{{ row.pillar_key }}"
+        data-obs-overlay-pane="{{ row.pillar_key }}"
+        hidden
+      >
+        <h2 class="observatory-overlay__title" id="obs-overlay-title-{{ row.pillar_key }}">{{ p.label }}</h2>
+        <p class="muted small observatory-overlay__run-hint">
+          {% if show_latest_scan_completed_ai and latest_run %}
+            <span class="observatory-overlay__kbd-hint">Run #{{ latest_run.pk }}</span>
+            · Live measurement + latest completed scan
+          {% else %}
+            Live measurement snapshot
+          {% endif %}
+        </p>
+
+        <div class="observatory-overlay-pane__action" data-overlay-panel="action">
+          {% if row.leadership %}
+            {% with lead=row.leadership %}
+            <section class="observatory-overlay__block observatory-pillar-leadership" aria-labelledby="obs-lead-{{ row.pillar_key }}">
+              <h3 class="observatory-overlay__h" id="obs-lead-{{ row.pillar_key }}">Leadership interpretation</h3>
+              <p class="observatory-pillar-leadership__headline">{{ lead.headline }}</p>
+
+              <div class="observatory-pillar-leadership__section">
+                <h4 class="observatory-pillar-leadership__label">What this pillar means</h4>
+                <p class="muted small observatory-pillar-leadership__text">{{ lead.meaning }}</p>
+                <p class="muted small observatory-pillar-leadership__text">{{ lead.evidence_note }}</p>
+              </div>
+
+              {% if lead.priority_signals %}
+                <div class="observatory-pillar-leadership__section">
+                  <h4 class="observatory-pillar-leadership__label">Priority signals</h4>
+                  <div class="observatory-pillar-leadership__chips" role="list">
+                    {% for msg in lead.priority_signals %}
+                      <span class="observatory-pillar-leadership__chip" role="listitem">{{ msg }}</span>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if lead.recommended_actions %}
+                <div class="observatory-pillar-leadership__section">
+                  <h4 class="observatory-pillar-leadership__label">Suggested next actions</h4>
+                  <div class="observatory-pillar-leadership__actions">
+                    {% for action in lead.recommended_actions %}
+                      <article class="observatory-pillar-leadership__action-card">
+                        <p class="observatory-pillar-leadership__action-text">{{ action }}</p>
+                      </article>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+
+              <p class="muted small observatory-pillar-leadership__caution">{{ lead.caution_note }}</p>
+            </section>
+            {% endwith %}
+          {% endif %}
+
+          {% if row.pillar_key == "teaching_learning" %}
+            {% include "observatory/partials/teaching_learning_portfolio_cards.html" %}
+          {% elif row.ai_has_content %}
+            <section class="observatory-overlay__block observatory-overlay-ai-summary" aria-label="AI insight summary">
+              <h3 class="observatory-overlay__h">AI insight summary</h3>
+              <div class="observatory-overlay__badges" role="group" aria-label="Risk and confidence">
+                <span class="{{ body.risk_level|observatory_risk_class }}">Risk: {{ body.risk_level|default:"—" }}</span>
+                <span class="{{ body.confidence_level|observatory_confidence_class }}">Confidence: {{ body.confidence_level|default:"—" }}</span>
+              </div>
+              {% if body.executive_summary %}
+                <p class="observatory-overlay__exec">{{ body.executive_summary }}</p>
+              {% endif %}
+              {% with ra=body.recommended_actions|observatory_ai_as_list %}
+                {% if ra %}
+                  <h4 class="observatory-overlay__subh">Suggested actions</h4>
+                  <ul class="observatory-overlay__list">{% for x in ra|slice:":4" %}<li>{{ x }}</li>{% endfor %}</ul>
+                {% endif %}
+              {% endwith %}
+            </section>
+          {% endif %}
+        </div>
+
+        <div class="observatory-overlay-pane__evidence" data-overlay-panel="evidence">
+          <section class="observatory-overlay__block" aria-label="Measurement">
+            <h3 class="observatory-overlay__h">Measurement</h3>
+            <dl class="observatory-overlay__dl">
+              <div><dt>Status</dt><dd>{{ p.status }}</dd></div>
+              <div><dt>Score</dt><dd>{% if p.score is not None %}{{ row.score_pct }}{% else %}<span class="muted">Not measured</span>{% endif %}</dd></div>
+              <div><dt>Evidence coverage</dt><dd>{{ row.coverage_pct|default:"—" }}</dd></div>
+              <div><dt>Confidence</dt><dd>{{ p.confidence|title }}</dd></div>
+              <div><dt>Limitation notes</dt><dd>{{ row.limitations_preview|length }} (showing up to 8)</dd></div>
+            </dl>
+            {% if row.limitations_preview %}
+              <details class="observatory-overlay__details">
+                <summary>Key limitations</summary>
+                <ul class="observatory-overlay__list muted small">
+                  {% for lim in row.limitations_preview %}<li>{{ lim }}</li>{% endfor %}
+                </ul>
+              </details>
+            {% endif %}
+          </section>
+
+          <section class="observatory-overlay__block" aria-label="AI intelligence">
+            <h3 class="observatory-overlay__h">AI intelligence</h3>
+            {% if row.ai_has_content %}
+              <div class="observatory-overlay__badges" role="group" aria-label="Risk and confidence">
+                <span class="{{ body.risk_level|observatory_risk_class }}">Risk: {{ body.risk_level|default:"—" }}</span>
+                <span class="{{ body.confidence_level|observatory_confidence_class }}">Confidence: {{ body.confidence_level|default:"—" }}</span>
+              </div>
+              {% if body.executive_summary %}
+                <p class="observatory-overlay__exec">{{ body.executive_summary }}</p>
+              {% endif %}
+              {% with st=body.strengths|observatory_ai_as_list wa=body.weak_areas|observatory_ai_as_list %}
+                <div class="observatory-overlay__split">
+                  <div>
+                    <h4 class="observatory-overlay__subh">Strengths</h4>
+                    {% if st %}<ul class="observatory-overlay__list">{% for x in st %}<li>{{ x }}</li>{% endfor %}</ul>
+                    {% else %}<p class="muted small observatory-ai-empty">No specific items reported.</p>{% endif %}
+                  </div>
+                  <div>
+                    <h4 class="observatory-overlay__subh">Weak areas</h4>
+                    {% if wa %}<ul class="observatory-overlay__list">{% for x in wa %}<li>{{ x }}</li>{% endfor %}</ul>
+                    {% else %}<p class="muted small observatory-ai-empty">No specific items reported.</p>{% endif %}
+                  </div>
+                </div>
+              {% endwith %}
+              {% with eg=body.evidence_gaps|observatory_ai_as_list ra=body.recommended_actions|observatory_ai_as_list lm=body.limitations|observatory_ai_as_list bn=body.bottlenecks|observatory_ai_as_list %}
+                {% if bn %}
+                  <h4 class="observatory-overlay__subh">Bottlenecks</h4>
+                  <ul class="observatory-overlay__list">{% for x in bn %}<li>{{ x }}</li>{% endfor %}</ul>
+                {% endif %}
+                <h4 class="observatory-overlay__subh">Evidence gaps</h4>
+                {% if eg %}<ul class="observatory-overlay__list">{% for x in eg %}<li>{{ x }}</li>{% endfor %}</ul>
+                {% else %}<p class="muted small observatory-ai-empty">No specific items reported.</p>{% endif %}
+                <h4 class="observatory-overlay__subh">Recommended actions</h4>
+                {% if ra %}<ul class="observatory-overlay__list">{% for x in ra %}<li>{{ x }}</li>{% endfor %}</ul>
+                {% else %}<p class="muted small observatory-ai-empty">No specific items reported.</p>{% endif %}
+                <h4 class="observatory-overlay__subh muted">AI limitations</h4>
+                {% if lm %}<ul class="observatory-overlay__list muted small">{% for x in lm %}<li>{{ x }}</li>{% endfor %}</ul>
+                {% else %}<p class="muted small observatory-ai-empty">No specific items reported.</p>{% endif %}
+              {% endwith %}
+            {% else %}
+              <p class="muted">AI insight not available for this pillar yet.</p>
+            {% endif %}
+          </section>
+
+          <p class="observatory-overlay__footer">
+            <a class="btn btn--secondary observatory-overlay-evidence-link" href="#pillar-{{ row.pillar_key }}">View evidence details</a>
+          </p>
+        </div>
+      </div>
+      {% endwith %}
+    {% endfor %}
+  </div>
+</div>

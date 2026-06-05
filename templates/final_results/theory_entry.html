@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Theory marks · {{ offering.course.code }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Theory marks</h1>
+      <p class="muted">{{ offering.course.code }} — {{ offering.course.title }} · {{ offering.semester }} · {{ offering.academic_year }}</p>
+    </div>
+
+    <p>
+      <a class="btn btn--ghost" href="{% url 'final_results_offering_detail' offering.pk %}">← Back to course</a>
+    </p>
+
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2>Scheme</h2>
+      </div>
+      {% if not components %}
+        <p class="muted">No active theory components are configured for this course type.</p>
+      {% else %}
+        <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md);">
+          <div class="card card--accent" style="margin:0; padding:0.9rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #dbeafe 12%);">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course type</div>
+            <div style="margin-top:0.35rem; font-weight:700;">Type {{ scheme.course_type.type_no|default:"—" }}</div>
+          </div>
+          <div class="card" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Theory components</div>
+            <div style="margin-top:0.35rem; font-weight:700;">{{ components|length }} active</div>
+          </div>
+          <div class="card card--accent2" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Theory total</div>
+            <div style="margin-top:0.35rem; font-weight:700;">{{ theory_total_weight }}%</div>
+          </div>
+          {% for c in components %}
+            <div class="card" style="margin:0; padding:0.9rem 1rem;">
+              <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">{{ c.label }}</div>
+              <div style="margin-top:0.35rem; font-weight:700;">Max {{ c.weight }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-top: var(--space-lg); overflow-x:auto;">
+      <div class="card__head">
+        <h2 style="margin:0; white-space:nowrap;">Theory marks entry</h2>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem;">
+          <thead>
+            <tr>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">S No</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Sec.No</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">STUDENT ID</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Student's Name</th>
+              {% for c in components %}
+                <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">{{ c.label }} ({{ c.weight }})</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% with r=row.r cells=row.cells %}
+              <tr>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ forloop.counter }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ r.section_number|default:"—" }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ r.student_number }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ r.student_name }}</td>
+                {% for cell in cells %}
+                  <td style="padding:0.35rem; border-bottom:1px solid var(--border); min-width: 120px;">
+                    <input
+                      type="text"
+                      name="{{ cell.input_name }}"
+                      class="form__input{% if cell.mark_warning %} final-results-mark--attention{% endif %}"
+                      style="width: 100%;"
+                      value="{{ cell.value }}"
+                      placeholder="{{ cell.placeholder }}"
+                    />
+                    {% if cell.error %}<div class="muted small" style="color:#b91c1c;">{{ cell.error }}</div>{% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+          {% if rows and components %}
+          <tfoot>
+            <tr style="font-weight:600; background: color-mix(in srgb, var(--surface) 92%, #e5e7eb 8%);">
+              <td style="padding:0.35rem; border-top:2px solid var(--border); border-bottom:1px solid var(--border);" colspan="1">Average</td>
+              <td style="padding:0.35rem; border-top:2px solid var(--border); border-bottom:1px solid var(--border);">—</td>
+              <td style="padding:0.35rem; border-top:2px solid var(--border); border-bottom:1px solid var(--border);">—</td>
+              <td style="padding:0.35rem; border-top:2px solid var(--border); border-bottom:1px solid var(--border);">—</td>
+              {% for avg in column_averages %}
+                <td style="padding:0.35rem; border-top:2px solid var(--border); border-bottom:1px solid var(--border); text-align:left;">
+                  {{ avg }}
+                </td>
+              {% endfor %}
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+        <div style="margin-top: var(--space-lg); display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn btn--primary" type="submit" {% if not components %}disabled{% endif %}>Save theory marks</button>
+          <a class="btn btn--ghost" href="{% url 'final_results_offering_detail' offering.pk %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

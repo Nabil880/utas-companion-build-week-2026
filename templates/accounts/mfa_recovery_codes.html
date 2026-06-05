@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="card card--narrow">
+      <h1>Recovery codes</h1>
+      <p class="muted">
+        Recovery codes are shown once. Store them securely (password manager or sealed envelope).
+        Each code can be used once if you lose access to your authenticator app.
+      </p>
+
+      {% if show_once and recovery_codes %}
+        <div style="margin-top: 1rem; padding: 1rem; border: 1px solid var(--border, #ddd); border-radius: 4px;">
+          <p class="muted small"><strong>Copy these codes now.</strong> They will not be shown again.</p>
+          <p class="muted small" style="margin-top: 0.35rem;">
+            Save these codes securely. Each code can be used once.
+          </p>
+          <ul style="font-family: monospace; margin-top: 0.75rem;">
+            {% for code in recovery_codes %}
+              <li>{{ code }}</li>
+            {% endfor %}
+          </ul>
+          <button type="button" class="btn btn--secondary" data-copy-recovery style="margin-top: 0.75rem;">Copy codes</button>
+          <textarea id="recovery-codes-blob" readonly style="position:absolute; left:-999999px; top:-999999px;">{% for code in recovery_codes %}{{ code }}{% if not forloop.last %}&#10;{% endif %}{% endfor %}</textarea>
+        </div>
+      {% else %}
+        <p class="muted" style="margin-top: 1rem;">
+          Unused recovery codes remaining: {{ recovery_codes_remaining }}
+        </p>
+        <p class="muted small">Regenerating codes invalidates all previous unused codes.</p>
+        <form method="post" style="margin-top: 1rem;">
+          {% csrf_token %}
+          <input type="hidden" name="confirm_regenerate" value="1" />
+          <button type="submit" class="btn btn--secondary">Generate new recovery codes</button>
+        </form>
+      {% endif %}
+
+      <p style="margin-top: 1.5rem;">
+        <a class="btn btn--primary" href="{% url 'account_security' %}">Back to account security</a>
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function copyText(text) {
+        if (!text) return false;
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+        }
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-999999px";
+        ta.style.top = "-999999px";
+        document.body.appendChild(ta);
+        ta.focus({ preventScroll: true });
+        ta.select();
+        try {
+          var ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) {
+          document.body.removeChild(ta);
+          return false;
+        }
+      }
+
+      document.addEventListener("click", function (evt) {
+        var btn = evt.target && evt.target.closest ? evt.target.closest("[data-copy-recovery]") : null;
+        if (!btn) return;
+        var blobEl = document.getElementById("recovery-codes-blob");
+        if (!blobEl) return;
+        var res = copyText(blobEl.value || "");
+        if (res && typeof res.then === "function") {
+          res.then(function (ok) {
+            if (ok) btn.textContent = "Copied";
+          });
+        } else if (res) {
+          btn.textContent = "Copied";
+        }
+        window.setTimeout(function () {
+          btn.textContent = "Copy codes";
+        }, 1200);
+      });
+    })();
+  </script>
+{% endblock %}

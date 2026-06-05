@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Choose category · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>
+        {% if certificate_type == "APPRECIATION" %}Appreciation{% else %}Participation{% endif %} certificate
+      </h1>
+      <p class="muted">Pick the situation that best matches this request.</p>
+    </div>
+
+    <div class="grid" style="display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-bottom: var(--space-lg);">
+      {% for cat in categories %}
+        <section class="card">
+          <div class="card__head"><h2>{{ cat.display_label }}</h2></div>
+          <p class="muted small">{{ cat.short_description }}</p>
+          <p style="margin-top: var(--space-md);">
+            <a class="btn btn--primary" href="{% url 'certificates:create' cert_type_slug=cert_type_slug category_slug=cat.category|lower %}">Select</a>
+          </p>
+        </section>
+      {% endfor %}
+    </div>
+
+    <p>
+      <a class="btn" href="{% url 'certificates:create_start' %}">Back</a>
+      <a class="btn" href="{% url 'certificates:list' %}">Cancel</a>
+    </p>
+  </div>
+{% endblock %}

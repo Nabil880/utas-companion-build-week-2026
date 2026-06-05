@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Protected exam paper viewer · UTAS Companion{% endblock %}
+{% block content %}
+  <style>
+    .mm-pc-viewer { max-width: 1100px; margin: 0 auto; }
+    .mm-pc-viewer-banner {
+      background: rgba(180, 60, 60, 0.15);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      margin-bottom: var(--space);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+    .mm-pc-viewer-banner strong { color: #c45c5c; }
+    .mm-pc-viewer-watermark {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      background: repeating-linear-gradient(
+        -35deg,
+        transparent,
+        transparent 120px,
+        rgba(255, 80, 80, 0.06) 120px,
+        rgba(255, 80, 80, 0.06) 121px
+      );
+    }
+    .mm-pc-viewer-frame-wrap {
+      position: relative;
+      z-index: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .mm-pc-viewer-frame {
+      width: 100%;
+      min-height: 72vh;
+      border: 0;
+      display: block;
+      background: #222;
+    }
+    .mm-pc-viewer-img {
+      width: 100%;
+      max-height: 80vh;
+      object-fit: contain;
+      display: block;
+      background: #111;
+    }
+  </style>
+  <div class="page mm-pc-viewer">
+    <div class="mm-pc-viewer-watermark" aria-hidden="true"></div>
+    <div class="page__header">
+      <h1>Protected exam paper viewer</h1>
+      <p class="muted">{{ request_obj.course_code }} — {{ request_obj.course_title }}</p>
+    </div>
+
+    <div class="mm-pc-viewer-banner" role="status">
+      <strong>Confidential</strong> — UTAS examination material.
+      Viewer: {{ viewer_display_name }} · {{ viewer_role_label|default:"Program Coordinator" }}.
+      Opened {{ opened_at|date:"j M Y, g:i A" }}.
+      {% if access_expires_at %}
+        Access expires {{ access_expires_at|date:"j M Y, g:i A" }}.
+      {% endif %}
+      This session is logged for audit. Do not redistribute.
+    </div>
+
+    {% if previewable %}
+      {% with doc_src=stream_absolute_url|default:stream_url %}
+      <div class="mm-pc-viewer-frame-wrap">
+        {% if embed_as_image %}
+          <img class="mm-pc-viewer-img" src="{{ doc_src }}" alt="Exam paper (controlled view)" />
+        {% else %}
+          <iframe class="mm-pc-viewer-frame" title="Exam paper PDF" src="{{ doc_src }}{{ pdf_embed_fragment|default:'' }}"></iframe>
+        {% endif %}
+      </div>
+      {% endwith %}
+      <p class="muted small" style="margin-top: var(--space);">No download is provided from this viewer. Use your browser&rsquo;s back navigation or the button below to leave this page.</p>
+    {% else %}
+      <p class="muted">Inline preview is not available for this file type (for example Word documents). The file is not offered for download here.</p>
+    {% endif %}
+
+    <p style="margin-top: var(--space-lg);">
+      <a class="btn btn--ghost" href="{{ review_url }}">Back to review</a>
+    </p>
+  </div>
+{% endblock %}

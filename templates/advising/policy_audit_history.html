@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Advising Policy Audit · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Advising Policy Audit History</h1>
+      <p class="muted">Every policy and curriculum change is recorded here with old values, new values, actor, and timestamp.</p>
+    </div>
+
+    <section class="card">
+      <div class="card__head">
+        <h2>Recent Changes</h2>
+      </div>
+      {% if logs %}
+        <div style="display:grid;gap:var(--space);">
+          {% for log in logs %}
+            <article class="card" style="margin:0;">
+              <div class="card__head">
+                <h3>{{ log.get_action_display }} · {{ log.entity_type|default:"policy" }}</h3>
+                <span class="pill">{{ log.created_at|date:"d M Y, g:i A" }}</span>
+              </div>
+              <p class="muted">
+                By {% if log.actor %}{{ log.actor.get_full_name|default:log.actor.username }}{% else %}System{% endif %}
+                {% if log.policy_version %} · Policy version {{ log.policy_version.version_number }}{% endif %}
+              </p>
+              <p><strong>Entity:</strong> {{ log.entity_type|default:"policy" }}{% if log.entity_id %} · {{ log.entity_id }}{% endif %}</p>
+              {% if log.notes %}
+                <p>{{ log.notes }}</p>
+              {% endif %}
+              <details>
+                <summary style="cursor:pointer;font-weight:700;">Change payload</summary>
+                <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:var(--space); margin-top:var(--space);">
+                  <div class="card" style="margin:0;">
+                    <div class="muted small">Old value</div>
+                    <pre style="white-space:pre-wrap;">{{ log.old_value }}</pre>
+                  </div>
+                  <div class="card" style="margin:0;">
+                    <div class="muted small">New value</div>
+                    <pre style="white-space:pre-wrap;">{{ log.new_value }}</pre>
+                  </div>
+                </div>
+              </details>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No audit entries yet.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

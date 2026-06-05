@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Audit log · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Audit log</h1>
+      <p class="muted">Actions scoped to your unit/specialization. Latest first.</p>
+    </div>
+
+    <div class="card">
+      <div class="card__head card__head--audit-toolbar">
+        <h2>Recent actions</h2>
+        <form method="get" class="audit-actor-filter" action="">
+          <label class="muted small" for="audit-actor-q">Filter by actor</label>
+          <input
+            type="search"
+            id="audit-actor-q"
+            name="actor"
+            value="{{ actor_filter }}"
+            placeholder="Name or username"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn--ghost">Apply</button>
+        </form>
+      </div>
+      {% if audit_log_rows %}
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Module</th>
+                <th>Activity</th>
+                <th>Record</th>
+                <th class="audit-table__technical">Technical reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in audit_log_rows %}
+                {% with log=row.log d=row.display %}
+                <tr>
+                  <td>{{ log.created_at|date:"d M Y H:i" }}</td>
+                  <td>{{ log.actor.get_full_name|default:log.actor.username }}</td>
+                  <td>{{ d.module_label }}</td>
+                  <td>{{ d.activity_label }}</td>
+                  <td>{{ d.record_label }}</td>
+                  <td class="audit-table__technical muted small">{{ d.technical_reference }}</td>
+                </tr>
+                {% endwith %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No audit entries in your scope.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

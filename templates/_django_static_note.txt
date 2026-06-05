@@ -1,0 +1,1 @@
+Django static is enabled via STATICFILES_DIRS.

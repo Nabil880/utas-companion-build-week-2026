@@ -1,0 +1,7 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrahead %}{{ block.super }}
+<script type="application/json" id="staff-org-data">{{ staff_org_json }}</script>
+<script src="{% static 'admin/js/staff_profile_org.js' %}" defer></script>
+{% endblock %}

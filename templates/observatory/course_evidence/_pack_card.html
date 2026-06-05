@@ -1,0 +1,17 @@
+<a
+  class="observatory-ceh-card card card--link"
+  href="{% url 'observatory:course_evidence_detail' pack.cdp_id %}{% if scope_q %}?{{ scope_q }}{% endif %}"
+>
+  <div class="observatory-ceh-card__head">
+    <div class="observatory-ceh-card__code">{{ pack.course_code }}</div>
+    <div class="observatory-ceh-card__score" title="Assurance Completion Score">{{ pack.assurance_score }}%</div>
+  </div>
+  <div class="observatory-ceh-card__title">{{ pack.course_title }}</div>
+  <div class="observatory-ceh-card__meta muted small">{{ pack.coordinator_display }}</div>
+  <div class="observatory-ceh-chips" aria-label="Workflow assurance">
+    {% for comp in pack.components %}
+      <span class="observatory-ceh-chip observatory-ceh-chip--{{ comp.state }}" title="{{ comp.label }}: {{ comp.state }}">{{ comp.label }}</span>
+    {% endfor %}
+  </div>
+  <div class="observatory-ceh-card__term muted small">{{ pack.academic_year }} · {{ pack.semester }}</div>
+</a>

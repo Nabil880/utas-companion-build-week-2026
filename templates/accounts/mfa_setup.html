@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Set up MFA · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="card card--narrow">
+      <h1>Set up multi-factor authentication</h1>
+      <p class="muted">
+        MFA adds a second verification step after your password using Microsoft Authenticator, Google Authenticator, or another compatible authenticator app.
+      </p>
+      <p class="muted small" style="margin-top: 0.5rem;">
+        Demo note: this works in local development. Authenticator codes are time-based and do not depend on the app being deployed.
+      </p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <p class="muted" style="margin-top: 0.75rem; color: {% if message.tags == 'error' %}#b42318{% else %}inherit{% endif %};">
+            {{ message }}
+          </p>
+        {% endfor %}
+      {% endif %}
+
+      <ol class="muted small" style="margin-top: 1rem; padding-left: 1.25rem;">
+        <li>Open Microsoft Authenticator (or another authenticator app).</li>
+        <li>Add a new account.</li>
+        <li>Use the manual key below (recommended), or use the advanced setup URI if your app supports it.</li>
+        <li>Enter the current 6-digit code from your app to confirm.</li>
+      </ol>
+
+      <div style="margin-top: 1rem;">
+        <label class="muted small">Manual secret key (setup token)</label>
+        <div style="display: flex; gap: 0.5rem; align-items: stretch; margin-top: 0.35rem;">
+          <input id="mfa-manual-secret" type="text" class="form__input" readonly value="{{ manual_secret }}" style="font-family: monospace;" />
+          <button type="button" class="btn btn--secondary" data-copy-target="mfa-manual-secret">Copy manual key</button>
+        </div>
+        <p class="muted small" style="margin-top: 0.35rem;">
+          This key is shown only during setup. Keep it private.
+        </p>
+      </div>
+
+      <details style="margin-top: 0.75rem;">
+        <summary class="muted small" style="cursor: pointer;">Advanced setup URI (otpauth://)</summary>
+        <div style="margin-top: 0.6rem;">
+          <label class="muted small">Setup URI</label>
+          <textarea id="mfa-setup-uri" class="form__input" readonly rows="3" style="font-family: monospace; font-size: 0.85rem;">{{ otpauth_uri }}</textarea>
+          <button type="button" class="btn btn--secondary" data-copy-target="mfa-setup-uri" style="margin-top: 0.5rem;">Copy setup URI</button>
+        </div>
+      </details>
+
+      <form method="post" class="form" style="margin-top: 1.25rem;">
+        {% csrf_token %}
+        <label>6-digit code from your app</label>
+        <p class="muted small" style="margin: 0.25rem 0 0.5rem;">
+          If a valid code is rejected, check that your computer/server time is correct and try the next code after it refreshes.
+        </p>
+        <input
+          name="totp_code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          required
+          placeholder="123456"
+        />
+        <button type="submit" class="btn btn--primary">Confirm and enable MFA</button>
+        <a class="btn btn--secondary" href="{% url 'account_security' %}">Cancel</a>
+      </form>
+
+      <script>
+        (function () {
+          function copyText(text) {
+            if (!text) return false;
+            if (navigator.clipboard && window.isSecureContext) {
+              return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+            }
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.left = "-999999px";
+            ta.style.top = "-999999px";
+            document.body.appendChild(ta);
+            ta.focus({ preventScroll: true });
+            ta.select();
+            try {
+              var ok = document.execCommand("copy");
+              document.body.removeChild(ta);
+              return ok;
+            } catch (e) {
+              document.body.removeChild(ta);
+              return false;
+            }
+          }
+
+          document.addEventListener("click", function (evt) {
+            var btn = evt.target && evt.target.closest ? evt.target.closest("[data-copy-target]") : null;
+            if (!btn) return;
+            var id = btn.getAttribute("data-copy-target");
+            var el = document.getElementById(id);
+            if (!el) return;
+            var value = el.value || el.textContent || "";
+            var res = copyText(value);
+            if (res && typeof res.then === "function") {
+              res.then(function (ok) {
+                if (ok) btn.textContent = "Copied";
+              });
+            } else if (res) {
+              btn.textContent = "Copied";
+            }
+            window.setTimeout(function () {
+              if (id === "mfa-manual-secret") btn.textContent = "Copy manual key";
+              if (id === "mfa-setup-uri") btn.textContent = "Copy setup URI";
+            }, 1200);
+          });
+        })();
+      </script>
+    </div>
+  </div>
+{% endblock %}

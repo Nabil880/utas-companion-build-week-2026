@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Verify email code · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="card card--narrow">
+      <h1>Complete sign-in</h1>
+      <p class="muted">Enter the verification code sent to your email to complete sign-in.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <p class="muted" style="margin-top: 0.75rem; color: {% if message.tags == 'error' %}#b42318{% else %}inherit{% endif %};">
+            {{ message }}
+          </p>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post" class="form" style="margin-top: 1rem;">
+        {% csrf_token %}
+        <label>Verification code</label>
+        <input name="otp_code" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" required />
+        <button type="submit" class="btn btn--primary" style="margin-top: 1rem;">Verify</button>
+      </form>
+
+      <form method="post" action="{% url 'email_otp_resend_login' %}" style="margin-top: 0.75rem;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--secondary">Resend code</button>
+      </form>
+
+      <form method="post" action="{% url 'email_otp_cancel_login' %}" style="margin-top: 0.5rem;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--ghost">Cancel and return to sign-in</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

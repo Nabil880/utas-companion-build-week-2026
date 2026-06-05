@@ -1,0 +1,651 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ student.student_name|default:"Advisee" }} · Academic Advising{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .workspace-grid{display:grid;gap:var(--space-lg);}
+      .workspace-grid--two{grid-template-columns:minmax(0,1.45fr) minmax(340px,.95fr);}
+      .workspace-strip{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:var(--space);}
+      .workspace-badge,.advising-result-badge{display:inline-flex;align-items:center;border-radius:999px;padding:.45rem .85rem;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);}
+      .workspace-badge--warn,.advising-result-badge--warn{border-color:rgba(246,137,33,.4);background:rgba(246,137,33,.16);}
+      .workspace-badge--block,.advising-result-badge--block{border-color:rgba(255,120,120,.45);background:rgba(255,120,120,.12);}
+      .workspace-badge--pass,.advising-result-badge--pass{border-color:rgba(74,222,128,.42);background:rgba(74,222,128,.14);}
+      .workspace-badge--unknown,.advising-result-badge--unknown{border-color:rgba(250,220,140,.42);background:rgba(250,220,140,.14);}
+      .workspace-badge--info,.advising-result-badge--info{border-color:rgba(57,89,168,.35);background:rgba(57,89,168,.18);}
+      .workspace-panel-stack{display:grid;gap:var(--space-lg);}
+      .workspace-warning{padding:1rem 1.15rem;border-radius:16px;border:1px solid rgba(246,137,33,.35);background:rgba(246,137,33,.10);}
+      .workspace-history-table{width:100%;border-collapse:collapse;}
+      .workspace-history-table th,.workspace-history-table td{padding:.6rem .7rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+      .workspace-history-table th{color:var(--muted);font-weight:600;}
+      .workspace-tag{display:inline-flex;align-items:center;border-radius:999px;padding:.25rem .6rem;margin:.25rem .35rem 0 0;border:1px solid rgba(246,137,33,.28);background:rgba(246,137,33,.10);font-size:.78rem;}
+      .workspace-profile-summary{margin-top:.45rem;}
+      .workspace-mini-details{margin-top:.55rem;}
+      .workspace-mini-details summary{cursor:pointer;color:var(--link);font-size:.88rem;}
+      .workspace-subgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space);}
+      .workspace-note-card textarea{margin-bottom:.75rem;}
+      .workspace-actions{display:flex;flex-wrap:wrap;gap:.75rem;}
+      .workspace-actions .btn[disabled]{opacity:.55;cursor:not-allowed;pointer-events:none;}
+      @media (max-width:980px){.workspace-grid--two{grid-template-columns:1fr;}}
+    </style>
+
+    <div class="page__header">
+      <p><a href="{% url 'advising_list' %}" class="muted">← Back to Academic Advising</a></p>
+      <h1>{{ student.student_name|default:"Student" }}</h1>
+      <p class="muted">ID {{ student.student_id }} · {{ student.display_specialization }} · {{ student.display_academic_level }} · {{ student.display_status_code }}</p>
+      <p class="muted">Advisor owner: {{ request.user.get_full_name|default:request.user.username }} · {{ student.display_freshness_label }}</p>
+      <div class="workspace-strip">
+        <span class="workspace-badge workspace-badge--{{ student.display_overall_advising_status|lower }}">{{ student.display_overall_advising_status }}</span>
+        {% for badge in student.dashboard_badges %}
+          {% if badge.tone == "success" %}
+            <span class="workspace-badge workspace-badge--pass">{{ badge.label }}</span>
+          {% elif badge.tone == "warning" %}
+            <span class="workspace-badge workspace-badge--warn">{{ badge.label }}</span>
+          {% elif badge.tone == "danger" %}
+            <span class="workspace-badge workspace-badge--block">{{ badge.label }}</span>
+          {% else %}
+            <span class="workspace-badge workspace-badge--info">{{ badge.label }}</span>
+          {% endif %}
+        {% endfor %}
+        {% if policy_warning %}<span class="workspace-badge workspace-badge--unknown">Needs policy</span>{% endif %}
+        {% if curriculum_warning %}<span class="workspace-badge workspace-badge--unknown">Needs curriculum</span>{% endif %}
+      </div>
+    </div>
+
+    {% if policy_warning %}<div class="workspace-warning" style="margin-bottom:var(--space);">{{ policy_warning }}</div>{% endif %}
+    {% if curriculum_warning %}<div class="workspace-warning" style="margin-bottom:var(--space);">{{ curriculum_warning }}</div>{% endif %}
+    {% if evaluation_warning %}<div class="workspace-warning" style="margin-bottom:var(--space);">{{ evaluation_warning }}</div>{% endif %}
+
+    <div class="workspace-grid workspace-grid--two">
+      <div class="workspace-panel-stack">
+        <section class="card card--accent2">
+          <div class="card__head">
+            <h2>Academic Snapshot</h2>
+            {% if latest_run %}<span class="pill">Policy v{{ latest_run.policy_version.version_number }}</span>{% endif %}
+          </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Semester GPA</div><div style="font-weight:800;">{{ student.semester_gpa|default:"—" }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Cumulative GPA</div><div style="font-weight:800;">{{ student.cumulative_gpa|default:"—" }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Level GPA</div><div style="font-weight:800;">{{ student.display_level_gpa_text }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Eligibility</div><div style="font-weight:800;">{{ student.display_eligibility_status }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Probation</div><div style="font-weight:800;">{{ student.display_probation_status }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Advised credits</div><div style="font-weight:800;">{{ student.total_advised_current_sem|default:"—" }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Registered credits</div><div style="font-weight:800;">{{ student.total_registered_current_sem|default:"—" }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Intake semester</div><div style="font-weight:800;">{{ student.intake_semester|default:"—" }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">FDL4</div><div style="font-weight:800;">{{ student.fdl4_score|default:"—" }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">IELTS</div><div style="font-weight:800;">{{ student.ielts_score|default:"—" }}</div></div>
+          </div>
+        </section>
+
+        {% if current_registrations %}
+        <section class="card">
+          <div class="card__head">
+            <h2>Current registrations</h2>
+            {% if student.source_freshness_json.timetable_imported_at %}
+              <span class="pill">From timetable import</span>
+            {% endif %}
+          </div>
+          <p class="muted small" style="margin-top:0;">Loaded from timetable PDFs in your last ZIP upload. Theory and lab/practical rows for the same course are shown once; schedule parts are combined in Section / Slots.</p>
+          {% if student.source_freshness_json.timetable_term_label %}
+            <p class="muted" style="margin-bottom:var(--space);">Term: <strong>{{ student.source_freshness_json.timetable_term_label }}</strong></p>
+          {% endif %}
+          <table class="workspace-history-table">
+            <thead><tr><th>Code</th><th>Title</th><th>Section</th><th>Slots</th></tr></thead>
+            <tbody>
+              {% for row in current_registrations %}
+                <tr>
+                  <td>{{ row.course_code }}</td>
+                  <td>{{ row.course_title|default:"—" }}</td>
+                  <td>{{ row.section|default:"—" }}</td>
+                  <td>{{ row.session_slots|default:1 }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </section>
+        {% endif %}
+
+        {% if projected_registration %}
+        <section class="card card--accent2">
+          <div class="card__head">
+            <h2>Projected Registration</h2>
+            {% if projected_registration.run_stale %}<span class="pill">Stale run</span>{% endif %}
+          </div>
+          <p class="muted" style="margin-top:0;">Target term <strong>{{ projected_registration.target_term }}</strong> · Status <span class="workspace-badge workspace-badge--info">{{ projected_registration.recommendation_status }}</span></p>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Recommended courses</div><div style="font-weight:800;">{{ projected_registration.predicted_count }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Exclusion records</div><div style="font-weight:800;">{{ projected_registration.blocked_count }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Deferred</div><div style="font-weight:800;">{{ projected_registration.deferred_count }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Rule flags</div><div style="font-weight:800;">{{ projected_registration.rule_warning_count }}</div></div>
+          </div>
+          <p class="muted small" style="margin-bottom:0;">{{ projected_registration.reasoning|truncatewords:48 }}</p>
+          <p style="margin-top:var(--space);display:flex;flex-wrap:wrap;gap:.75rem;">
+            <a class="btn btn--primary" href="{% url 'advising_projection_run_review' run_id=projected_registration.run_id %}">View projection report</a>
+            <a class="btn btn--secondary" href="{% url 'advising_projection_dashboard_run' run_id=projected_registration.run_id %}">Student-level tools</a>
+          </p>
+        </section>
+        {% endif %}
+
+        <section class="card">
+          <div class="card__head">
+            <h2>Progression Summary</h2>
+          </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Intake</div><div style="font-weight:800;">{{ progression_summary.intake }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Current level</div><div style="font-weight:800;">{{ progression_summary.current_level }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Target level</div><div style="font-weight:800;">{{ progression_summary.target_level }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Rule used</div><div style="font-weight:800;">{{ progression_summary.rule_used }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Credits check</div><div style="font-weight:800;">{{ progression_summary.credits_check }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">GPA check</div><div style="font-weight:800;">{{ progression_summary.gpa_check }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">English (advisory)</div><div style="font-weight:800;">{{ progression_summary.english_check }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Final progression result</div><div style="font-weight:800;">{{ progression_summary.final_result }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning / advisory notes</div>
+            <div style="font-weight:700;">{{ progression_summary.reasoning }}</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2>Level Mixing Summary</h2>
+          </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Current level</div><div style="font-weight:800;">{{ level_mixing_summary.current_level }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Target level</div><div style="font-weight:800;">{{ level_mixing_summary.target_level }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Level Mixing result</div><div style="font-weight:800;">{{ level_mixing_summary.final_result }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning</div>
+            <div style="font-weight:700;">{{ level_mixing_summary.reasoning }}</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2>Study Duration Summary</h2>
+          </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Current level</div><div style="font-weight:800;">{{ study_duration_summary.current_level }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Start term</div><div style="font-weight:800;">{{ study_duration_summary.start_term }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Current term</div><div style="font-weight:800;">{{ study_duration_summary.current_term }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Regular semesters used</div><div style="font-weight:800;">{{ study_duration_summary.regular_semesters_used }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Regular semesters remaining</div><div style="font-weight:800;">{{ study_duration_summary.regular_semesters_remaining }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Study Duration result</div><div style="font-weight:800;">{{ study_duration_summary.final_result }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning</div>
+            <div style="font-weight:700;">{{ study_duration_summary.reasoning }}</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2>Repeat to Improve Summary</h2>
+          </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Repeat to Improve result</div><div style="font-weight:800;">{{ repeat_to_improve_summary.final_result }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Repeating a passed course allowed</div><div style="font-weight:800;">{{ repeat_to_improve_summary.repeat_allowed }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Approval required</div><div style="font-weight:800;">{{ repeat_to_improve_summary.approval_required }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Undertaking required</div><div style="font-weight:800;">{{ repeat_to_improve_summary.undertaking_required }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Repeated passed course cannot be withdrawn</div><div style="font-weight:800;">{{ repeat_to_improve_summary.repeated_passed_withdrawal_blocked }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning</div>
+            <div style="font-weight:700;">{{ repeat_to_improve_summary.reasoning }}</div>
+          </div>
+        </section>
+
+          <section class="card">
+            <div class="card__head">
+              <h2>Withdrawal Summary</h2>
+            </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Withdrawal result</div><div style="font-weight:800;">{{ withdrawal_summary.final_result }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Applicable scope</div><div style="font-weight:800;">{{ withdrawal_summary.scope }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Maximum withdrawals allowed</div><div style="font-weight:800;">{{ withdrawal_summary.maximum_allowed }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Withdrawals used</div><div style="font-weight:800;">{{ withdrawal_summary.used }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Withdrawals remaining</div><div style="font-weight:800;">{{ withdrawal_summary.remaining }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Deadline and term scope</div><div style="font-weight:800;">{{ withdrawal_summary.deadline }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Mixed-level restriction</div><div style="font-weight:800;">{{ withdrawal_summary.mixed_level_restriction }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning</div>
+              <div style="font-weight:700;">{{ withdrawal_summary.reasoning }}</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card__head">
+              <h2>Postponement Summary</h2>
+            </div>
+            <div class="workspace-subgrid">
+              <div class="card" style="margin:0;"><div class="muted small">Postponement result</div><div style="font-weight:800;">{{ postponement_summary.final_result }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Standard postponement limit</div><div style="font-weight:800;">{{ postponement_summary.limit }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Postponements used</div><div style="font-weight:800;">{{ postponement_summary.used }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Postponements remaining</div><div style="font-weight:800;">{{ postponement_summary.remaining }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Deadline and term scope</div><div style="font-weight:800;">{{ postponement_summary.deadline }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Exceptional third postponement</div><div style="font-weight:800;">{{ postponement_summary.exception_route }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Exceptional approval body</div><div style="font-weight:800;">{{ postponement_summary.approval_body }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Counts toward study duration</div><div style="font-weight:800;">{{ postponement_summary.counts_toward_study_duration }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Next-semester status update required</div><div style="font-weight:800;">{{ postponement_summary.status_update_required }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Allowance paid during postponement</div><div style="font-weight:800;">{{ postponement_summary.allowance_paid }}</div></div>
+            </div>
+            <div class="card" style="margin-top:var(--space);">
+              <div class="muted small">Reasoning</div>
+              <div style="font-weight:700;">{{ postponement_summary.reasoning }}</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card__head">
+              <h2>Probation Summary</h2>
+            </div>
+            <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Probation result</div><div style="font-weight:800;">{{ probation_summary.final_result }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Undertaking required</div><div style="font-weight:800;">{{ probation_summary.undertaking_required }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Special follow-up required</div><div style="font-weight:800;">{{ probation_summary.special_follow_up_required }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Monitoring body</div><div style="font-weight:800;">{{ probation_summary.monitoring_body }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Advisory severity</div><div style="font-weight:800;">{{ probation_summary.advisory_severity }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning</div>
+            <div style="font-weight:700;">{{ probation_summary.reasoning }}</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card__head">
+            <h2>Prerequisite &amp; Co-registration Summary</h2>
+          </div>
+          <div class="workspace-subgrid">
+            <div class="card" style="margin:0;"><div class="muted small">Constraint result</div><div style="font-weight:800;">{{ prerequisite_coreg_summary.final_result }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Candidate courses with issues</div><div style="font-weight:800;">{{ prerequisite_coreg_summary.issue_count }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Same-semester prerequisite exceptions</div><div style="font-weight:800;">{{ prerequisite_coreg_summary.same_semester_exceptions }}</div></div>
+            <div class="card" style="margin:0;"><div class="muted small">Theory/practical pairing issues</div><div style="font-weight:800;">{{ prerequisite_coreg_summary.pairing_issues }}</div></div>
+          </div>
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Reasoning</div>
+            <div style="font-weight:700;">{{ prerequisite_coreg_summary.reasoning }}</div>
+          </div>
+        </section>
+
+        <section class="card" id="rule-check">
+          <div class="card__head">
+            <h2>Rule Check</h2>
+            <form method="post" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="rerun_evaluation">
+              <button type="submit" class="btn btn--secondary">Re-run evaluation</button>
+            </form>
+          </div>
+          {% if student.display_evaluation_generated_at %}
+            <p class="muted">Deterministic evaluation generated {{ student.display_evaluation_generated_at }}{% if student.display_evaluation_is_stale %} · Stale{% else %} · Fresh{% endif %}</p>
+          {% endif %}
+          {% if student.display_evaluation_items %}
+            <div class="workspace-panel-stack">
+              {% for result in student.display_evaluation_items %}
+                {% include "advising/partials/rule_result.html" with result=result open_by_default=forloop.first %}
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted">No deterministic evaluation is available yet. Re-run evaluation after the snapshot or policy inputs are ready.</p>
+          {% endif %}
+        </section>
+
+        <section class="card" id="transcript-history">
+          <div class="card__head">
+            <h2>Transcript History</h2>
+            {% if student.latest_transcript_artifact and student.latest_transcript_artifact.file %}
+              <a class="btn btn--secondary" href="{{ student.latest_transcript_artifact.file.url }}" download="{{ student.latest_transcript_artifact.original_name|default:'transcript.pdf' }}">View transcript source</a>
+            {% endif %}
+          </div>
+          {% if transcript_sections %}
+            <div class="workspace-strip" style="margin-bottom:var(--space);">
+              <span class="pill">All {{ transcript_filters.all|length }}</span>
+              <span class="pill">Failed {{ transcript_filters.failed|length }}</span>
+              <span class="pill">Withdrawn {{ transcript_filters.withdrawn|length }}</span>
+              <span class="pill">Repeated {{ transcript_filters.repeated|length }}</span>
+              <span class="pill">Passed {{ transcript_filters.passed|length }}</span>
+              <span class="pill">Current risk {{ transcript_filters.risk|length }}</span>
+            </div>
+            {% for section in transcript_sections %}
+              <details class="card" {% if forloop.first %}open{% endif %} style="margin:0 0 var(--space) 0;">
+                <summary class="card__head card__head--expandable">
+                  <h3 style="margin:0;">{{ section.label }}</h3>
+                  <span class="card__chevron">▼</span>
+                </summary>
+                <div style="padding-top:var(--space);">
+                  <table class="workspace-history-table">
+                    <thead>
+                      <tr><th>Course</th><th>Grade</th><th>Status</th><th>Credits</th><th>Indicators</th></tr>
+                    </thead>
+                    <tbody>
+                      {% for row in section.rows %}
+                        <tr>
+                          <td>
+                            <strong>{{ row.course_code }}</strong><br><span class="muted small">{{ row.course_title }}</span>
+                            {% if row.course_profile.effective_tag_labels %}
+                              <div class="workspace-profile-summary">
+                                {% for label in row.course_profile.effective_tag_labels|slice:":4" %}
+                                  <span class="workspace-tag">{{ label }}</span>
+                                {% endfor %}
+                              </div>
+                            {% endif %}
+                            {% if row.course_profile.course_id %}
+                              <details class="workspace-mini-details">
+                                <summary>Assessment profile</summary>
+                                <div class="muted small" style="margin-top:.45rem;">
+                                  {{ row.course_profile.derived_summary_text }}<br>
+                                  Final exam: {% if row.course_profile.final_exam_present %}{{ row.course_profile.final_exam_weight }}%{% else %}No{% endif %} ·
+                                  Theory tests: {{ row.course_profile.theory_test_count }} ·
+                                  Lab: {% if row.course_profile.lab_present %}{{ row.course_profile.lab_weight }}%{% else %}No{% endif %} ·
+                                  Mode: {{ row.course_profile.assessment_mode_label }}
+                                </div>
+                              </details>
+                            {% endif %}
+                          </td>
+                          <td>{{ row.grade }}</td>
+                          <td>{{ row.status }}</td>
+                          <td>{{ row.credit_hours }}</td>
+                          <td>
+                            {% for badge in row.badges %}<span class="workspace-badge workspace-badge--info" style="margin:0 .35rem .35rem 0;">{{ badge }}</span>{% empty %}<span class="muted">—</span>{% endfor %}
+                            {% if row.course_profile.effective_tag_labels %}
+                              <div style="margin-top:.25rem;">
+                                {% for label in row.course_profile.effective_tag_labels|slice:":3" %}
+                                  <span class="workspace-badge workspace-badge--warn" style="margin:0 .35rem .35rem 0;">{{ label }}</span>
+                                {% endfor %}
+                              </div>
+                            {% endif %}
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            {% endfor %}
+            <div class="workspace-panel-stack">
+              <details class="card" style="margin:0;">
+                <summary class="card__head card__head--expandable"><h3 style="margin:0;">Failed Courses</h3><span class="card__chevron">▼</span></summary>
+                <div style="padding-top:var(--space);">{% if transcript_filters.failed %}<ul>{% for row in transcript_filters.failed %}<li><strong>{{ row.course_code }}</strong> · {{ row.course_title }} · {{ row.grade }} · {{ row.semester_label }}</li>{% endfor %}</ul>{% else %}<p class="muted">No failed courses found.</p>{% endif %}</div>
+              </details>
+              <details class="card" style="margin:0;">
+                <summary class="card__head card__head--expandable"><h3 style="margin:0;">Withdrawn Courses</h3><span class="card__chevron">▼</span></summary>
+                <div style="padding-top:var(--space);">{% if transcript_filters.withdrawn %}<ul>{% for row in transcript_filters.withdrawn %}<li><strong>{{ row.course_code }}</strong> · {{ row.course_title }} · {{ row.semester_label }}</li>{% endfor %}</ul>{% else %}<p class="muted">No withdrawn courses found.</p>{% endif %}</div>
+              </details>
+              <details class="card" style="margin:0;">
+                <summary class="card__head card__head--expandable"><h3 style="margin:0;">Repeated Courses</h3><span class="card__chevron">▼</span></summary>
+                <div style="padding-top:var(--space);">{% if transcript_filters.repeated %}<ul>{% for row in transcript_filters.repeated %}<li><strong>{{ row.course_code }}</strong> · {{ row.course_title }} · {{ row.grade }} · {{ row.semester_label }}</li>{% endfor %}</ul>{% else %}<p class="muted">No repeated courses found.</p>{% endif %}</div>
+              </details>
+              <details class="card" style="margin:0;">
+                <summary class="card__head card__head--expandable"><h3 style="margin:0;">Current Risk Courses</h3><span class="card__chevron">▼</span></summary>
+                <div style="padding-top:var(--space);">{% if transcript_filters.risk %}<ul>{% for row in transcript_filters.risk %}<li><strong>{{ row.course_code }}</strong> · {{ row.course_title }} · {{ row.grade }} · {{ row.semester_label }}</li>{% endfor %}</ul>{% else %}<p class="muted">No current risk courses were identified from transcript history.</p>{% endif %}</div>
+              </details>
+            </div>
+          {% else %}
+            <p class="muted">Transcript history could not be parsed into semester attempts yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="card" id="curriculum-context">
+          <div class="card__head"><h2>Curriculum & Progression Context</h2></div>
+          {% if curriculum.plan %}
+            <div class="workspace-subgrid" style="margin-bottom:var(--space);">
+              <div class="card" style="margin:0;"><div class="muted small">Curriculum version</div><div style="font-weight:700;">{{ curriculum.plan.curriculum_version }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Current level</div><div style="font-weight:700;">{{ student.display_academic_level }}</div></div>
+              <div class="card" style="margin:0;"><div class="muted small">Next likely stage</div><div style="font-weight:700;">{{ curriculum.next_level|default:"—" }}</div></div>
+            </div>
+            <div class="workspace-grid">
+              <div class="card" style="margin:0;">
+                <h3>Current level courses</h3>
+                <ul>{% for item in curriculum.current_courses %}<li><strong>{{ item.code }}</strong> · {{ item.title }} · {{ item.recommended_semester }} · {{ item.requirement_type }}{% if item.course_profile.effective_tag_labels %}<br><span class="muted small">{{ item.course_profile.effective_tag_labels|join:", " }}</span>{% endif %}</li>{% empty %}<li>No current-level curriculum mapping was found.</li>{% endfor %}</ul>
+              </div>
+              <div class="card" style="margin:0;">
+                <h3>Outstanding required courses</h3>
+                <ul>{% for item in curriculum.outstanding_courses %}<li><strong>{{ item.code }}</strong> · {{ item.title }} · {{ item.recommended_semester }} · {{ item.requirement_type }}{% if item.course_profile.effective_tag_labels %}<br><span class="muted small">{{ item.course_profile.effective_tag_labels|join:", " }}</span>{% endif %}</li>{% empty %}<li>No outstanding required courses are currently mapped.</li>{% endfor %}</ul>
+              </div>
+            </div>
+          {% else %}
+            <p class="muted">No curriculum mapping is available for this student’s specialization yet.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <div class="workspace-panel-stack">
+        <section class="card" id="simulation">
+          <div class="card__head"><h2>What-if Simulation</h2></div>
+          <form method="post" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="simulate">
+            <label for="{{ simulation_form.simulate_failed_courses.id_for_label }}">Failed courses</label>
+            {{ simulation_form.simulate_failed_courses }}
+            <label style="display:flex;align-items:center;gap:.6rem;">{{ simulation_form.simulate_english_met }} {{ simulation_form.simulate_english_met.label }}</label>
+            <label for="{{ simulation_form.simulate_repeat_course_passed.id_for_label }}">Simulate repeat course passed</label>
+            {{ simulation_form.simulate_repeat_course_passed }}
+            <label for="{{ simulation_form.target_course_codes.id_for_label }}">Target course list feasibility check</label>
+            {{ simulation_form.target_course_codes }}
+            <button type="submit" class="btn btn--primary">Run simulation</button>
+          </form>
+          {% if simulation_result %}
+            <div class="workspace-warning" style="margin-top:var(--space);">Simulation mode is active. These results do not overwrite the stored advising truth.</div>
+            <div class="workspace-panel-stack" style="margin-top:var(--space);">
+              <div class="card" style="margin:0;">
+                <div class="muted small">Simulation overall status</div>
+                <div style="font-weight:800;">{{ simulation_result.overall_status }}</div>
+              </div>
+              {% for result in simulation_result.results %}
+                {% include "advising/partials/rule_result.html" with result=result %}
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted">Run a simple in-memory scenario to see how progression, English (advisory only for projections), prerequisite, or risk signals would change.</p>
+          {% endif %}
+        </section>
+
+        <section class="card workspace-note-card" id="advisor-notes">
+          <div class="card__head"><h2>Advisor Notes</h2></div>
+          <form method="post" class="form" style="margin-bottom:var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_note">
+            {{ note_form.body.label_tag }}
+            {{ note_form.body }}
+            <label style="display:flex;align-items:center;gap:.6rem;">{{ note_form.pinned }} Pin important note</label>
+            <button type="submit" class="btn btn--primary">Add note</button>
+          </form>
+          {% if note_entries %}
+            <div class="workspace-panel-stack">
+              {% for entry in note_entries %}
+                {% with note=entry.note form=entry.form %}
+                <details class="card" {% if note.pinned and forloop.first %}open{% endif %} style="margin:0;">
+                  <summary class="card__head card__head--expandable">
+                    <div>
+                      <h3 style="margin:0;">{{ note.author.get_full_name|default:note.author.username }}</h3>
+                      <div class="muted small">{{ note.updated_at|date:"d M Y, g:i A" }}{% if note.pinned %} · Pinned{% endif %}</div>
+                    </div>
+                    <span class="card__chevron">▼</span>
+                  </summary>
+                  <div style="padding-top:var(--space);">
+                    <p>{{ note.body|linebreaksbr }}</p>
+                    <form method="post" class="form" style="margin-top:var(--space);">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="edit_note">
+                      <input type="hidden" name="note_id" value="{{ note.pk }}">
+                      {{ form.body.label_tag }}
+                      {{ form.body }}
+                      <label style="display:flex;align-items:center;gap:.6rem;">{{ form.pinned }} Pin important note</label>
+                      <div class="workspace-actions" style="margin-top:.75rem;">
+                        <button type="submit" class="btn btn--secondary">Save note</button>
+                      </div>
+                    </form>
+                    <div class="workspace-actions" style="margin-top:.75rem;">
+                      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_pin_note"><input type="hidden" name="note_id" value="{{ note.pk }}"><button type="submit" class="btn btn--secondary">{% if note.pinned %}Unpin{% else %}Pin{% endif %}</button></form>
+                      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_note"><input type="hidden" name="note_id" value="{{ note.pk }}"><button type="submit" class="btn btn--secondary">Delete</button></form>
+                    </div>
+                  </div>
+                </details>
+                {% endwith %}
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted">No advisor notes yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="card" id="quick-actions">
+          <div class="card__head"><h2>Quick Actions</h2></div>
+          <div class="workspace-actions">
+            <a class="btn btn--secondary" href="#action-composer">Record advising meeting</a>
+            <a class="btn btn--secondary" href="#action-composer">Start withdrawal action</a>
+            <a class="btn btn--secondary" href="#action-composer">Start postponement action</a>
+            <a class="btn btn--secondary" href="#action-composer">Record undertaking</a>
+            <a class="btn btn--secondary" href="#action-composer">Escalate to registrar</a>
+            <a class="btn btn--secondary" href="#action-composer">Add general note/action</a>
+            <a class="btn btn--secondary" href="{% url 'advising_projection_dashboard' %}">Open projections</a>
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="rerun_evaluation"><button type="submit" class="btn btn--secondary">Re-run evaluation</button></form>
+            {% if student.latest_transcript_artifact and student.latest_transcript_artifact.file %}<a class="btn btn--secondary" href="{{ student.latest_transcript_artifact.file.url }}" download="{{ student.latest_transcript_artifact.original_name|default:'transcript.pdf' }}">View transcript source</a>{% endif %}
+            <a class="btn btn--secondary" href="{% url 'advising_actions_dashboard' %}">View all actions</a>
+          </div>
+          {% if student.latest_import_batch %}
+            <p class="muted" style="margin-top:var(--space);">Latest import batch #{{ student.latest_import_batch_id }} · {{ student.latest_import_batch.created_at|date:"d M Y, g:i A" }}</p>
+          {% endif %}
+        </section>
+
+        <section class="card" id="action-composer">
+          <div class="card__head"><h2>Student Action Composer</h2></div>
+          <form method="post" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_action">
+            {% for field in action_form %}
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endfor %}
+            <button type="submit" class="btn btn--primary">Create action</button>
+          </form>
+        </section>
+
+        <section class="card" id="student-actions">
+          <div class="card__head">
+            <h2>Student Action History</h2>
+            <a class="btn btn--secondary" href="{% url 'advising_actions_dashboard' %}">Open actions dashboard</a>
+          </div>
+          {% if action_entries %}
+            <div class="workspace-panel-stack">
+              {% for entry in action_entries %}
+                {% with action=entry.action status_form=entry.status_form attachment_form=entry.attachment_form %}
+                <details class="card" {% if forloop.first %}open{% endif %} style="margin:0;">
+                  <summary class="card__head card__head--expandable">
+                    <div>
+                      <h3 style="margin:0;">{{ action.title }}</h3>
+                      <div class="muted small">{{ action.get_action_type_display }} · {{ action.updated_at|date:"d M Y, g:i A" }}</div>
+                    </div>
+                    <span class="pill">{{ action.status }}</span>
+                  </summary>
+                  <div style="padding-top:var(--space);display:grid;gap:var(--space);">
+                    {% if action.summary %}<p><strong>Summary:</strong> {{ action.summary }}</p>{% endif %}
+                    {% if action.linked_courses.all %}
+                      <p><strong>Courses:</strong> {% for link in action.linked_courses.all %}<span class="pill">{{ link.course.code }}</span>{% endfor %}</p>
+                    {% endif %}
+                    {% if action.rule_snapshot_json.items %}
+                      <div class="card" style="margin:0;">
+                        <div class="muted small">Rule snapshot at creation</div>
+                        <ul style="margin:.5rem 0 0 1rem;">
+                          {% for item in action.rule_snapshot_json.items %}
+                            <li><strong>{{ item.rule_label }}</strong>: {{ item.status }} · {{ item.short_reason }}</li>
+                          {% endfor %}
+                        </ul>
+                      </div>
+                    {% endif %}
+                    <div class="workspace-actions">
+                      <a class="btn btn--secondary" href="{% url 'advising_action_detail' action.pk %}">Open action detail</a>
+                      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="generate_action_document"><input type="hidden" name="action_id" value="{{ action.pk }}"><button type="submit" class="btn btn--secondary">Generate record</button></form>
+                    </div>
+                    <form method="post" class="form">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="update_action_status">
+                      <input type="hidden" name="action_id" value="{{ action.pk }}">
+                      <label for="{{ status_form.status.id_for_label }}">Status</label>
+                      {{ status_form.status }}
+                      <label for="{{ status_form.status_note.id_for_label }}">Status note</label>
+                      {{ status_form.status_note }}
+                      <button type="submit" class="btn btn--secondary">Update status</button>
+                    </form>
+                    <form method="post" enctype="multipart/form-data" class="form">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="upload_action_attachment">
+                      <input type="hidden" name="action_id" value="{{ action.pk }}">
+                      <label for="{{ attachment_form.label.id_for_label }}">Attachment label</label>
+                      {{ attachment_form.label }}
+                      <label for="{{ attachment_form.file.id_for_label }}">File</label>
+                      {{ attachment_form.file }}
+                      <button type="submit" class="btn btn--secondary">Upload attachment</button>
+                    </form>
+                  </div>
+                </details>
+                {% endwith %}
+              {% endfor %}
+            </div>
+          {% else %}
+            <p class="muted">No advising actions recorded for this student yet.</p>
+          {% endif %}
+        </section>
+
+        <section class="card" id="ai-insight">
+          <div class="card__head"><h2>AI Insight</h2></div>
+          <p class="muted">AI-assisted advisory content. Deterministic rule results remain the source of truth.</p>
+          {% if student.display_ai_generated_at %}
+            <p class="muted">AI content generated {{ student.display_ai_generated_at }}{% if student.analysis_status == "STALE" %} · Stale{% elif student.analysis_status == "READY" %} · Fresh{% endif %}</p>
+          {% endif %}
+          <div class="workspace-panel-stack">
+            <div class="card" style="margin:0;">
+              <div class="muted small">AI Insight Summary</div>
+              <p style="margin:.5rem 0 0;"><strong>{{ student.display_analysis_summary }}</strong></p>
+            </div>
+            {% if student.display_ai_strengths %}
+              <div class="card" style="margin:0;">
+                <div class="muted small">Strengths</div>
+                <ul>{% for item in student.display_ai_strengths %}<li>{{ item }}</li>{% endfor %}</ul>
+              </div>
+            {% endif %}
+            {% if student.display_ai_focus_areas %}
+              <div class="card" style="margin:0;">
+                <div class="muted small">Focus Areas</div>
+                <ul>{% for item in student.display_ai_focus_areas %}<li>{{ item }}</li>{% endfor %}</ul>
+              </div>
+            {% endif %}
+            {% if student.display_ai_trend_notes %}
+              <div class="card" style="margin:0;">
+                <div class="muted small">Trend Notes</div>
+                <ul>{% for item in student.display_ai_trend_notes %}<li>{{ item }}</li>{% endfor %}</ul>
+              </div>
+            {% endif %}
+            {% if student.display_ai_rule_explanations_intro or student.display_ai_rule_explanations %}
+              <div class="card" style="margin:0;">
+                <div class="muted small">AI Explanation</div>
+                {% if student.display_ai_rule_explanations_intro %}<p style="margin:.5rem 0 0;">{{ student.display_ai_rule_explanations_intro }}</p>{% endif %}
+                {% if student.display_ai_rule_explanations %}
+                  <ul>{% for item in student.display_ai_rule_explanations %}<li><strong>{{ item.rule_label }}</strong>: {{ item.explanation }}</li>{% endfor %}</ul>
+                {% endif %}
+              </div>
+            {% endif %}
+            {% if student.display_ai_talking_points %}
+              <div class="card" style="margin:0;">
+                <div class="muted small">Advisor Talking Points</div>
+                <div class="muted small" style="margin-top:.25rem;">Meeting priority: {{ student.display_meeting_priority }}</div>
+                <ul>{% for item in student.display_ai_talking_points %}<li>{{ item }}</li>{% endfor %}</ul>
+              </div>
+            {% endif %}
+            {% if student.display_ai_student_draft %}
+              <div class="card" style="margin:0;">
+                <div class="muted small">Student-Friendly Explanation Draft</div>
+                {% if student.display_ai_tone_note %}<div class="muted small" style="margin-top:.25rem;">Tone: {{ student.display_ai_tone_note }}</div>{% endif %}
+                <p style="margin:.5rem 0 0;">{{ student.display_ai_student_draft }}</p>
+              </div>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+{% endblock %}

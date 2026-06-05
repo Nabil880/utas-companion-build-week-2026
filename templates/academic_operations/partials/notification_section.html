@@ -1,0 +1,52 @@
+<div class="card" style="margin-bottom: var(--space-lg);">
+  <div class="card__head">
+    <h2 style="font-size: var(--text-2xl); margin:0;">{{ title }}</h2>
+  </div>
+  {% if items %}
+    <ul class="list" style="list-style: none; padding: 0; margin: 0;">
+      {% for item in items %}
+        <li class="list__row" style="align-items: flex-start;">
+          <div style="flex: 1;">
+            <div class="list__title">
+              <a href="{% url 'academic_operations_task_detail' item.task.id %}">{{ item.task.title }}</a>
+            </div>
+            {% if item.description_snippet %}
+              <p class="muted small" style="margin: 0.25rem 0 0.35rem;">{{ item.description_snippet }}</p>
+            {% endif %}
+            <div class="muted small" style="display:flex;flex-wrap:wrap;gap:0.3rem;align-items:center;">
+              {% if item.card_provenance and item.card_provenance.from_template %}
+                <span class="ops-hint" title="Created from a task template">From template</span>
+              {% endif %}
+              {% if item.card_provenance and item.card_provenance.week_badge %}
+                <span class="ops-pill">{{ item.card_provenance.week_badge }}</span>
+              {% endif %}
+              <span class="ops-pill">{{ item.task.get_scope_type_display }}</span>
+              <span class="ops-pill">{{ item.target_label }}</span>
+              {% if item.task.due_date %}
+                <span class="ops-pill">Due {{ item.task.due_date|date:"Y-m-d" }}</span>
+              {% endif %}
+              {% if not item.is_read %}
+                <span class="badge badge--draft">Unread</span>
+              {% endif %}
+              {% if show_overdue %}
+                <span class="badge badge--blocked">Overdue</span>
+              {% endif %}
+              {% if show_due_soon %}
+                <span class="badge">Due soon</span>
+              {% endif %}
+              {% if item.task.requires_acknowledgement %}
+                <span class="ops-pill">Ack required</span>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted" style="margin:0;">{% if notif_filters_active|default:False %}No matching tasks.{% else %}—{% endif %}</p>
+  {% endif %}
+</div>
+<style>
+  .ops-pill { font-size: 0.8rem; padding: 0.1rem 0.4rem; border-radius: 6px; border: 1px solid var(--border); color: var(--muted); }
+  .ops-hint { font-size: 0.65rem; letter-spacing: 0.02em; text-transform: uppercase; opacity: 0.8; }
+</style>

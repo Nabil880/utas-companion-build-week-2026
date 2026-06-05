@@ -1,0 +1,34 @@
+---
+description: UTAS Companion vision, pillars, and architecture expectations for AI edits
+alwaysApply: true
+---
+
+# UTAS Companion — core context
+
+- **What this is:** Django-based academic operations and **evidence/measurement** platform for UTAS—not “just workflows.” Originated from a Streamlit CDP prototype trialed with Computer Engineering staff; evolved into a database-backed, multi-user system **prepared for departmental deployment and wider trial** (do not assume institution-wide rollout unless verified).
+
+- **Stack:** Django with server-rendered templates; **HTMX** and **Alpine** where the codebase already uses them. Do **not** introduce **React** (or another SPA stack) for MVP-style features unless the project explicitly decides otherwise.
+
+- **Persistence:** Use the **database** as the source of truth (Postgres in deployment). Avoid relying on **in-memory-only** workflow state for outcomes staff must rely on.
+
+- **Audit:** **Workflow transitions** should integrate with the project’s **AuditLog / audit** patterns—do not silently drop traceability on state changes. **Meaningful module actions** must use the **central scoped Audit Log** (existing patterns); do **not** add **visible per-module raw activity logs** or technical event timelines on normal detail pages unless **explicitly requested**.
+
+- **Domain inputs:** **Exam Moderation** and **Course Audit** flows accept **verified, approved CDP exports** only—follow existing validation/import patterns; do not bypass CDP verification rules.
+
+- **Modular apps:** Keep boundaries clear across domains, e.g. `apps.accounts`, `apps.academic_operations`, `apps.workflows`, `apps.artifacts`, `apps.catalog`, `apps.dashboard`, `apps.advising`, `apps.cdp_builder`, `apps.exam_moderation`, `apps.course_audit`, `apps.final_results`, `apps.department_resources`.
+
+- **Deployment:** Design for **environment-based config** (e.g. `DATABASE_URL`, `SECRET_KEY`, `ALLOWED_HOSTS`, `TIME_ZONE`, `CSRF_TRUSTED_ORIGINS`). Avoid hardcoded paths and local-only assumptions; keep static, media, and migrations friendly to hosts like **Render**.
+
+- **Local dev & CI parity:** Run Django management commands through **Docker Compose** by default, e.g. `docker compose exec web python manage.py check`, `migrate`, `test`—see `AGENTS.md` and `docs/ai/DEVELOPMENT_PROTOCOL.md`. Use host `python manage.py` only when the user explicitly asks.
+
+- **North star:** Instrument **activities**, retain **evidence**, support **metrics/dashboards**, and map work to UTAS strategic outcomes.
+
+- **Five pillars (strategy themes UTAS reports against):** Teaching & Learning Quality · Research & Knowledge Production · Industry & Employability · Innovation & Entrepreneurship · Recognition & External Visibility. **Companion is not a sixth pillar**; it is infrastructure feeding those pillars. Treat this model as **internal planning and measurement architecture**—do **not** expose pillar labels, “five-pillar”, “strategic KPI”, or measurement-dashboard wording in **ordinary** module UI (tiles, forms, tables, filters) unless the user **explicitly** requests it for a restricted leadership surface.
+
+- **Product bias:** Systems thinking; institutional value; **Activity → Evidence → Pillar → Metric → Dashboard** (internal design chain); protect working modules; phased delivery; inspect existing apps before editing.
+
+- **Existing module changes:** Preserve **unrelated** working behavior unless the task explicitly changes it. **Inspect before editing** for workflow, permission, data/model, template/output, or cross-module changes; follow `docs/ai/DEVELOPMENT_PROTOCOL.md` (**Existing Module Change Protocol**).
+
+- **Reuse:** Staff profiles, roles/permissions, workflows, artifacts, dashboard, audit patterns—before inventing parallel mechanisms.
+
+- **Detail docs:** `AGENTS.md`, `docs/ai/NABIL_PRODUCT_DNA.md`, `docs/ai/UTAS_COMPANION_NORTH_STAR.md`, `docs/ai/CURRENT_SYSTEM_INVENTORY.md`, `docs/ai/MODULE_REGISTRY.md`.

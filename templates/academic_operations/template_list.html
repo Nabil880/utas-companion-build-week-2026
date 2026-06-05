@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Task templates · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Academic operations — task templates</h1>
+      <p class="muted">Reusable patterns for creating real tasks in batch (semester workflows). This is not a recurrence engine—only manual batch runs.</p>
+    </div>
+    <p style="margin-bottom: var(--space-lg);">
+      <a class="btn btn--primary" href="{% url 'academic_operations_template_create' %}">New template</a>
+      <a class="btn btn--secondary" href="{% url 'academic_operations_template_batch_generate' %}">Generate from templates</a>
+      <a class="btn" href="{% url 'academic_operations_manage' %}">Manage tasks</a>
+      <a class="btn" href="{% url 'dashboard_home' %}">Dashboard</a>
+    </p>
+    <div class="card">
+      <div class="card__head">
+        <h2>Your templates</h2>
+      </div>
+      {% if templates %}
+        <div class="table-wrap">
+          <table class="audit-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Scope / target</th>
+                <th>Priority</th>
+                <th>Offsets (start / due days)</th>
+                <th>Label</th>
+                <th>Order</th>
+                <th>Active</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in templates %}
+                <tr>
+                  <td>{{ t.title }}</td>
+                  <td>{{ t.get_scope_type_display }} — {% if t.scope_type == "department" %}{{ t.target_department }}{% else %}{{ t.target_unit }}{% endif %}</td>
+                  <td>{{ t.get_priority_display }}</td>
+                  <td>
+                    {% if t.default_start_offset_days is not None or t.default_due_offset_days is not None %}
+                      {{ t.default_start_offset_days|default:"—" }} / {{ t.default_due_offset_days|default:"—" }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td class="small muted">{{ t.recommended_week_label|default:"—" }}</td>
+                  <td>{{ t.sort_order }}</td>
+                  <td>{% if t.is_active %}Yes{% else %}No{% endif %}</td>
+                  <td>
+                    <a class="btn" style="padding:6px 10px;font-size:0.9rem;" href="{% url 'academic_operations_template_edit' t.id %}">Edit</a>
+                    {% if t.is_active %}
+                      <a class="btn" style="padding:6px 10px;font-size:0.9rem;" href="{% url 'academic_operations_template_deactivate' t.id %}">Deactivate</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No templates yet. Create one, then use batch generation to post tasks to your staff board.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

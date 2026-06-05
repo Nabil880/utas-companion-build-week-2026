@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Workflow #{{ wf.id }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ wf.get_workflow_type_display }} #{{ wf.id }}</h1>
+      <p class="muted">Status: <strong>{{ wf.display_status }}</strong> · {{ wf.context.course_code }} · {{ wf.context.semester }}</p>
+    </div>
+
+    <div class="card">
+      <h2>Tasks</h2>
+      <ul class="list">
+        {% for t in tasks %}
+          <li class="list__row">
+            <div>
+              <div class="list__title"><a href="{% if t.task_type == 'FINAL_RESULTS_LAB_ENTRY' %}{% url 'final_results_lab_entry_task' t.id %}{% elif t.task_type == 'ADVISORY_AUDIT_ADVISOR_SIGN' and t.payload.advisor_row_id %}{% url 'advising_advisory_audit_from_task' t.id %}{% elif t.task_type == 'FYP_SUPERVISOR_PROPOSALS' and fyp_supervisor_proposals and t.payload.fyp_supervisor_assignment_id %}{% url 'final_year_projects:supervisor_proposals' t.payload.fyp_supervisor_assignment_id %}{% else %}{% url 'task_detail' t.id %}{% endif %}">{{ t.title }}</a></div>
+              <div class="muted small">{{ t.task_type }}</div>
+              {% if t.status == "REJECTED" and t.payload %}
+              <div class="muted small" style="margin-top: 0.25rem; white-space: pre-wrap;">{{ t.payload.rejection_reasons|default:""|truncatewords:30 }}</div>
+              {% endif %}
+            </div>
+            <span class="badge badge--{{ t.status|lower }}">{{ t.status }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% endblock %}

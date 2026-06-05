@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}{{ action_obj.title }} · Advising Action{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <p><a href="{% url 'advising_workspace' action_obj.student.pk %}" class="muted">← Back to Student Workspace</a></p>
+      <h1>{{ action_obj.title }}</h1>
+      <p class="muted">{{ action_obj.get_action_type_display }} · {{ action_obj.student.student_name }} · {{ action_obj.student.student_id }} · {{ action_obj.status }}</p>
+    </div>
+
+    <div class="grid" style="grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr);gap:var(--space-lg);">
+      <div class="grid">
+        <section class="card">
+          <div class="card__head"><h2>Action Detail</h2></div>
+          {% if can_edit_action %}
+            <form method="post" class="form">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="edit_action">
+              {% for field in edit_form %}
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<p class="muted small">{{ field.help_text }}</p>{% endif %}
+              {% endfor %}
+              <button type="submit" class="btn btn--primary">Save action</button>
+            </form>
+          {% else %}
+            <p class="muted">You have read-only access to this advising action.</p>
+          {% endif %}
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2>Status History</h2></div>
+          {% if can_edit_action %}
+            <form method="post" class="form" style="margin-bottom:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="update_action_status">
+              <label for="{{ status_form.status.id_for_label }}">Status</label>
+              {{ status_form.status }}
+              <label for="{{ status_form.status_note.id_for_label }}">Status note</label>
+              {{ status_form.status_note }}
+              <button type="submit" class="btn btn--secondary">Update status</button>
+            </form>
+          {% endif %}
+          {% for item in action_obj.status_logs.all %}
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <strong>{{ item.status }}</strong>
+              <div class="muted small">{{ item.changed_by.get_full_name|default:item.changed_by.username }} · {{ item.created_at|date:"d M Y, g:i A" }}</div>
+              {% if item.status_note %}<p style="margin:.5rem 0 0;">{{ item.status_note }}</p>{% endif %}
+            </div>
+          {% empty %}
+            <p class="muted">No status history yet.</p>
+          {% endfor %}
+        </section>
+      </div>
+
+      <div class="grid">
+        <section class="card">
+          <div class="card__head"><h2>Attachments</h2></div>
+          {% if can_edit_action %}
+            <form method="post" enctype="multipart/form-data" class="form" style="margin-bottom:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="upload_action_attachment">
+              <label for="{{ attachment_form.label.id_for_label }}">Label</label>
+              {{ attachment_form.label }}
+              <label for="{{ attachment_form.file.id_for_label }}">File</label>
+              {{ attachment_form.file }}
+              <button type="submit" class="btn btn--secondary">Upload attachment</button>
+            </form>
+          {% endif %}
+          {% for attachment in action_obj.attachments.all %}
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <a href="{{ attachment.artifact.file.url }}" download="{{ attachment.artifact.original_name|default:attachment.label }}">{{ attachment.label|default:attachment.artifact.original_name }}</a>
+              <div class="muted small">{{ attachment.uploaded_by.get_full_name|default:attachment.uploaded_by.username }} · {{ attachment.uploaded_at|date:"d M Y, g:i A" }}</div>
+            </div>
+          {% empty %}
+            <p class="muted">No attachments yet.</p>
+          {% endfor %}
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2>AI Draft Assistance</h2></div>
+          <p class="muted">AI-assisted drafting only. Staff remain responsible for the final wording and decision path.</p>
+          {% if can_edit_action %}
+            <form method="post" style="margin-bottom:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="generate_ai_draft">
+              <button type="submit" class="btn btn--secondary">Generate AI draft</button>
+            </form>
+          {% endif %}
+          {% if ai_draft and ai_draft.status == "READY" %}
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <div class="muted small">Draft summary</div>
+              <p style="margin:.5rem 0 0;">{{ ai_draft.content_json.draft_summary }}</p>
+            </div>
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <div class="muted small">Draft advisor remarks</div>
+              <p style="margin:.5rem 0 0;">{{ ai_draft.content_json.draft_advisor_remarks }}</p>
+            </div>
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <div class="muted small">Draft follow-up wording</div>
+              <p style="margin:.5rem 0 0;">{{ ai_draft.content_json.draft_follow_up }}</p>
+            </div>
+          {% elif ai_draft and ai_draft.status == "NOT_CONFIGURED" %}
+            <p class="muted">AI drafting is not configured for this environment.</p>
+          {% else %}
+            <p class="muted">No AI drafting assistance has been generated yet for this action.</p>
+          {% endif %}
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2>Generated Records</h2></div>
+          {% if can_edit_action %}
+            <form method="post" style="margin-bottom:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="generate_action_document">
+              <button type="submit" class="btn btn--secondary">Generate action record</button>
+            </form>
+          {% endif %}
+          {% for doc in action_obj.generated_documents.all %}
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <a href="{{ doc.artifact.file.url }}" download="{{ doc.artifact.original_name|default:'action_record.html' }}">{{ doc.artifact.original_name|default:"Action record" }}</a>
+              <div class="muted small">{{ doc.generated_by.get_full_name|default:doc.generated_by.username }} · {{ doc.generated_at|date:"d M Y, g:i A" }}</div>
+            </div>
+          {% empty %}
+            <p class="muted">No generated records yet.</p>
+          {% endfor %}
+        </section>
+
+        <section class="card">
+          <div class="card__head"><h2>Audit Trail</h2></div>
+          {% for item in action_obj.audit_logs.all %}
+            <div class="card" style="margin:0 0 var(--space) 0;">
+              <strong>{{ item.get_event_type_display }}</strong>
+              <div class="muted small">{{ item.actor.get_full_name|default:item.actor.username }} · {{ item.created_at|date:"d M Y, g:i A" }}</div>
+              {% if item.note %}<p style="margin:.5rem 0 0;">{{ item.note }}</p>{% endif %}
+            </div>
+          {% empty %}
+            <p class="muted">No audit events yet.</p>
+          {% endfor %}
+        </section>
+      </div>
+    </div>
+  </div>
+{% endblock %}

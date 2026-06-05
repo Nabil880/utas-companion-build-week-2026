@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Curriculum Plans · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Curriculum Plans</h1>
+      <p class="muted">Curriculum plans stay specialization-aware and versioned on the Advising side while `catalog_course` remains the source of truth for course identity and prerequisites.</p>
+    </div>
+
+    <section class="card card--accent" style="margin-bottom:var(--space-lg);">
+      <details style="margin:0;" {% if plan_form.errors %}open{% endif %}>
+        <summary style="cursor:pointer;font-weight:800;font-size:1.15rem;">
+          Create Curriculum Plan
+        </summary>
+        <div style="margin-top:var(--space-lg);">
+          {% if can_create_curriculum_plan %}
+            <form method="post" style="display:grid;gap:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="create_plan">
+              {% if plan_form.non_field_errors %}
+                <div class="errornote">{{ plan_form.non_field_errors }}</div>
+              {% endif %}
+              <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:var(--space);">
+                {% for field in plan_form.visible_fields %}
+                  <label>
+                    <span class="muted small">{{ field.label }}</span>
+                    {{ field }}
+                    {% if field.errors %}<span class="errornote" style="display:block;">{{ field.errors }}</span>{% endif %}
+                  </label>
+                {% endfor %}
+              </div>
+              <button type="submit" class="btn btn--primary">Create Plan</button>
+            </form>
+          {% else %}
+            <p class="muted">
+              {% if curriculum_staff_unit %}
+                There are no program specializations configured for your unit (<strong>{{ curriculum_staff_unit }}</strong>) in the system, so new curriculum plans cannot be created here. Units such as Mathematics do not use program-specific curriculum plans in this workflow.
+              {% else %}
+                Your account needs a <strong>staff profile with a unit</strong> before you can create or scope curriculum plans.
+              {% endif %}
+            </p>
+          {% endif %}
+        </div>
+      </details>
+    </section>
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head">
+        <h2>Available Plans</h2>
+      </div>
+      {% if plans %}
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-sm);">
+          {% for plan in plans %}
+            <a class="btn {% if selected_plan and selected_plan.pk == plan.pk %}btn--primary{% else %}btn--secondary{% endif %}" href="?plan={{ plan.pk }}">{{ plan.specialization }} · {{ plan.curriculum_version }}</a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No curriculum plans yet.</p>
+      {% endif %}
+    </section>
+
+    {% if selected_plan %}
+      <section class="card" style="margin-bottom:var(--space-lg);">
+        <div class="card__head">
+          <h2>{{ selected_plan.specialization }} · {{ selected_plan.curriculum_version }}</h2>
+          <span class="pill">{% if selected_plan.active %}Active{% else %}Inactive{% endif %}</span>
+        </div>
+        <p class="muted">{{ selected_plan.notes|default:"No notes yet for this curriculum version." }}</p>
+      </section>
+
+      <section class="card" style="margin-bottom:var(--space-lg);">
+        <details style="margin:0;" {% if new_course_form.errors %}open{% endif %}>
+          <summary style="cursor:pointer;font-weight:800;font-size:1.15rem;">
+            Add Curriculum Mapping
+          </summary>
+          <div style="margin-top:var(--space-lg);">
+            <form method="post" style="display:grid;gap:var(--space);">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="add_course">
+              <input type="hidden" name="plan_id" value="{{ selected_plan.pk }}">
+              <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:var(--space);">
+                <label>
+                  <span class="muted small">{{ new_course_form.course.label }}</span>
+                  {{ new_course_form.course }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.planned_course_code.label }}</span>
+                  {{ new_course_form.planned_course_code }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.planned_course_title.label }}</span>
+                  {{ new_course_form.planned_course_title }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.level_bucket.label }}</span>
+                  {{ new_course_form.level_bucket }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.semester_in_level.label }}</span>
+                  {{ new_course_form.semester_in_level }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.course_type_name.label }}</span>
+                  {{ new_course_form.course_type_name }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.available_for_next_projection_cycle.label }}</span>
+                  {{ new_course_form.available_for_next_projection_cycle }}
+                </label>
+                <label>
+                  <span class="muted small">{{ new_course_form.active.label }}</span>
+                  {{ new_course_form.active }}
+                </label>
+              </div>
+              <details class="card" style="margin:0;">
+                <summary style="cursor:pointer;font-weight:700;">Advanced mapping fields</summary>
+                <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:var(--space); margin-top: var(--space);">
+                  <label>
+                    <span class="muted small">{{ new_course_form.equivalent_course.label }}</span>
+                    {{ new_course_form.equivalent_course }}
+                  </label>
+                  <label>
+                    <span class="muted small">{{ new_course_form.replacement_course.label }}</span>
+                    {{ new_course_form.replacement_course }}
+                  </label>
+                  <label>
+                    <span class="muted small">{{ new_course_form.display_order.label }}</span>
+                    {{ new_course_form.display_order }}
+                  </label>
+                  <label>
+                    <span class="muted small">{{ new_course_form.notes.label }}</span>
+                    {{ new_course_form.notes }}
+                  </label>
+                </div>
+              </details>
+              <button type="submit" class="btn btn--primary">Add Curriculum Course</button>
+            </form>
+          </div>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2>Curriculum Board</h2>
+          <span class="pill">{{ selected_plan_courses|length }}</span>
+        </div>
+        {% if board_levels %}
+          <div style="display:grid;gap:var(--space-lg);" data-testid="curriculum-board">
+            {% for level in board_levels %}
+              <section class="card" style="margin:0;" data-level="{{ level.level_key }}">
+                <div class="card__head">
+                  <h3>{{ level.level_label }}</h3>
+                  <span class="pill">{{ level.semesters|length }}</span>
+                </div>
+                <div style="display:grid;gap:var(--space);">
+                  {% for sem in level.semesters %}
+                    <section class="card" style="margin:0;" data-semester="{{ sem.semester_key }}">
+                      <div class="card__head">
+                        <h4 style="margin:0;">{{ sem.semester_label }}</h4>
+                        <span class="pill">{{ sem.rows|length }}</span>
+                      </div>
+                      <div style="display:grid;gap:var(--space-sm);">
+                        {% for item in sem.rows %}
+                          <article class="card" style="margin:0;" data-course-row="1" data-course-code="{{ item.plan_course.entry_code }}">
+                            <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:var(--space-sm);">
+                              <div>
+                                <div style="font-weight:800;">
+                                  {{ item.plan_course.entry_code }} — {{ item.plan_course.entry_title }}
+                                  {% if not item.plan_course.course_id %} <span class="pill">Plan-only</span>{% endif %}
+                                </div>
+                                <div class="muted small" style="margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;" data-testid="curriculum-card-badges">
+                                  <span class="pill">{{ item.plan_course.course_type_name }}</span>
+                                  <span class="pill">{% if item.plan_course.board_credit_hours is not None %}{{ item.plan_course.board_credit_hours }} cr{% else %}— cr{% endif %}</span>
+                                  {% if item.plan_course.prerequisite_code %}<span class="pill">Prereq: {{ item.plan_course.prerequisite_code }}</span>{% endif %}
+                                  {% if item.plan_course.corequisite_code %}<span class="pill">Coreq: {{ item.plan_course.corequisite_code }}</span>{% endif %}
+                                  <span class="pill">{% if item.plan_course.active %}Active in curriculum{% else %}Inactive{% endif %}</span>
+                                  <span class="pill">{% if item.plan_course.available_for_next_projection_cycle %}Available next cycle{% else %}Not available next cycle{% endif %}</span>
+                                  {% if item.plan_course.equivalent_course_id %}<span class="pill">Has equivalent</span>{% endif %}
+                                  {% if item.plan_course.replacement_course_id %}<span class="pill">Has replacement</span>{% endif %}
+                                </div>
+                              </div>
+                              <div style="display:flex;gap:var(--space-sm);align-items:center;">
+                                <details data-testid="curriculum-edit-details">
+                                  <summary class="btn btn--secondary" style="list-style:none;cursor:pointer;">Edit</summary>
+                                  <div style="margin-top:var(--space);">
+                                    <form method="post" style="display:grid;gap:var(--space);">
+                                      {% csrf_token %}
+                                      <input type="hidden" name="action" value="update_course">
+                                      <input type="hidden" name="plan_id" value="{{ selected_plan.pk }}">
+                                      <input type="hidden" name="plan_course_id" value="{{ item.plan_course.pk }}">
+                                      <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:var(--space);">
+                                        <label><span class="muted small">{{ item.course_form.course.label }}</span>{{ item.course_form.course }}</label>
+                                        <label><span class="muted small">{{ item.course_form.planned_course_code.label }}</span>{{ item.course_form.planned_course_code }}</label>
+                                        <label><span class="muted small">{{ item.course_form.planned_course_title.label }}</span>{{ item.course_form.planned_course_title }}</label>
+                                        <label><span class="muted small">{{ item.course_form.level_bucket.label }}</span>{{ item.course_form.level_bucket }}</label>
+                                        <label><span class="muted small">{{ item.course_form.semester_in_level.label }}</span>{{ item.course_form.semester_in_level }}</label>
+                                        <label><span class="muted small">{{ item.course_form.course_type_name.label }}</span>{{ item.course_form.course_type_name }}</label>
+                                        <label><span class="muted small">{{ item.course_form.available_for_next_projection_cycle.label }}</span>{{ item.course_form.available_for_next_projection_cycle }}</label>
+                                        <label><span class="muted small">{{ item.course_form.active.label }}</span>{{ item.course_form.active }}</label>
+                                      </div>
+                                      <button type="submit" class="btn btn--primary">Save</button>
+                                    </form>
+
+                                    <details class="card" style="margin-top:var(--space);">
+                                      <summary style="cursor:pointer;font-weight:700;">Advanced options</summary>
+                                      <div style="margin-top:var(--space);display:grid;gap:var(--space);">
+                                        <form method="post" style="display:grid;gap:var(--space);">
+                                          {% csrf_token %}
+                                          <input type="hidden" name="action" value="update_course">
+                                          <input type="hidden" name="plan_id" value="{{ selected_plan.pk }}">
+                                          <input type="hidden" name="plan_course_id" value="{{ item.plan_course.pk }}">
+                                          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:var(--space);">
+                                            <label><span class="muted small">{{ item.course_form.equivalent_course.label }}</span>{{ item.course_form.equivalent_course }}</label>
+                                            <label><span class="muted small">{{ item.course_form.replacement_course.label }}</span>{{ item.course_form.replacement_course }}</label>
+                                            <label><span class="muted small">{{ item.course_form.display_order.label }}</span>{{ item.course_form.display_order }}</label>
+                                            <label><span class="muted small">{{ item.course_form.notes.label }}</span>{{ item.course_form.notes }}</label>
+                                          </div>
+                                          <button type="submit" class="btn btn--secondary">Save Advanced</button>
+                                        </form>
+
+                                        {% if item.meta_form %}
+                                          <details class="card" style="margin:0;">
+                                            <summary style="cursor:pointer;font-weight:700;">Course Advising Metadata</summary>
+                                            <form method="post" style="display:grid;gap:var(--space);margin-top:var(--space);">
+                                              {% csrf_token %}
+                                              <input type="hidden" name="action" value="save_meta">
+                                              <input type="hidden" name="plan_id" value="{{ selected_plan.pk }}">
+                                              <input type="hidden" name="plan_course_id" value="{{ item.plan_course.pk }}">
+                                              <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:var(--space);">
+                                                {% for field in item.meta_form.visible_fields %}
+                                                  <label>
+                                                    <span class="muted small">{{ field.label }}</span>
+                                                    {{ field }}
+                                                    {% if field.help_text %}<span class="muted small">{{ field.help_text }}</span>{% endif %}
+                                                  </label>
+                                                {% endfor %}
+                                              </div>
+                                              <button type="submit" class="btn btn--secondary">Save Advising Metadata</button>
+                                            </form>
+                                          </details>
+                                        {% else %}
+                                          <p class="muted small">Advising metadata unlocks after this course code exists in the catalog.</p>
+                                        {% endif %}
+
+                                        <form method="post">
+                                          {% csrf_token %}
+                                          <input type="hidden" name="action" value="delete_course">
+                                          <input type="hidden" name="plan_course_id" value="{{ item.plan_course.pk }}">
+                                          <button type="submit" class="btn btn--secondary">Delete Mapping</button>
+                                        </form>
+                                      </div>
+                                    </details>
+                                  </div>
+                                </details>
+                              </div>
+                            </div>
+                          </article>
+                        {% endfor %}
+                      </div>
+                    </section>
+                  {% endfor %}
+                </div>
+              </section>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted">No courses have been mapped into this curriculum version yet.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

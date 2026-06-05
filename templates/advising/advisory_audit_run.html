@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}Advisory audit run #{{ run.pk }}{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .advisory-audit-collapse{margin-bottom:var(--space-lg);}
+      .advisory-audit-collapse summary{cursor:pointer;list-style:none;}
+      .advisory-audit-collapse summary::-webkit-details-marker{display:none;}
+      .advisory-audit-collapse .card__chevron{transition:transform .2s ease;color:var(--muted);flex:0 0 auto;}
+      .advisory-audit-collapse[open] .card__chevron{transform:rotate(180deg);}
+      .advisory-audit-collapse summary.card__head{align-items:center;margin-bottom:0;}
+      .advisory-audit-collapse__body{padding:var(--space) var(--space-lg) var(--space-lg);}
+      .advisory-audit-summary-actions{display:flex;flex-wrap:wrap;gap:var(--space-sm);align-items:center;}
+      .advisory-audit-sample-table{font-size:.88rem;}
+      .advisory-audit-sample-table th,.advisory-audit-sample-table td{padding:.65rem .75rem;vertical-align:top;line-height:1.45;}
+      .advisory-audit-sample-table tbody tr{border-bottom:1px solid rgba(57,89,168,.18);}
+      .advisory-audit-check-cell .pill{margin-bottom:.15rem;}
+      .advisory-audit-check-cell .aa-check-remark{margin:.25rem 0 0;font-size:.82rem;line-height:1.35;}
+      .advisory-audit-send-list{display:flex;flex-direction:column;gap:.3rem;margin:0 0 var(--space);padding:0;list-style:none;max-height:min(50vh,420px);overflow-y:auto;}
+      .advisory-audit-send-list .list__row{padding:.3rem .6rem;border-radius:10px;font-size:.88rem;line-height:1.2;margin:0;}
+      .advisory-audit-send-row label{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem;cursor:pointer;white-space:nowrap;margin:0;width:100%;}
+      .advisory-audit-send-row input[type="checkbox"]{flex:0 0 auto;margin:0;width:1rem;height:1rem;}
+      .advisory-audit-send-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .advisory-audit-send-row .pill{flex:0 0 auto;white-space:nowrap;font-size:.78rem;padding:.2rem .5rem;line-height:1.2;}
+      .advisory-audit-collapse--returned{border-color:rgba(246,137,33,.42);}
+      .advisory-audit-collapse--returned > summary{background:rgba(246,137,33,.1);}
+      .advisory-audit-collapse--returned .pill--action-needed{border-color:rgba(246,137,33,.5);background:rgba(246,137,33,.18);}
+    </style>
+
+    <div class="page__header">
+      <p><a href="{% url 'advising_advisory_audit' %}" class="muted">← Advisory audit</a></p>
+      <h1>Advisory audit run #{{ run.pk }}</h1>
+      <p class="muted small">
+        Scope: <strong>{{ registrar_scope.label|default:run.scope_unit }}</strong> ·
+        Audit semester: <strong>{{ run.audit_semester_label|default:run.audit_semester_code }}</strong> ·
+        {{ summary.sample_count|default:0 }} sampled advisee(s) across {{ summary.advisor_count|default:0 }} advisor(s).
+      </p>
+      <p class="muted small">Generated {{ run.created_at|date:"d M Y, g:i A" }}. Existing projection runs were read only — nothing was regenerated.</p>
+    </div>
+
+    {% if row_counts %}
+      <section class="card" style="margin-bottom:var(--space-lg);">
+        <div class="card__head"><h2 style="margin:0;">Advisor form status</h2></div>
+        <p class="muted small" style="margin-top:0;">
+          Summary for this run. Bulk ZIP export includes <strong>completed signed forms only</strong>; other rows are skipped (not failed).
+        </p>
+        <table class="projection-course-table" style="width:100%;border-collapse:collapse;max-width:720px;">
+          <tbody>
+            <tr>
+              <td>Ready for registrar review</td>
+              <td><span class="pill">{{ row_counts.review_ready }}</span></td>
+            </tr>
+            <tr>
+              <td>Sent to advisors</td>
+              <td><span class="pill">{{ row_counts.sent_to_advisor }}</span></td>
+            </tr>
+            <tr>
+              <td>Returned by advisors</td>
+              <td><span class="pill">{{ row_counts.returned_by_advisor }}</span></td>
+            </tr>
+            <tr>
+              <td>Completed / signed</td>
+              <td><span class="pill">{{ row_counts.completed }}</span></td>
+            </tr>
+            <tr>
+              <td><strong>Total advisors</strong></td>
+              <td><strong>{{ row_counts.total }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="muted small" style="margin:var(--space-sm) 0 0;">
+          Bulk ZIP: <strong>{{ row_counts.completed }}</strong> completed signed form(s) available;
+          <strong>{{ row_counts.zip_pending }}</strong> not yet completed (review, sent, or returned).
+        </p>
+        {% if can_bulk_download_completed %}
+          <p style="margin-top:var(--space);">
+            <a class="btn btn--primary" href="{% url 'advising_advisory_audit_download_completed_zip' run_id=run.pk %}">Download completed forms ZIP</a>
+          </p>
+        {% else %}
+          <p class="muted small" style="margin-top:var(--space);">
+            No completed signed forms are available for ZIP export yet. Advisors must sign before forms appear here.
+          </p>
+        {% endif %}
+      </section>
+    {% endif %}
+
+    {% if review_ready_row_ids %}
+      <details class="card advisory-audit-collapse advisory-audit-send-panel">
+        <summary class="card__head" style="display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-sm);">
+          <span class="card__chevron" aria-hidden="true">▼</span>
+          <h2 style="margin:0;white-space:nowrap;">Send to advisors</h2>
+          <span class="pill" style="white-space:nowrap;">{{ review_ready_row_ids|length }} ready</span>
+        </summary>
+        <div class="advisory-audit-collapse__body">
+          <p class="muted small" style="margin-top:0;">
+            Only advisors <strong>ready for registrar review</strong> can be sent. Review and save auditor comments first, then send a My Tasks item for each selected advisor.
+          </p>
+          <form method="post" class="form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="send_to_advisors">
+            <ul class="list advisory-audit-send-list">
+              {% for section in advisor_sections %}
+                {% if section.can_edit_comments and section.row.status == "REVIEW_READY" %}
+                  <li class="list__row advisory-audit-send-row">
+                    <label>
+                      <input type="checkbox" name="advisor_row_ids" value="{{ section.row.pk }}" checked>
+                      <span class="advisory-audit-send-name" title="{{ section.advisor_name }}">{{ section.advisor_name }}</span>
+                      <span class="pill">{{ section.row.get_status_display }}</span>
+                    </label>
+                  </li>
+                {% endif %}
+              {% endfor %}
+            </ul>
+            <button type="submit" class="btn btn--primary">Send selected to advisors</button>
+          </form>
+        </div>
+      </details>
+    {% endif %}
+
+    {% for section in advisor_sections %}
+      <details class="card advisory-audit-collapse{% if section.is_returned_highlight %} advisory-audit-collapse--returned{% endif %}">
+        <summary class="card__head" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-sm);">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-sm);min-width:0;flex:1 1 auto;">
+            <span class="card__chevron" aria-hidden="true">▼</span>
+            <h2 style="margin:0;">{{ section.advisor_name }}</h2>
+            <span class="pill">{{ section.row.sample_size }} sample(s)</span>
+            {% if section.is_returned_highlight %}
+              <span class="pill pill--action-needed">{{ section.status_label }}</span>
+            {% else %}
+              <span class="pill">{{ section.status_label }}</span>
+            {% endif %}
+            {% if section.row.has_pt_advisees %}<span class="pill">PT advisees</span>{% endif %}
+            {% if section.is_returned_highlight %}
+              {% if section.latest_return %}
+                <span class="muted small" style="white-space:nowrap;">{{ section.latest_return.created_at|date:"d M Y, g:i A" }}</span>
+                {% if section.return_evidence_count %}
+                  <span class="muted small" style="white-space:nowrap;">{{ section.return_evidence_count }} file(s)</span>
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          </div>
+          <div class="advisory-audit-summary-actions" onclick="event.stopPropagation();">
+            {% if section.row.status == "REVIEW_READY" %}
+              <a class="btn btn--secondary" href="{% url 'advising_advisory_audit_export_docx' run_id=run.pk advisor_row_id=section.row.pk %}">Download preview (DOCX)</a>
+            {% endif %}
+            {% if section.row.signed_docx_artifact_id %}
+              <a class="btn btn--primary" href="{% url 'advising_advisory_audit_download_signed_docx' run_id=run.pk advisor_row_id=section.row.pk %}">Download completed form (DOCX)</a>
+            {% endif %}
+          </div>
+        </summary>
+
+        <div class="advisory-audit-collapse__body">
+          {% if section.row.sent_to_advisor_at %}
+            <p class="muted small" style="margin:0 0 var(--space-sm);">
+              Sent to advisor {{ section.row.sent_to_advisor_at|date:"d M Y, g:i A" }}
+              {% if section.row.related_task %}
+                · Task {{ section.row.related_task.get_status_display|lower }}
+              {% endif %}
+              {% if section.row.advisor_signed_at %}
+                · Advisor signed {{ section.row.advisor_signed_at|date:"d M Y, g:i A" }}
+              {% endif %}
+            </p>
+          {% endif %}
+
+          {% include "advising/partials/advisory_audit_header_checklist.html" with header_checklist=section.header_checklist %}
+
+          {% if section.samples %}
+            {% include "advising/partials/advisory_audit_sample_table.html" with samples=section.samples run=run advisor_row=section.row show_edit_column=True %}
+          {% else %}
+            <p class="muted">No eligible active advisees were found for this advisor in the current projection term. This advisor row has no sampled students.</p>
+          {% endif %}
+
+          <div style="margin-top:var(--space-lg);padding-top:var(--space);border-top:1px solid var(--border, #e5e7eb);">
+            <h3 style="margin:0 0 var(--space-sm);">Auditor comments</h3>
+            {% if section.can_edit_comments %}
+              <p class="muted small" style="margin-top:0;">
+                System summary from the sample checks. Edit before sending to the advisor or exporting the preview form.
+              </p>
+            {% elif section.row.status == "RETURNED_BY_ADVISOR" %}
+              <p class="muted small" style="margin-top:0;">
+                The advisor returned this audit. Review remarks and evidence below, edit comments if needed, then resend when ready.
+              </p>
+            {% else %}
+              <p class="muted small" style="margin-top:0;">
+                Comments are locked after this audit was sent to the advisor until the advisor returns it.
+              </p>
+            {% endif %}
+            {% if section.row.system_auditor_comments %}
+              <p class="small" style="margin:var(--space-sm) 0;"><strong>System summary</strong></p>
+              <p class="muted" style="margin:0 0 var(--space);">{{ section.row.system_auditor_comments }}</p>
+            {% endif %}
+            {% if section.can_edit_comments %}
+              <form method="post" action="{% url 'advising_advisory_audit_save_comments' run_id=run.pk advisor_row_id=section.row.pk %}" class="form">
+                {% csrf_token %}
+                <label for="registrar-comments-{{ section.row.pk }}">Registrar comments (exported to DOCX)</label>
+                <textarea
+                  class="form__input"
+                  id="registrar-comments-{{ section.row.pk }}"
+                  name="registrar_auditor_comments"
+                  rows="4"
+                  placeholder="Leave blank to use the system summary in the exported form."
+                >{{ section.row.registrar_auditor_comments }}</textarea>
+                <p class="muted small" style="margin:var(--space-xs) 0 var(--space-sm);">
+                  {% if section.row.final_auditor_comments %}
+                    <strong>Will export:</strong> {{ section.row.final_auditor_comments }}
+                  {% else %}
+                    No export text yet.
+                  {% endif %}
+                  {% if section.row.comments_updated_at %}
+                    · Last saved {{ section.row.comments_updated_at|date:"d M Y, g:i A" }}
+                  {% endif %}
+                </p>
+                <button type="submit" class="btn btn--secondary">Save comments</button>
+              </form>
+            {% else %}
+              <p class="small" style="margin:var(--space-sm) 0;"><strong>Final auditor comments</strong></p>
+              <p style="margin:0;">{{ section.row.final_auditor_comments|default:"—" }}</p>
+            {% endif %}
+
+            {% if section.latest_return %}
+              <div style="margin-top:var(--space-lg);padding-top:var(--space);border-top:1px solid var(--border, #e5e7eb);">
+                <h3 style="margin:0 0 var(--space-sm);">Advisor return</h3>
+                <p class="muted small" style="margin:0 0 var(--space-sm);">
+                  Returned {{ section.latest_return.created_at|date:"d M Y, g:i A" }}
+                </p>
+                <p style="margin:0 0 var(--space-sm);"><strong>Remarks</strong></p>
+                <p style="margin:0 0 var(--space);">{{ section.latest_return.remarks }}</p>
+                {% if section.latest_return.uploads.all %}
+                  <p class="small" style="margin:var(--space-sm) 0;"><strong>Uploaded evidence</strong></p>
+                  <ul class="list" style="margin:0;">
+                    {% for upload in section.latest_return.uploads.all %}
+                      <li class="list__row">
+                        <a href="{% url 'advising_advisory_audit_download_return_upload' run_id=run.pk upload_id=upload.pk %}">
+                          {{ upload.artifact.original_name|default:"Evidence file" }}
+                        </a>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  <p class="muted small" style="margin:var(--space-sm) 0 0;">No supporting files were uploaded with this return.</p>
+                {% endif %}
+                {% if section.can_resend %}
+                  <form method="post" class="form" style="margin-top:var(--space);">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="resend_to_advisor">
+                    <input type="hidden" name="advisor_row_id" value="{{ section.row.pk }}">
+                    <button type="submit" class="btn btn--primary">Resend to advisor</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </details>
+    {% empty %}
+      <p class="muted">No advisor rows in this run.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

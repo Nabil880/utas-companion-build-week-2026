@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Course Audit · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Course Audit</h1>
+      <p class="muted">Review teaching materials against your approved CDP, sign as the audit owner, then route to the Program Coordinator and Curriculum Committee for review and sign-off.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <a class="btn btn--primary" href="{% url 'course_audit_create' %}">Start course audit</a>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Recent audits</h2>
+      </div>
+      {% if requests %}
+      <ul class="list">
+        {% for r in requests %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">
+              <a href="{% url 'course_audit_detail' r.id %}">{{ r.course.code }} — {{ r.course.title }}</a>
+            </div>
+            <div class="muted small">
+              Audit #{{ r.id }}
+              {% if r.pc_assigned_to %}· PC: {{ r.pc_assigned_to.get_full_name|default:r.pc_assigned_to.username }}{% endif %}
+              {% if r.cc_assigned_to %}· CC: {{ r.cc_assigned_to.get_full_name|default:r.cc_assigned_to.username }}{% endif %}
+            </div>
+            <div class="muted small">
+              Updated {{ r.updated_at|date:"d M Y, g:i A" }}
+              · Started {{ r.created_at|date:"d M Y" }}
+              {% if r.created_by %}· Opened by {{ r.created_by.get_full_name|default:r.created_by.username }}{% endif %}
+            </div>
+          </div>
+          <div style="display:flex; align-items:center;">
+            {% with s=r.status %}
+            <span class="badge {% if s == 'COMPLETED' %}badge--done{% elif s == 'DRAFT' %}badge--draft{% elif s == 'CANCELLED' %}badge--blocked{% else %}badge--doing{% endif %}">{{ r.get_status_display }}</span>
+            {% endwith %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No course audits yet. Start one when you are ready to review handouts for a course that has a CDP in CDP Builder.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

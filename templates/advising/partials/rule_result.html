@@ -1,0 +1,46 @@
+<details class="card" {% if open_by_default %}open{% endif %} style="margin:0;">
+  <summary class="card__head card__head--expandable">
+    <div>
+      <h3 style="margin:0;">{{ result.rule_label }}</h3>
+      <div class="muted small">{{ result.short_reason }}</div>
+    </div>
+    <span class="advising-result-badge advising-result-badge--{{ result.status|lower }}">{{ result.status }}</span>
+  </summary>
+  <div style="padding-top:var(--space);display:grid;gap:var(--space);">
+    <div>
+      <div class="muted small">Details</div>
+      <p style="margin:.35rem 0 0;">{{ result.detailed_reason|default:"No further detail is available yet." }}</p>
+    </div>
+    {% if result.data_used %}
+      <div>
+        <div class="muted small">Data used</div>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-top: .5rem;">
+          {% for key, value in result.data_used.items %}
+            <div class="card" style="margin:0;padding:1rem;">
+              <div class="muted small">{{ key|cut:"_"|title }}</div>
+              <div style="font-weight:700;word-break:break-word;">{{ value|default:"—" }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem;">
+      <div class="card" style="margin:0;padding:1rem;">
+        <div class="muted small">Policy / rule</div>
+        <div style="font-weight:700;">{{ result.source_rule_reference|default:"—" }}</div>
+      </div>
+      <div class="card" style="margin:0;padding:1rem;">
+        <div class="muted small">Needs registrar review</div>
+        <div style="font-weight:700;">{% if result.needs_registrar_review %}Yes{% else %}No{% endif %}</div>
+      </div>
+      <div class="card" style="margin:0;padding:1rem;">
+        <div class="muted small">Severity</div>
+        <div style="font-weight:700;">{{ result.severity|default:"—" }}</div>
+      </div>
+    </div>
+    <div>
+      <div class="muted small">Next action</div>
+      <p style="margin:.35rem 0 0;">{{ result.recommendation|default:"No further action is required right now." }}</p>
+    </div>
+  </div>
+</details>

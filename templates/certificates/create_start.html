@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}New certificate · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>New certificate request</h1>
+      <p class="muted">Choose whether this is an appreciation or a participation certificate.</p>
+    </div>
+
+    <div class="grid" style="display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-bottom: var(--space-lg);">
+      <section class="card">
+        <div class="card__head"><h2>Appreciation</h2></div>
+        <p class="muted small">Recognise speakers, facilitators, sponsors, visits, coordination, or outstanding project work.</p>
+        <p style="margin-top: var(--space-md);">
+          <a class="btn btn--primary" href="{% url 'certificates:create_category' cert_type_slug='appreciation' %}">Continue</a>
+        </p>
+      </section>
+      <section class="card">
+        <div class="card__head"><h2>Participation</h2></div>
+        <p class="muted small">Acknowledge attendance, organising work, or exhibition participation.</p>
+        <p style="margin-top: var(--space-md);">
+          <a class="btn btn--primary" href="{% url 'certificates:create_category' cert_type_slug='participation' %}">Continue</a>
+        </p>
+      </section>
+    </div>
+
+    <p><a class="btn" href="{% url 'certificates:list' %}">Back to list</a></p>
+  </div>
+{% endblock %}

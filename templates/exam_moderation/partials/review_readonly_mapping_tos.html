@@ -1,0 +1,315 @@
+{% load exam_moderation_tags %}
+      <div class="card__head" style="margin-top:var(--space-lg); border-top:1px solid var(--border-subtle); padding-top:var(--space);">
+        <h2>Step 2 · Mapping Matrix</h2>
+        <p class="muted small" style="margin-top:0.25rem;">Submitted mapping (read-only).</p>
+      </div>
+      <div class="form mm-matrix-tables">
+        <div class="mm-table-block mm-table-block--mcq">
+          <h3 style="margin:0 0 0.25rem 0;">Type of Question: <span class="muted">MULTIPLE CHOICE / TRUE OR FALSE / MATCHING</span></h3>
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="min-width:7rem;">Section</th>
+                <th>Q. No.</th>
+                <th>CLO No.</th>
+                <th>Cognitive Level</th>
+                <th>Marks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in mapping_rows_mcq %}
+              <tr>
+                <td>{{ row.section_label|default:"Section A" }}</td>
+                <td>{{ row.question_no }}</td>
+                <td>{{ row.clo_no }}</td>
+                <td>{{ row.get_cognitive_level_display }}</td>
+                <td>{{ row.marks }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="muted small">No MCQ / TF / matching rows.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mm-table-block mm-table-block--short" style="margin-top:var(--space-lg);">
+          <h3 style="margin:0 0 0.25rem 0;">Type of Question: <span class="muted">SHORT ANSWERS</span></h3>
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="min-width:7rem;">Section</th>
+                <th>Q. No.</th>
+                <th>CLO No.</th>
+                <th>Cognitive Level</th>
+                <th>Marks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in mapping_rows_short %}
+              <tr>
+                <td>{{ row.section_label|default:"Section B" }}</td>
+                <td>{{ row.question_no }}</td>
+                <td>{{ row.clo_no }}</td>
+                <td>{{ row.get_cognitive_level_display }}</td>
+                <td>{{ row.marks }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="muted small">No short answer rows.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="mm-table-block mm-table-block--long" style="margin-top:var(--space-lg);">
+          <h3 style="margin:0 0 0.25rem 0;">Type of Question: <span class="muted">LONG ANSWERS</span></h3>
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="min-width:7rem;">Section</th>
+                <th>Q. No.</th>
+                <th>CLO No.</th>
+                <th>Cognitive Level</th>
+                <th>Marks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in mapping_rows_long %}
+              <tr>
+                <td>{{ row.section_label|default:"Section B" }}</td>
+                <td>{{ row.question_no }}</td>
+                <td>{{ row.clo_no }}</td>
+                <td>{{ row.get_cognitive_level_display }}</td>
+                <td>{{ row.marks }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="muted small">No long answer rows.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card__head" style="margin-top:var(--space-lg); border-top:1px solid var(--border-subtle); padding-top:var(--space);">
+        <h2>Step 3 · Review Mapping Matrix</h2>
+        <p class="muted small" style="margin-top:0.25rem;">Read-only; values from the submission.</p>
+      </div>
+      <div class="mm-review-wrap">
+        <div class="mm-review-section">
+          <h3 class="mm-review-h3">Level of Difficulty</h3>
+          <table class="table table--mm-review small" id="mm-live-cognitive-table">
+            <thead>
+              <tr>
+                <th class="mm-review-label">LEVEL OF DIFFICULTY</th>
+                <th colspan="2" class="mm-review-lots-header">LOTS</th>
+                <th colspan="4" class="mm-review-hots-header">HOTS</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th class="mm-review-label">COGNITIVE LEVEL</th>
+                <th class="mm-review-cog mm-review-cog--lots">Remember</th>
+                <th class="mm-review-cog mm-review-cog--lots">Understand</th>
+                <th class="mm-review-cog mm-review-cog--hots">Apply</th>
+                <th class="mm-review-cog mm-review-cog--hots">Analyze</th>
+                <th class="mm-review-cog mm-review-cog--hots">Evaluate</th>
+                <th class="mm-review-cog mm-review-cog--hots">Create</th>
+              </tr>
+              <tr>
+                <th class="mm-review-label">MARKS DISTRIBUTION</th>
+                <td class="mm-review-val mm-review-val--lots">{% if cognitive_summary %}{{ cognitive_summary.rememberMarks|default:"0" }}{% else %}0{% endif %}</td>
+                <td class="mm-review-val mm-review-val--lots">{% if cognitive_summary %}{{ cognitive_summary.understandMarks|default:"0" }}{% else %}0{% endif %}</td>
+                <td class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.applyMarks|default:"0" }}{% else %}0{% endif %}</td>
+                <td class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.analyzeMarks|default:"0" }}{% else %}0{% endif %}</td>
+                <td class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.evaluateMarks|default:"0" }}{% else %}0{% endif %}</td>
+                <td class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.createMarks|default:"0" }}{% else %}0{% endif %}</td>
+              </tr>
+              <tr>
+                <th class="mm-review-label">TOTAL MARKS</th>
+                <td colspan="2" class="mm-review-lots-total">{% if cognitive_summary %}{{ cognitive_summary.lotsMarks|default:"0" }}{% else %}0{% endif %}</td>
+                <td colspan="4" class="mm-review-hots-total">{% if cognitive_summary %}{{ cognitive_summary.hotsMarks|default:"0" }}{% else %}0{% endif %}</td>
+              </tr>
+              <tr>
+                <th class="mm-review-label">RATIO</th>
+                <td colspan="2" class="mm-review-lots-total">{% if cognitive_summary %}{{ cognitive_summary.lotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+                <td colspan="4" class="mm-review-hots-total">{% if cognitive_summary %}{{ cognitive_summary.hotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mm-review-section">
+          <h3 class="mm-review-h3">CLO-wise Distribution · {{ request_obj.level|default:"" }}</h3>
+          <table class="table table--mm-review small" id="mm-live-clo-meta">
+            <thead>
+              <tr>
+                <th colspan="4" class="mm-review-level-title">{{ request_obj.level|default:"" }}</th>
+              </tr>
+              <tr>
+                <th class="mm-review-label"></th>
+                <th class="mm-review-lots-header">LOTS</th>
+                <th class="mm-review-hots-header">HOTS</th>
+                <th class="mm-review-label"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th class="mm-review-label">Target</th>
+                <td class="mm-review-lots-cell">{% if mapping_review_config %}{{ mapping_review_config.target_lots_pct }}{% else %}50{% endif %}%</td>
+                <td class="mm-review-hots-cell">{% if mapping_review_config %}{{ mapping_review_config.target_hots_pct }}{% else %}50{% endif %}%</td>
+                <td></td>
+              </tr>
+              <tr>
+                <th class="mm-review-label">Total Marks</th>
+                <td colspan="3" class="mm-review-val">{% if cognitive_summary %}{{ cognitive_summary.totalMarks|default:"0" }}{% else %}0{% endif %}</td>
+              </tr>
+            </tbody>
+          </table>
+          <table class="table table--mm-review small mm-review-clo-table" id="mm-live-clo-table">
+            <thead>
+              <tr>
+                <th class="mm-review-label">CLO</th>
+                <th class="mm-review-cog">Marks</th>
+                <th class="mm-review-lots-header">LOTS</th>
+                <th class="mm-review-hots-header">HOTS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in clo_review_display %}
+              <tr>
+                <td class="mm-review-label">{{ row.cloNo }}</td>
+                <td class="mm-review-val mm-live-clo-marks">{{ row.marks }}</td>
+                <td class="mm-review-lots-cell mm-live-clo-lots">{{ row.lots }}</td>
+                <td class="mm-review-hots-cell mm-live-clo-hots">{{ row.hots }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="muted small">No CLO rows for this summary.</td></tr>
+              {% endfor %}
+              <tr>
+                <th class="mm-review-label">RATIO</th>
+                <td></td>
+                <td class="mm-review-lots-cell">{% if cognitive_summary %}{{ cognitive_summary.lotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+                <td class="mm-review-hots-cell">{% if cognitive_summary %}{{ cognitive_summary.hotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card__head" id="step4-tos" style="margin-top:var(--space-lg); border-top:1px solid var(--border); padding-top:var(--space); scroll-margin-top: 5rem;">
+        <h2>Step 4 · Table of Specifications</h2>
+        <p class="muted small" style="margin-top:0.25rem;">As submitted with the moderation request (read-only).</p>
+      </div>
+      {% if tos_preview %}
+        <div class="tos-document" style="margin-top:var(--space); padding:var(--space); background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:8px;">
+          <table class="tos-meta" style="width:100%; margin-bottom:1rem; font-size:0.9rem;">
+            <tr><td style="padding:0.2rem 0.5rem 0 0;">Branch:</td><td>{{ tos_creator_branch }}</td></tr>
+          </table>
+          <h3 style="text-align:center; margin:0 0 0.75rem 0;">TABLE OF SPECIFICATIONS FOR {{ request_obj.template_used_for|upper }} EXAMINATION</h3>
+          <table class="tos-meta" style="width:100%; margin-bottom:1rem; font-size:0.9rem;">
+            <tr>
+              <td style="padding:0.2rem 0.5rem 0 0;">Semester:</td><td>{{ request_obj.semester }}</td>
+              <td style="padding-left:1.5rem;">AY:</td><td>{{ request_obj.academic_year }}</td>
+              <td style="padding-left:1.5rem;">Section:</td><td>{{ request_obj.unit|default:"—" }}</td>
+            </tr>
+            <tr>
+              <td style="padding:0.2rem 0.5rem 0 0;">Course Code:</td><td>{{ request_obj.course_code }}</td>
+              <td style="padding-left:1.5rem;">Course Title:</td><td colspan="2">{{ request_obj.course_title }}</td>
+            </tr>
+            <tr>
+              <td style="padding:0.2rem 0.5rem 0 0;">Nature of Course:</td><td>{{ request_obj.nature_of_course|default:"—" }}</td>
+              <td style="padding-left:1.5rem;">Level:</td><td>{{ request_obj.level|default:"—" }}</td>
+              <td style="padding-left:1.5rem;">{{ request_obj.template_used_for|upper }} Exam Marks:</td><td>{% if request_obj.template_used_for == "MID" %}{{ request_obj.mid_sem_exam_marks }}{% else %}{{ request_obj.final_exam_marks }}{% endif %}</td>
+            </tr>
+          </table>
+          <p class="muted small" style="margin-bottom:0.75rem;">Before Writing an Exam Paper (To be Filled-in by the Course Coordinator / Course Lecturers)</p>
+          <table class="table table--tos">
+            <thead>
+              <tr>
+                <th>CLO No.</th>
+                <th>Course Learning Outcome</th>
+                <th>% Weightage</th>
+                <th>Weighted Marks</th>
+                <th>Actual Allotted Marks</th>
+                <th colspan="2">Level of Difficulty</th>
+              </tr>
+              <tr>
+                <th></th><th></th><th></th><th></th><th></th>
+                <th>Lower-Order-Thinking (LOT)</th>
+                <th>Higher-Order-Thinking (HOT)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in tos_rows_padded %}
+              <tr>
+                <td>{% if row.cloNo %}{{ row.cloNo|slice:"3:" }}{% endif %}</td>
+                <td>{{ row.cloText|default:"" }}</td>
+                <td>{% if row.weightagePct %}{{ row.weightagePct|pct }}%{% endif %}</td>
+                <td>{{ row.weightedMarks|default:"" }}</td>
+                <td>{{ row.actualAllottedMarks|default:"" }}</td>
+                <td>{{ row.lotsMarks|default:"" }}</td>
+                <td>{{ row.hotsMarks|default:"" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2"><strong>T O T A L</strong></td>
+                <td>100%</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.totalMarks|default:"" }}{% endif %}</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.totalMarks|default:"" }}{% endif %}</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.lotsMarks|default:"" }}{% endif %}</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.hotsMarks|default:"" }}{% endif %}</td>
+              </tr>
+              <tr>
+                <td colspan="5">Ratio of LOT &amp; HOT</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.lotsRatio|pct }}{% endif %}%</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.hotsRatio|pct }}{% endif %}%</td>
+              </tr>
+              <tr>
+                <td colspan="5">Percentage of LOT &amp; HOT Based on Level</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.targetLotsRatio|pct }}{% endif %}%</td>
+                <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.targetHotsRatio|pct }}{% endif %}%</td>
+              </tr>
+            </tfoot>
+          </table>
+          <div style="margin-top:1.5rem; font-size:0.9rem;">
+            <table class="tos-signoffs" style="width:100%; border-collapse:collapse;">
+              <tr><td colspan="4" style="padding:0.3rem 0;"><strong>Designation</strong></td><td><strong>Name</strong></td><td><strong>Signature</strong></td></tr>
+              <tr>
+                <td style="padding:0.4rem 0.5rem 0 0;">Prepared by:</td>
+                <td>{{ tos_signoffs.prepared_by_designation }}</td>
+                <td colspan="2"></td>
+                <td>{{ tos_signoffs.prepared_by_name }}</td>
+                <td style="vertical-align:middle;">
+                  {% if request_obj.tos_prepared_by_signature and request_obj.tos_prepared_by_signature.file %}
+                    <img src="{{ request_obj.tos_prepared_by_signature.file.url }}" alt="Prepared by signature" style="max-height:72px;max-width:180px;border:1px solid var(--border);border-radius:4px;background:#fff;">
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0.4rem 0.5rem 0 0;">Moderated by:</td>
+                <td>{{ tos_signoffs.moderated_by_designation }}</td>
+                <td colspan="2"></td>
+                <td>{{ tos_signoffs.moderated_by_name }}</td>
+                <td style="vertical-align:middle;">
+                  {% if request_obj.tos_moderated_by_signature and request_obj.tos_moderated_by_signature.file %}
+                    <img src="{{ request_obj.tos_moderated_by_signature.file.url }}" alt="Moderated by signature" style="max-height:72px;max-width:180px;border:1px solid var(--border);border-radius:4px;background:#fff;">
+                  {% endif %}
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0.4rem 0 0 0;">Approved by:</td>
+                <td>{{ tos_signoffs.approved_by_designation }}</td>
+                <td colspan="2"></td>
+                <td>{{ tos_signoffs.approved_by_name }}{% if request_obj.tos_pc_signed_at %}<br><span class="muted small">Signed {{ request_obj.tos_pc_signed_at|date:"j M Y, g:i A" }}</span>{% endif %}</td>
+                <td style="vertical-align:middle;">
+                  {% if request_obj.tos_approved_by_pc_signature and request_obj.tos_approved_by_pc_signature.file %}
+                    <img src="{{ request_obj.tos_approved_by_pc_signature.file.url }}" alt="Approved by Program Coordinator signature" style="max-height:72px;max-width:180px;border:1px solid var(--border);border-radius:4px;background:#fff;">
+                  {% endif %}
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted small" style="margin-top:var(--space);">No Table of Specifications snapshot is stored for this request. If this looks wrong, the submission may pre-date ToS capture.</p>
+      {% endif %}

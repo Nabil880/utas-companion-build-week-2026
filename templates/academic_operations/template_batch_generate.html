@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Generate tasks from templates · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Batch-generate tasks from templates</h1>
+      <p class="muted">Creates one <strong>new</strong> task per selected template, with scope/labels from the template. Start and due dates use <code>base date + offset days</code> when the template has offsets. You can anchor the base date to a <strong>custom</strong> date, the <strong>start of term</strong> (from your entered term start), or a specific <strong>academic week</strong> of that term. Generation context is stored on each task for auditing. To prevent accidental re-runs, exact duplicates for the same template + term + effective academic week are skipped when an existing generated task is still active.</p>
+    </div>
+    <p style="margin-bottom: var(--space-lg);">
+      <a class="btn" href="{% url 'academic_operations_template_list' %}">Back to templates</a>
+      <a class="btn" href="{% url 'academic_operations_manage' %}">Manage tasks</a>
+    </p>
+    {% if active_template_count == 0 %}
+      <div class="card">
+        <p class="muted">No active templates. Create a template or reactivate an existing one.</p>
+      </div>
+    {% else %}
+      <div class="card card--narrow">
+        <form method="post" class="form">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <ul class="form__errors">{% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}</ul>
+          {% endif %}
+          <p>
+            <label for="{{ form.generation_mode.id_for_label }}">{{ form.generation_mode.label }}</label>
+            {{ form.generation_mode }}
+            {{ form.generation_mode.errors }}
+            <span class="muted small" style="display:block;margin-top:0.35rem;">Use <em>Custom</em> for a single anchor date. Use <em>Term start</em> or <em>Academic week</em> to align with the selected catalog term and the term start date you enter (the catalog does not store operational start dates).</span>
+          </p>
+          <p>
+            <label for="{{ form.base_date.id_for_label }}">{{ form.base_date.label }}</label>
+            {{ form.base_date }}
+            {{ form.base_date.errors }}
+            {% if form.base_date.help_text %}
+              <span class="muted small" style="display:block;margin-top:0.25rem;">{{ form.base_date.help_text }}</span>
+            {% endif %}
+          </p>
+          <p>
+            <label for="{{ form.academic_term.id_for_label }}">{{ form.academic_term.label }}</label>
+            {{ form.academic_term }}
+            {{ form.academic_term.errors }}
+            {% if form.academic_term.help_text %}
+              <span class="muted small" style="display:block;margin-top:0.25rem;">{{ form.academic_term.help_text }}</span>
+            {% endif %}
+          </p>
+          <p>
+            <label for="{{ form.term_start_date.id_for_label }}">{{ form.term_start_date.label }}</label>
+            {{ form.term_start_date }}
+            {{ form.term_start_date.errors }}
+            {% if form.term_start_date.help_text %}
+              <span class="muted small" style="display:block;margin-top:0.25rem;">{{ form.term_start_date.help_text }}</span>
+            {% endif %}
+          </p>
+          <p>
+            <label for="{{ form.academic_week_number.id_for_label }}">{{ form.academic_week_number.label }}</label>
+            {{ form.academic_week_number }}
+            {{ form.academic_week_number.errors }}
+            {% if form.academic_week_number.help_text %}
+              <span class="muted small" style="display:block;margin-top:0.25rem;">{{ form.academic_week_number.help_text }}</span>
+            {% endif %}
+          </p>
+          <p class="muted small" style="margin-top:-0.5rem;">If a template has no start/due offset, that task’s dates will be null (edit the task if needed). Templates with “academic week” planning may need a week number in term mode, or a batch week in academic-week mode.</p>
+          <fieldset style="border:1px solid var(--border); border-radius:12px; padding:1rem; margin:1rem 0;">
+            <legend style="padding:0 0.5rem;">Selected templates ({{ active_template_count }} available)</legend>
+            {{ form.template_ids }}
+            {{ form.template_ids.errors }}
+          </fieldset>
+          <p>
+            <button type="submit" class="btn btn--primary">Create tasks</button>
+          </p>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

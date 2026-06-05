@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Academic operations notifications · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Academic operations — notifications</h1>
+    </div>
+
+    <p style="margin-bottom: var(--space-lg);">
+      <a class="btn" href="{% url 'dashboard_home' %}">Dashboard</a>
+      <a class="btn btn--primary" href="{% url 'academic_operations_board' %}">Open board</a>
+    </p>
+
+    {% if notif_ineligible %}
+      <div class="card">
+        <p class="muted">You need a staff profile with a department or unit to see academic operations items.</p>
+      </div>
+    {% else %}
+      {% include "academic_operations/partials/notification_filter_bar.html" %}
+      {% include "academic_operations/partials/notification_section.html" with title="Overdue" items=notif.overdue show_overdue=1 show_due_soon=0 notif_filters_active=notif_filters_active %}
+      {% include "academic_operations/partials/notification_section.html" with title="Due soon" items=notif.due_soon show_overdue=0 show_due_soon=1 notif_filters_active=notif_filters_active %}
+      {% include "academic_operations/partials/notification_section.html" with title="Unread updates" items=notif.unread show_overdue=0 show_due_soon=0 notif_filters_active=notif_filters_active %}
+      {% include "academic_operations/partials/notification_section.html" with title="Everything else" items=notif.other show_overdue=0 show_due_soon=0 notif_filters_active=notif_filters_active %}
+    {% endif %}
+  </div>
+{% endblock %}

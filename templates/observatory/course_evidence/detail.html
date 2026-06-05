@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Course Evidence Pack · {{ pack.course_code }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page observatory-ceh-page">
+    <div class="page__header">
+      <p class="muted small">
+        <a href="{{ observatory_overview_url }}">The Observatory</a>
+        · <a href="{{ list_url }}">Course Evidence Hub</a>
+      </p>
+      <h1>{{ pack.course_code }} — {{ pack.course_title }}</h1>
+      <p class="muted">{{ pack.academic_year }} · {{ pack.semester }} · {{ pack.coordinator_display }}</p>
+      <p class="observatory-ceh-score-line">
+        <span class="muted">Assurance Completion Score</span>
+        <strong class="observatory-ceh-score-line__value">{{ pack.assurance_score }}%</strong>
+      </p>
+      <p style="margin-top: var(--space-md);">
+        <a class="btn btn--primary" href="{{ download_url }}">Download Course Evidence Pack</a>
+      </p>
+    </div>
+
+    <section class="card" aria-labelledby="ceh-workflows-title">
+      <div class="card__head">
+        <h2 id="ceh-workflows-title" class="h3">Workflow evidence</h2>
+      </div>
+      <div class="observatory-ceh-workflow-grid">
+        {% for comp in pack.components %}
+          <div class="observatory-ceh-workflow card card--flat">
+            
+            <div class="observatory-ceh-workflow__label">{{ comp.label }}</div>
+            <span class="badge observatory-ceh-badge observatory-ceh-badge--{{ comp.state }}">
+              {% if comp.state == "done" %}Done
+              {% elif comp.state == "in_progress" %}In progress
+              {% elif comp.state == "missing" %}Missing
+              {% elif comp.state == "not_found" %}Not found
+              {% else %}{{ comp.state }}{% endif %}
+            </span>
+            {% if comp.status_note %}
+              <p class="muted small observatory-ceh-workflow__note">{{ comp.status_note }}</p>
+            {% endif %}
+            {% if comp.detail_url %}
+              <p class="small"><a href="{{ comp.detail_url }}">Open workflow</a></p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section
+      class="card observatory-ceh-ai-section"
+      aria-labelledby="ceh-ai-title"
+      x-data="{ open: false }"
+    >
+      <div
+        class="card__head card__head--expandable observatory-ceh-ai-section__head"
+        role="button"
+        tabindex="0"
+        @click="open = !open"
+        @keydown.enter.prevent="open = !open"
+        @keydown.space.prevent="open = !open"
+        :aria-expanded="open"
+        aria-controls="ceh-ai-panel"
+      >
+        <div class="observatory-ceh-ai-section__titles">
+          <h2 id="ceh-ai-title" class="h3">AI Evidence Summary</h2>
+          <p class="muted small">Latest available AI reviews connected to this course evidence pack.</p>
+          <p class="observatory-ceh-ai-collapsed-hint muted small" x-show="!open" x-cloak>
+            {{ pack.ai_summary.collapsed_preview }}
+            <span class="observatory-ceh-ai-collapsed-hint__action"> — click to expand full reviews</span>
+          </p>
+        </div>
+        <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+      </div>
+      <div id="ceh-ai-panel" class="card__expandable observatory-ceh-ai-panel" x-show="open" x-transition x-cloak>
+        <div class="observatory-ceh-ai-grid">
+          {% include "observatory/course_evidence/_ai_card.html" with card=pack.ai_summary.cdp_card %}
+          {% include "observatory/course_evidence/_ai_card.html" with card=pack.ai_summary.course_audit_card %}
+        </div>
+      </div>
+    </section>
+  </div>
+{% endblock %}

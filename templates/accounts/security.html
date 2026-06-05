@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Account security · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <style>
+      .sec-status-grid {
+        display: grid;
+        gap: var(--space-md);
+        margin-top: var(--space-md);
+      }
+      @media (min-width: 640px) {
+        .sec-status-grid { grid-template-columns: 1fr 1fr; }
+      }
+      .sec-panel {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: var(--radius);
+        padding: var(--space-md);
+        background: rgba(15, 30, 60, 0.35);
+      }
+      .sec-panel h2 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+      .sec-protections { margin-top: var(--space-lg); }
+      .sec-protections ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+      .sec-protections li { margin-bottom: 0.35rem; color: var(--muted, #9aa8c7); font-size: 0.92rem; }
+    </style>
+
+    <div class="page__header">
+      <h1>Account security</h1>
+      <p class="muted">
+        Manage multi-factor authentication and recovery codes for your UTAS Companion account.
+      </p>
+      <p style="margin-top: 0.75rem;">
+        {% if mfa_policy_required %}
+          <span class="badge badge--blocked">MFA required for this account</span>
+          {% if mfa_requirement_reason %}
+            <span class="muted small"> — {{ mfa_requirement_reason }}</span>
+          {% endif %}
+        {% else %}
+          <span class="badge badge--draft">MFA optional for this account</span>
+        {% endif %}
+      </p>
+    </div>
+
+    {% if mfa_setup_required %}
+      <div class="card" style="margin-bottom: var(--space-md); border-color: rgba(246, 137, 33, 0.45);">
+        <h2 class="h3">Action required</h2>
+        <p class="muted small" style="margin: 0.5rem 0 0;">
+          Multi-factor authentication is required for your account before you can continue.
+          Set up an authenticator app below.
+        </p>
+        {% if can_setup_mfa %}
+          <a class="btn btn--primary" href="{% url 'mfa_setup' %}" style="margin-top: 0.85rem;">Set up MFA now</a>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="sec-status-grid">
+      <section class="card">
+        <h2 class="h3">Multi-factor authentication</h2>
+        <p class="muted small" style="margin-top: 0.35rem;">
+          MFA adds a second verification step after your password using Microsoft Authenticator, Google Authenticator, or another compatible authenticator app.
+          UTAS Companion does not store your authentication app code or recovery codes in plaintext.
+        </p>
+
+        <div class="sec-panel" style="margin-top: 1rem;">
+          <p style="margin: 0;">
+            <strong>Status:</strong>
+            {% if mfa_enabled %}
+              <span class="badge badge--approved">MFA enabled</span>
+            {% else %}
+              <span class="badge badge--draft">MFA not enabled</span>
+            {% endif %}
+          </p>
+          {% if mfa_enabled %}
+            {% if mfa_confirmed_at %}
+              <p class="muted small" style="margin: 0.5rem 0 0;">Enabled on {{ mfa_confirmed_at|date:"Y-m-d H:i" }}</p>
+            {% endif %}
+            {% if mfa_last_verified_at %}
+              <p class="muted small" style="margin: 0.25rem 0 0;">Last verified {{ mfa_last_verified_at|date:"Y-m-d H:i" }}</p>
+            {% endif %}
+            <p class="muted small" style="margin: 0.25rem 0 0;">Recovery codes remaining: <strong>{{ recovery_codes_remaining }}</strong></p>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.85rem;">
+              <a class="btn btn--secondary" href="{% url 'mfa_recovery_codes' %}">Regenerate recovery codes</a>
+              {% if not mfa_policy_required %}
+                <a class="btn btn--secondary" href="{% url 'mfa_disable' %}">Disable MFA</a>
+              {% endif %}
+            </div>
+          {% elif can_setup_mfa %}
+            <a class="btn btn--primary" href="{% url 'mfa_setup' %}" style="margin-top: 0.85rem;">Set up MFA</a>
+          {% elif not mfa_globally_enabled %}
+            <p class="muted small" style="margin-top: 0.75rem;">MFA is not available on this deployment.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="h3">Email verification</h2>
+        <div class="sec-panel" style="margin-top: 0.75rem;">
+          <p class="muted small" style="margin: 0 0 0.5rem;">Email on account: <strong>{% if has_email %}Yes{% else %}No{% endif %}</strong></p>
+          <p class="muted small" style="margin: 0 0 0.5rem;">Login email OTP (system): <strong>{% if login_email_otp_enabled %}Enabled{% else %}Disabled{% endif %}</strong></p>
+          <p class="muted small" style="margin: 0 0 0.5rem;">Password reset email OTP (system): <strong>{% if password_reset_email_otp_enabled %}Enabled{% else %}Disabled{% endif %}</strong></p>
+          {% if last_email_otp_verified_at %}
+            <p class="muted small" style="margin: 0;">Last email verification: {{ last_email_otp_verified_at|date:"Y-m-d H:i" }}</p>
+          {% endif %}
+          {% if password_reset_email_otp_enabled and has_email %}
+            <a class="btn btn--secondary" href="{% url 'password_reset_request' %}" style="margin-top: 0.85rem;">Reset password via email</a>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card sec-protections">
+        <h2 class="h3">Authentication protections active</h2>
+        <ul>
+          <li>Passwords are stored using strong one-way hashing (Argon2).</li>
+          <li>Sign-in attempts are rate-limited to reduce brute-force risk.</li>
+          <li>MFA secrets are encrypted when MFA is enabled.</li>
+          <li>Recovery codes are one-time use and not stored in plaintext.</li>
+          <li>Email verification codes are short-lived, hashed, and never stored in plaintext.</li>
+          <li>Security events are logged without storing passwords or keys.</li>
+        </ul>
+      </section>
+    </div>
+
+    <p style="margin-top: var(--space-lg);">
+      <a class="btn btn--secondary" href="{% url 'dashboard_home' %}">Back to dashboard</a>
+    </p>
+  </div>
+{% endblock %}

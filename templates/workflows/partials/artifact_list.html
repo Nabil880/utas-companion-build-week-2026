@@ -1,0 +1,13 @@
+{% for a in artifacts %}
+  <div class="list__row">
+    <div>
+      <span class="list__title">{{ a.original_name|default:a.file.name }}</span>
+      <span class="muted small" style="display:block;margin-top:2px">{{ a.size_bytes|filesizeformat }} · {{ a.created_at|date:"M j, Y H:i" }} by {{ a.uploaded_by.get_full_name|default:a.uploaded_by.username }}</span>
+    </div>
+    {% if a.file %}
+      <a href="{{ a.file.url }}" class="btn btn--ghost" target="_blank" rel="noopener">Download</a>
+    {% endif %}
+  </div>
+{% empty %}
+  <p class="muted">No uploads yet.</p>
+{% endfor %}

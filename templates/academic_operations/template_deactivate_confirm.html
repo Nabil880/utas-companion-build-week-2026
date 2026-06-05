@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Deactivate template · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Deactivate template</h1>
+      <p class="muted">The template is hidden from batch pickers. Existing tasks and history are not deleted.</p>
+    </div>
+    <div class="card card--narrow">
+      <p><strong>{{ template.title }}</strong></p>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <p>
+          <button type="submit" class="btn btn--primary">Confirm</button>
+          <a class="btn" href="{% url 'academic_operations_template_list' %}">Cancel</a>
+        </p>
+      </form>
+    </div>
+  </div>
+{% endblock %}

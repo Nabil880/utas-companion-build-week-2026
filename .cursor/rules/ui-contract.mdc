@@ -1,0 +1,31 @@
+---
+description: All new work must preserve UTAS Companion UI—one product surface, existing patterns only
+alwaysApply: true
+---
+
+# UI contract (mandatory)
+
+**Every new or changed user-facing surface must preserve the current UTAS Companion UI style**—same density, chrome, and patterns as existing screens. This applies when editing **templates, CSS, views that shape context, forms, URLs that introduce pages, dashboard entries, or any module wiring**—if it affects what staff see, stay consistent.
+
+## Must reuse (do not reinvent)
+
+- **Dashboard:** Existing **module tile** patterns (title, muted description, primary/secondary actions, permission gates)—see `templates/dashboard/home.html`.
+- **Pages:** Existing **list / detail / form** layouts and partials from peer apps (CDP Builder, exam moderation, course grade analysis, advising, academic operations, etc.).
+- **Components:** Existing **badges**, **buttons** (`btn`, `btn--primary`), **tables**, **cards**, **empty states**, **lists**, and **navigation** (topbar, in-app links).
+
+## Forbidden
+
+- **No separate visual language**—no second typography, spacing system, or “product island” styling for one module.
+- **No new CSS framework** (no Tailwind/Bootstrap/etc. layered on for greenfield pages).
+- **Do not ship modules that feel like a separate product** embedded in Companion.
+
+## Operational language for normal users
+
+- Module UI for typical staff must use **operational, job-shaped copy** (workflows, courses, approvals)—**not** internal pillar taxonomy or measurement-dashboard jargon.
+- Do **not** show labels like **pillar**, **five-pillar**, **strategic KPI**, or **measurement dashboard** on routine tiles, forms, filters, tables, or detail pages. Strategic reporting language is reserved for **explicitly scoped** future leadership/analytics surfaces—not the shared operational dashboard.
+
+- **Default staff-facing pages** (especially **detail** views) should stay **clean**: do **not** embed **raw event timelines** or **technical activity logs** unless **explicitly** requested. Use the **central scoped Audit Log** for full traceability; in-page history should be a **short operational summary** or remarks only when needed.
+
+## Before adding UI
+
+Inspect sibling features first; prefer **copying structure and classes** over new markup systems. Full reference: `docs/ai/UI_CONTRACT.md`.

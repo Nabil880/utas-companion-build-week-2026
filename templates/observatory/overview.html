@@ -1,0 +1,562 @@
+{% extends "base.html" %}
+{% block title %}The Observatory · UTAS Companion{% endblock %}
+{% block body_extra_attrs %} class="observatory-page"{% endblock %}
+{% block content %}
+  {% load observatory_extras %}
+  <div class="page observatory-page observatory-shell observatory-cosmos {{ dwarf_state_class }}{% if observatory_scan_active_for_this_scope %} observatory-scan-active{% endif %}{% if show_latest_scan_completed_ai %} observatory-shell--ai-insights{% endif %}">
+    <section class="observatory-hero observatory-full-bleed" aria-labelledby="observatory-title">
+      <div class="observatory-hero__stars" aria-hidden="true"></div>
+      <div class="observatory-hero__nebula" aria-hidden="true"></div>
+      <div class="observatory-hero__vignette" aria-hidden="true"></div>
+
+      <div class="observatory-hero__content">
+        <header class="observatory-hero__top">
+          <div class="observatory-hero__titles">
+            <h1 id="observatory-title" class="observatory-hero__title">The Observatory</h1>
+            <p class="observatory-hero__subtitle">Where institutional evidence becomes strategic direction.</p>
+          </div>
+        </header>
+
+        <div class="observatory-hero__stage">
+          <div class="observatory-hero__viz" aria-label="Five strategic pillars preview around the live measurement snapshot (illustrative)">
+            <div class="observatory-orbit-ring" role="presentation">
+              <div class="observatory-orbit-path" aria-hidden="true"></div>
+              <div class="observatory-dwarf-wrap">
+                <div class="observatory-dwarf {{ dwarf_state_class }}" aria-hidden="true">
+                  <span class="observatory-dwarf__limb-glow" aria-hidden="true"></span>
+                  <span class="observatory-dwarf__corona"></span>
+                  <span class="observatory-dwarf__flare-ring" aria-hidden="true">
+                    <span class="observatory-dwarf__flare observatory-dwarf__flare--one" aria-hidden="true"></span>
+                    <span class="observatory-dwarf__flare observatory-dwarf__flare--two" aria-hidden="true"></span>
+                    <span class="observatory-dwarf__flare observatory-dwarf__flare--three" aria-hidden="true"></span>
+                  </span>
+                  <span class="observatory-dwarf__body"></span>
+                  <span class="observatory-dwarf__plasma" aria-hidden="true"></span>
+                  <span class="observatory-dwarf__granulation" aria-hidden="true"></span>
+                  <span class="observatory-dwarf__surface" aria-hidden="true"></span>
+                  <span class="observatory-dwarf__core"></span>
+                </div>
+                <span class="observatory-dwarf__energy-ring" aria-hidden="true"></span>
+              </div>
+              <div class="observatory-satellite-orbit" aria-hidden="true">
+                <div class="observatory-satellite">
+                  <span class="observatory-satellite__dish"></span>
+                  <span class="observatory-satellite__body"></span>
+                </div>
+              </div>
+              {% for node in pillar_orbit_preview %}
+                <div
+                  class="observatory-orbit-lane"
+                  style="--orbit-i: {{ forloop.counter0 }}; --orbit-start: {{ node.orbit_start_deg }}deg; --orbit-t: {{ node.orbit_duration_sec }}s;"
+                >
+                  <a
+                    href="#pillar-{{ node.pillar_key }}"
+                    class="observatory-planet-mount observatory-orbit-node__link observatory-planet-control {{ node.planet_class }}"
+                    data-pillar-overlay="{{ node.pillar_key }}"
+                    data-pillar-overlay-mode="action"
+                    style="--planet-score-intensity: {{ node.score_intensity }}; --planet-coverage-intensity: {{ node.coverage_intensity }}; --planet-confidence-intensity: {{ node.confidence_intensity }};"
+                    aria-label="{{ node.aria_detail }}"
+                    title="{{ node.detail_title }}"
+                  >
+                    <span class="observatory-planet-mount__counter">
+                      <span class="observatory-planet-orb" aria-hidden="true">
+                        <span class="{{ node.halo_class }}"></span>
+                        <span class="observatory-planet-ring"></span>
+                        <span class="observatory-planet-core"></span>
+                        <span class="observatory-planet-shimmer"></span>
+                      </span>
+                      <span class="observatory-planet-label">{{ node.abbr }}</span>
+                      {% if node.pillar_key in pillar_ai_insight_keys %}
+                        <span class="observatory-planet-badge" aria-hidden="true">AI</span>
+                      {% endif %}
+                    </span>
+                  </a>
+                </div>
+              {% endfor %}
+              <button
+                type="button"
+                id="observatory-eye-toggle"
+                class="observatory-eye-toggle"
+                data-preview-mode="actual"
+                aria-label="Preview mode: Actual state — click to cycle"
+                title="Cycle preview: actual, target, maximum"
+              >
+                <svg class="observatory-eye-toggle__icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                  <path fill="currentColor" d="M12 5c-5 0-9 5.5-9 7s4 7 9 7 9-5.5 9-7-4-7-9-7zm0 11.5A4.5 4.5 0 1 1 16.5 12 4.505 4.505 0 0 1 12 16.5zm0-7a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 9.5z"/>
+                </svg>
+                <span class="observatory-eye-toggle__caption" aria-hidden="true">Actual state</span>
+              </button>
+            </div>
+            <p class="observatory-hero__scanning-text muted small" role="status" {% if not observatory_scan_active_for_this_scope %}hidden{% endif %}>AI Observatory scan in progress…</p>
+          </div>
+        </div>
+
+        <div class="observatory-hero__legend" role="list" aria-label="Pillar abbreviations and full names">
+          {% for node in pillar_orbit_preview %}
+            <a
+              href="#pillar-{{ node.pillar_key }}"
+              class="observatory-hero__legend-item observatory-planet-control {{ node.planet_class }}"
+              data-pillar-overlay="{{ node.pillar_key }}"
+              data-pillar-overlay-mode="evidence"
+              style="--planet-score-intensity: {{ node.score_intensity }}; --planet-coverage-intensity: {{ node.coverage_intensity }}; --planet-confidence-intensity: {{ node.confidence_intensity }};"
+              role="listitem"
+              title="{{ node.detail_title }}"
+              aria-label="{{ node.aria_detail }}"
+            >
+              <span class="observatory-hero__legend-abbr" aria-hidden="true">{{ node.abbr }}</span>
+              <span class="observatory-hero__legend-label">{{ node.full_label }}</span>
+              <span class="observatory-hero__legend-meta muted small">{{ node.status }} · {{ node.score_display }} · {{ node.coverage_pct }} · {{ node.confidence_title }} · {{ node.limitations_count }} notes</span>
+              {% if node.pillar_key in pillar_ai_insight_keys %}
+                <span class="observatory-legend__ai-hint" title="AI interpretation available for this pillar">AI insight</span>
+              {% endif %}
+            </a>
+          {% endfor %}
+        </div>
+
+        <div class="observatory-hero-metric-strip">
+          <p class="observatory-hero-metric-strip__mode" role="status" aria-live="polite">
+            <span class="observatory-target-label observatory-target-label--current">Current evidence state</span>
+            <span class="observatory-target-label observatory-target-label--target" hidden>Target state preview — visual only</span>
+            <span class="observatory-target-label observatory-target-label--max" hidden>Maximum maturity preview — visual only</span>
+          </p>
+          <div class="observatory-stellar-state">
+            <p class="observatory-stellar-state__line observatory-stellar-state__line--nominal">
+              <span class="observatory-stellar-state__kicker muted small">Current stellar state</span>
+              <strong class="observatory-stellar-state__name">{{ dwarf_state_label }}</strong>
+            </p>
+            <p class="observatory-stellar-state__line observatory-stellar-state__line--actual muted small" hidden>
+              <span class="observatory-stellar-state__actual-prefix">Actual state:</span>
+              <span class="observatory-stellar-state__actual-name">{{ dwarf_state_label }}</span>
+            </p>
+            <p class="observatory-stellar-state__desc muted small">{{ dwarf_state_description }}</p>
+          </div>
+          <p class="observatory-hero-metric-strip__scope muted small">
+            <strong>Scope</strong> {{ snapshot.scope_label }} ({{ snapshot.scope_type }})
+          </p>
+          <p class="observatory-hero-metric-strip__snapshot muted small">
+            Snapshot <strong>{{ snapshot.snapshot_version }}</strong>
+            · {{ snapshot.generated_at|date:"j M Y, g:i A" }}
+          </p>
+          <p class="observatory-ceh-entry-wrap">
+            <a
+              class="btn btn--secondary btn--sm observatory-ceh-entry"
+              href="{% url 'observatory:course_evidence_list' %}{% if observatory_scope_query_string %}?{{ observatory_scope_query_string }}{% endif %}"
+            >Open Course Evidence Hub</a>
+          </p>
+          <div class="observatory-hero-metrics observatory-hero-metrics--strip" role="group" aria-label="Headline measurement snapshot">
+            <div class="observatory-hero-metrics__item">
+              <div class="observatory-hero-metrics__label">Score</div>
+              <div class="observatory-hero-metrics__value">
+                {% if snapshot.overall_score is not None %}{{ overall_score_pct }}{% else %}<span class="muted">Insufficient instrumented data</span>{% endif %}
+              </div>
+            </div>
+            <div class="observatory-hero-metrics__item">
+              <div class="observatory-hero-metrics__label">Evidence coverage</div>
+              <div class="observatory-hero-metrics__value">{{ overall_coverage_pct }}</div>
+            </div>
+            <div class="observatory-hero-metrics__item">
+              <div class="observatory-hero-metrics__label">Confidence</div>
+              <div class="observatory-hero-metrics__value">{{ snapshot.overall_confidence|title }}</div>
+            </div>
+          </div>
+        </div>
+
+        {% include "observatory/partials/scope_constellation.html" %}
+        {% if observatory_show_ai_brief_coverage_manager %}
+          {% include "observatory/partials/ai_brief_coverage_manager.html" %}
+        {% endif %}
+
+      </div>
+    </section>
+
+    {% include "observatory/partials/pillar_overlay.html" %}
+
+    <div
+      id="observatory-live-outer"
+      class="observatory-live-outer observatory-inner"
+      data-poll-url="{{ observatory_scan_poll_url }}"
+      data-poll-ms="8000"
+      {% if observatory_scan_active_for_this_scope %}data-observatory-live="polling"{% endif %}
+    >
+      <div id="observatory-live-inner">
+        {% include "observatory/partials/live_scan_region.html" %}
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const outer = document.getElementById("observatory-live-outer");
+        const inner = document.getElementById("observatory-live-inner");
+        const shell = document.querySelector(".observatory-shell");
+        if (!outer || !inner || !shell) return;
+        const url = outer.getAttribute("data-poll-url");
+        const ms = parseInt(outer.getAttribute("data-poll-ms") || "8000", 10);
+        let timer = null;
+
+        function setScanActive(active) {
+          shell.classList.toggle("observatory-scan-active", active);
+        }
+
+        function readActive(doc) {
+          const el = doc.querySelector(".observatory-status-panel[data-obs-active]");
+          return !!(el && el.getAttribute("data-obs-active") === "true");
+        }
+
+        function mergePanel(html) {
+          const wrapped = "<!DOCTYPE html><html><body>" + html + "</body></html>";
+          const doc = new DOMParser().parseFromString(wrapped, "text/html");
+          const fresh = doc.querySelector(".observatory-status-panel");
+          if (!fresh) return null;
+          inner.innerHTML = "";
+          inner.appendChild(document.importNode(fresh, true));
+          return readActive(doc);
+        }
+
+        async function poll() {
+          try {
+            const res = await fetch(url, {
+              credentials: "same-origin",
+              headers: { Accept: "text/html", "X-Requested-With": "XMLHttpRequest" },
+            });
+            if (!res.ok) return;
+            const html = await res.text();
+            const active = mergePanel(html);
+            if (active === null) return;
+            setScanActive(active);
+            if (active) {
+              outer.setAttribute("data-observatory-live", "polling");
+            } else {
+              outer.removeAttribute("data-observatory-live");
+            }
+            if (!active && timer) {
+              clearInterval(timer);
+              timer = null;
+            }
+          } catch (e) {
+            /* ignore transient network errors */
+          }
+        }
+
+        function initialActive() {
+          const panel = inner.querySelector(".observatory-status-panel[data-obs-active]");
+          return !!(panel && panel.getAttribute("data-obs-active") === "true");
+        }
+
+        function start() {
+          const active = initialActive();
+          setScanActive(active);
+          if (active) {
+            outer.setAttribute("data-observatory-live", "polling");
+          } else {
+            outer.removeAttribute("data-observatory-live");
+          }
+          if (!active) return;
+          timer = setInterval(poll, ms);
+          window.setTimeout(poll, ms);
+        }
+
+        start();
+      })();
+    </script>
+
+    <script>
+      (function () {
+        var root = document.getElementById("observatory-pillar-overlay");
+        var shell = document.querySelector(".observatory-shell");
+        if (!root || !shell) return;
+        var evidenceLayer = document.getElementById("observatory-evidence-layer");
+        var eyeBtn = document.getElementById("observatory-eye-toggle");
+        var labelCurrent = document.querySelector(".observatory-target-label--current");
+        var labelTarget = document.querySelector(".observatory-target-label--target");
+        var labelMax = document.querySelector(".observatory-target-label--max");
+        var eyeCaption = eyeBtn ? eyeBtn.querySelector(".observatory-eye-toggle__caption") : null;
+        var stellarNominal = document.querySelector(".observatory-stellar-state__line--nominal");
+        var stellarActual = document.querySelector(".observatory-stellar-state__line--actual");
+        var PREVIEW_MODES = ["actual", "target", "max"];
+        var PREVIEW_ARIA = {
+          actual: "Preview mode: Actual state — click to cycle",
+          target: "Preview mode: Target state preview — click to cycle",
+          max: "Preview mode: Maximum maturity preview — click to cycle",
+        };
+        var PREVIEW_CAPTION = {
+          actual: "Actual state",
+          target: "Target state preview",
+          max: "Maximum maturity preview",
+        };
+
+        function hideAllPanes() {
+          root.querySelectorAll("[data-obs-overlay-pane]").forEach(function (p) {
+            p.hidden = true;
+          });
+        }
+
+        function setOverlayMode(mode) {
+          root.classList.remove(
+            "observatory-pillar-overlay--mode-action",
+            "observatory-pillar-overlay--mode-evidence"
+          );
+          var m = mode === "evidence" ? "evidence" : "action";
+          root.classList.add("observatory-pillar-overlay--mode-" + m);
+        }
+
+        function openOverlay(key, mode) {
+          hideAllPanes();
+          var pane = root.querySelector('[data-obs-overlay-pane="' + key + '"]');
+          if (!pane) return;
+          setOverlayMode(mode);
+          pane.hidden = false;
+          root.hidden = false;
+          root.setAttribute("aria-hidden", "false");
+          document.body.classList.add("observatory-overlay-open");
+          var btn = root.querySelector("[data-obs-overlay-close]");
+          if (btn) btn.focus();
+        }
+
+        function closeOverlay() {
+          hideAllPanes();
+          root.hidden = true;
+          root.setAttribute("aria-hidden", "true");
+          document.body.classList.remove("observatory-overlay-open");
+        }
+
+        function setPreviewMode(mode) {
+          var m = PREVIEW_MODES.indexOf(mode) >= 0 ? mode : "actual";
+          shell.classList.remove(
+            "observatory-target-preview",
+            "observatory-preview-mode--target",
+            "observatory-preview-mode--max"
+          );
+          if (m === "target") {
+            shell.classList.add("observatory-preview-mode--target", "observatory-target-preview");
+          } else if (m === "max") {
+            shell.classList.add("observatory-preview-mode--max");
+          }
+          if (eyeBtn) {
+            eyeBtn.setAttribute("data-preview-mode", m);
+            eyeBtn.setAttribute("aria-label", PREVIEW_ARIA[m] || PREVIEW_ARIA.actual);
+          }
+          if (eyeCaption) eyeCaption.textContent = PREVIEW_CAPTION[m] || PREVIEW_CAPTION.actual;
+          if (labelCurrent) labelCurrent.hidden = m !== "actual";
+          if (labelTarget) labelTarget.hidden = m !== "target";
+          if (labelMax) labelMax.hidden = m !== "max";
+          if (stellarNominal) stellarNominal.hidden = m !== "actual";
+          if (stellarActual) stellarActual.hidden = m === "actual";
+        }
+
+        function cyclePreviewMode() {
+          var cur = eyeBtn ? eyeBtn.getAttribute("data-preview-mode") || "actual" : "actual";
+          var idx = PREVIEW_MODES.indexOf(cur);
+          var next = PREVIEW_MODES[(idx + 1) % PREVIEW_MODES.length];
+          setPreviewMode(next);
+        }
+
+        document.querySelectorAll("[data-pillar-overlay]").forEach(function (el) {
+          el.addEventListener("click", function (e) {
+            var key = el.getAttribute("data-pillar-overlay");
+            if (!key) return;
+            e.preventDefault();
+            var mode = el.getAttribute("data-pillar-overlay-mode") || "action";
+            openOverlay(key, mode);
+          });
+        });
+
+        root.querySelectorAll("[data-obs-overlay-close], [data-obs-overlay-backdrop]").forEach(function (el) {
+          el.addEventListener("click", function () {
+            closeOverlay();
+          });
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (e.key !== "Escape") return;
+          if (!root.hidden) {
+            closeOverlay();
+            return;
+          }
+          var previewMode = eyeBtn ? eyeBtn.getAttribute("data-preview-mode") || "actual" : "actual";
+          if (previewMode !== "actual") {
+            setPreviewMode("actual");
+          }
+        });
+
+        if (eyeBtn) {
+          setPreviewMode("actual");
+          eyeBtn.addEventListener("click", function () {
+            cyclePreviewMode();
+          });
+        }
+
+        root.querySelectorAll(".observatory-overlay-evidence-link").forEach(function (a) {
+          a.addEventListener("click", function () {
+            closeOverlay();
+            if (evidenceLayer) evidenceLayer.open = true;
+          });
+        });
+      })();
+    </script>
+
+    <div class="observatory-body observatory-inner observatory-lower">
+    <details id="observatory-evidence-layer" class="observatory-evidence-layer">
+      <summary class="observatory-evidence-layer__summary">
+        <span class="observatory-evidence-layer__summary-title">Evidence details</span>
+        <span class="observatory-evidence-layer__summary-hint muted small">Detailed measurement signals, limitations, and snapshot data supporting this Observatory view.</span>
+      </summary>
+      <div class="observatory-evidence-layer__inner">
+        <section class="card observatory-glass observatory-evidence-card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Overall summary</h2></div>
+      <p class="muted small" style="margin-top: 0;">Each headline is shown with evidence coverage and confidence — not alone.</p>
+      <dl class="detail-list muted small" style="display: grid; gap: 0.35rem 1rem; margin-bottom: var(--space-md);">
+        <dt>Scope</dt><dd>{{ snapshot.scope_label }} ({{ snapshot.scope_type }})</dd>
+      </dl>
+      <div class="observatory-metric-triple">
+        <div class="observatory-metric-triple__item">
+          <div class="observatory-metric-triple__label">Score</div>
+          <div class="observatory-metric-triple__value">
+            {% if snapshot.overall_score is not None %}{{ overall_score_pct }}{% else %}<span class="muted">Insufficient instrumented data</span>{% endif %}
+          </div>
+        </div>
+        <div class="observatory-metric-triple__item">
+          <div class="observatory-metric-triple__label">Evidence coverage</div>
+          <div class="observatory-metric-triple__value">{{ overall_coverage_pct }}</div>
+        </div>
+        <div class="observatory-metric-triple__item">
+          <div class="observatory-metric-triple__label">Confidence</div>
+          <div class="observatory-metric-triple__value">{{ snapshot.overall_confidence|title }}</div>
+        </div>
+      </div>
+    </section>
+
+    <h2 class="observatory-section-heading muted observatory-evidence-layer__subhead">Pillar measurements (live snapshot)</h2>
+    <div class="observatory-pillar-grid grid" style="display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-bottom: var(--space-lg);">
+      {% for row in pillar_rows %}
+        {% with p=row.pillar %}
+        <section id="pillar-{{ p.key }}" class="card observatory-glass observatory-pillar-card observatory-pillar-section">
+          <div class="card__head" style="display:flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+            <h3 style="margin:0; font-size:1.05rem;">{{ p.label }}</h3>
+            {% if p.status == "measured" %}
+              <span class="badge badge--approved">{{ p.status }}</span>
+            {% elif p.status == "partial" %}
+              <span class="badge badge--doing">{{ p.status }}</span>
+            {% elif p.status == "weakly_instrumented" %}
+              <span class="badge badge--draft">{{ p.status }}</span>
+            {% elif p.status == "future_required" %}
+              <span class="badge badge--todo">{{ p.status }}</span>
+            {% else %}
+              <span class="badge badge--draft">{{ p.status }}</span>
+            {% endif %}
+          </div>
+          <p class="muted small" style="margin: 0 0 var(--space-sm) 0;">
+            Limitations / notes: {{ p.limitations|length }}
+          </p>
+          <div class="observatory-metric-triple">
+            <div class="observatory-metric-triple__item">
+              <div class="observatory-metric-triple__label">Score</div>
+              <div class="observatory-metric-triple__value">
+                {% if p.score is not None %}
+                  {{ row.score_pct }}
+                {% else %}
+                  {% if p.status == "not_instrumented" %}
+                    <span class="muted">Not yet measured</span>
+                  {% else %}
+                    <span class="muted">Insufficient instrumented data</span>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </div>
+            <div class="observatory-metric-triple__item">
+              <div class="observatory-metric-triple__label">Evidence coverage</div>
+              <div class="observatory-metric-triple__value">{{ row.coverage_pct }}</div>
+            </div>
+            <div class="observatory-metric-triple__item">
+              <div class="observatory-metric-triple__label">Confidence</div>
+              <div class="observatory-metric-triple__value">{{ p.confidence|title }}</div>
+            </div>
+          </div>
+          {% if p.limitations %}
+            <ul class="muted small" style="margin: var(--space-sm) 0 0 1rem; padding: 0;">
+              {% for lim in p.limitations|slice:":5" %}
+                <li>{{ lim }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </section>
+        {% endwith %}
+      {% endfor %}
+    </div>
+
+    <section class="card observatory-glass" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Metrics</h2></div>
+      <div class="table-wrap">
+        <table class="audit-table observatory-table">
+          <thead>
+            <tr>
+              <th>Pillar</th>
+              <th>Metric</th>
+              <th>Readiness</th>
+              <th>Numerator</th>
+              <th>Denominator</th>
+              <th>Score</th>
+              <th>Coverage</th>
+              <th>Confidence</th>
+              <th>Limitations</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in metrics_flat %}
+              {% with m=row.metric %}
+              <tr>
+                <td>{{ row.pillar_label }}</td>
+                <td>{{ m.label }}</td>
+                <td><span class="muted">{{ m.readiness }}</span></td>
+                <td>{{ m.numerator }}</td>
+                <td>{{ m.denominator }}</td>
+                <td>{% if m.score is not None %}{{ row.score_pct }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td>{{ row.coverage_pct }}</td>
+                <td>{{ m.confidence|title }}</td>
+                <td class="muted small">{% if m.limitations %}{{ m.limitations|join:"; "|truncatechars:100 }}{% else %}—{% endif %}</td>
+              </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card observatory-glass card--narrow" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Warnings &amp; missing data</h2></div>
+      {% if snapshot.warnings %}
+        <p class="small" style="margin-bottom: var(--space-sm);"><strong>Warnings</strong></p>
+        <ul class="muted small">
+          {% for w in snapshot.warnings %}
+            <li>{{ w }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted small">No global warnings.</p>
+      {% endif %}
+      {% if snapshot.missing_data %}
+        <p class="small" style="margin: var(--space-md) 0 var(--space-sm);"><strong>Missing data</strong></p>
+        <ul class="muted small">
+          {% for x in snapshot.missing_data %}
+            <li>{{ x }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+
+    {% if observatory_show_snapshot_json %}
+    <section class="card observatory-glass">
+      <div class="card__head"><h2>Snapshot JSON — superuser validation</h2></div>
+      <p class="muted small">Raw frozen measurement snapshot for technical validation. Collapsed by default.</p>
+      <details>
+        <summary class="btn" style="cursor: pointer; display: inline-block; margin: var(--space-sm) 0;">Snapshot JSON</summary>
+        <div style="margin-top: var(--space-md);">
+          {{ snapshot_json_pre }}
+        </div>
+      </details>
+    </section>
+    {% endif %}
+      </div>
+    </details>
+    </div>
+  </div>
+{% endblock %}

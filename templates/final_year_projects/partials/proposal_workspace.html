@@ -1,0 +1,176 @@
+<div class="card" style="margin-bottom: var(--space-lg);">
+  <div class="card__head"><h2>Proposal workspace</h2></div>
+  {% if workspace_show_supervisor_disabled %}
+  <div class="card" style="margin-top: var(--space-md); border-style: dashed;">
+    <div class="card__head"><h3>Next step: Assign supervisors</h3></div>
+    <p class="muted">Supervisor assignment is currently disabled by server configuration.</p>
+  </div>
+  {% elif workspace_show_no_supervisors %}
+  <p class="muted">No supervisors assigned yet.</p>
+  {% if workspace_can_manage_supervisors %}
+  <p class="muted small" style="margin-top:0.5rem;">Use <a href="{% url 'final_year_projects:supervisor_manage' template.pk %}">Manage supervisors</a> to assign proposal tasks.</p>
+  {% endif %}
+  {% else %}
+  <p class="muted small">{{ workspace_summary }}</p>
+
+  {% if workspace_progress_by_level %}
+  <h3 class="muted small" style="margin-top: var(--space-lg); margin-bottom: var(--space-sm);">Supervisor proposal progress</h3>
+  {% for level_row in workspace_progress_by_level %}
+  <div style="margin-bottom: var(--space-md);">
+    <div class="list__title">{{ level_row.label }}</div>
+    {% if level_row.assignments %}
+    <table class="table" style="margin-top:0.5rem;">
+      <thead>
+        <tr>
+          <th>Supervisor</th>
+          <th>Required</th>
+          <th>Submitted</th>
+          <th>Drafts</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in level_row.assignments %}
+        <tr>
+          <td>{{ row.supervisor.get_full_name|default:row.supervisor.username }}</td>
+          <td>{{ row.required_count }}</td>
+          <td>{{ row.submitted_count }}</td>
+          <td>{{ row.draft_count }}</td>
+          <td>{{ row.operational_status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted small" style="margin:0.35rem 0 0;">No supervisors assigned for this level.</p>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if workspace_show_waiting_submissions %}
+  <p class="muted" style="margin-top: var(--space-md);">Waiting for supervisor proposal submissions.</p>
+  {% endif %}
+
+  {% if workspace_submitted_rows %}
+  <h3 class="muted small" style="margin-top: var(--space-lg); margin-bottom: var(--space-sm);">Submitted proposals</h3>
+  <ul class="list">
+    {% for row in workspace_submitted_rows %}
+    <li class="list__row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+      <div>
+        <div class="list__title">{{ row.proposal.title|default:"(no title)"|truncatechars:72 }}</div>
+        <div class="muted small">{{ row.level_label }} · {{ row.supervisor.get_full_name|default:row.supervisor.username }} · slot {{ row.proposal.slot }}</div>
+        {% if row.panel_summary %}
+        <div class="muted small" style="margin-top:0.35rem;">{{ row.panel_summary }}</div>
+        {% endif %}
+        {% for line in row.panel_review_lines %}
+        <div class="muted small" style="margin-top:0.25rem;">{{ line }}</div>
+        {% endfor %}
+        {% if row.revision_note %}
+        <div class="muted small" style="margin-top:0.35rem;">A supervisor revision is required before this proposal can proceed.</div>
+        {% endif %}
+      </div>
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+        <span class="badge badge--{{ row.proposal.status|lower }}">{{ row.proposal.get_status_display }}</span>
+        {% if row.show_send_to_panel %}
+        <form method="post" action="{% url 'final_year_projects:send_proposal_to_panel' row.proposal.pk %}" style="margin:0;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--small btn--primary">Send to panel</button>
+        </form>
+        {% endif %}
+        {% if row.show_panel_not_assigned %}
+        <span class="muted small">Panel not assigned for this level.</span>
+        {% endif %}
+        {% if row.show_panel_review %}
+        <a class="btn btn--small btn--primary" href="{% url 'final_year_projects:panel_review' row.proposal.pk %}">Panel review</a>
+        {% endif %}
+        {% if row.show_revise %}
+        <a class="btn btn--small" href="{% url 'final_year_projects:proposal_revision' row.proposal.pk %}">Revise proposal</a>
+        {% endif %}
+        {% if workspace_hou_approval_enabled and row.proposal.status == 'PANEL_APPROVED' %}
+          {% if row.included_in_hou_package %}
+          <span class="badge">Included in HoU package</span>
+          {% endif %}
+          {% if row.show_toggle_hou %}
+          <form method="post" action="{% url 'final_year_projects:proposal_toggle_hou' row.proposal.pk %}" style="margin:0;">
+            {% csrf_token %}
+            {% if row.included_in_hou_package %}
+            <input type="hidden" name="selected" value="0" />
+            <button type="submit" class="btn btn--small">Remove from HoU package</button>
+            {% else %}
+            <input type="hidden" name="selected" value="1" />
+            <button type="submit" class="btn btn--small btn--primary">Include in HoU package</button>
+            {% endif %}
+          </form>
+          {% endif %}
+        {% endif %}
+        {% if row.show_manage_students %}
+        <a class="btn btn--small" href="{% url 'final_year_projects:student_assignments' row.proposal.pk %}">Assign students</a>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if workspace_show_panel_disabled %}
+  <div class="card" style="margin-top: var(--space-lg); border-style: dashed;">
+    <div class="card__head"><h3>Next step: Panel review</h3></div>
+    <p class="muted">Panel review is currently disabled by server configuration.</p>
+  </div>
+  {% endif %}
+
+  {% if workspace_hou_approval_enabled %}
+  <div style="margin-top: var(--space-lg);">
+    <h3 class="muted small" style="margin-bottom: var(--space-sm);">Head of Unit package</h3>
+    <p><span class="badge">{% if workspace_hou_package_state %}{{ template.get_hou_package_state_display }}{% else %}Not submitted{% endif %}</span>
+      {% if template.hou_submitted_at %}<span class="muted small">Submitted {{ template.hou_submitted_at|date:"d M Y, g:i A" }}</span>{% endif %}
+    </p>
+    {% if workspace_hou_package_state == 'HOU_RETURNED' and workspace_hou_return_remarks %}
+    <p class="muted small" style="margin-top:0.5rem;"><strong>HoU remarks</strong><br/>{{ workspace_hou_return_remarks|linebreaksbr }}</p>
+    {% endif %}
+    {% if workspace_hou_selected_titles %}
+    <p class="muted small" style="margin-top:0.5rem;">Included for HoU review:</p>
+    <ul class="muted small" style="margin:0.35rem 0 0; padding-left:1rem;">
+      {% for title in workspace_hou_selected_titles %}
+      <li>{{ title|truncatechars:80 }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted small" style="margin-top:0.5rem;">No proposals included yet. Use <strong>Include in HoU package</strong> on panel-approved proposals above.</p>
+    {% endif %}
+    {% if workspace_can_submit_hou_package %}
+      {% if not workspace_hou_package_state or workspace_hou_package_state == 'HOU_RETURNED' %}
+      <form method="post" action="{% url 'final_year_projects:submit_hou_package' template.pk %}" style="margin-top:0.75rem;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Submit package to Head of Unit</button>
+      </form>
+      <p class="muted small" style="margin-top:0.5rem;">Program Coordinators and Unit Project Coordinators submit the package. Level coordinators prepare inclusions first.</p>
+      {% endif %}
+    {% endif %}
+    {% if workspace_can_review_hou_package %}
+    <p style="margin-top:0.75rem;"><a class="btn btn--primary" href="{% url 'final_year_projects:hou_review' template.pk %}">Review package</a></p>
+    {% elif user.is_authenticated and workspace_hou_package_state == 'SUBMITTED_TO_HOU' %}
+    <p class="muted small" style="margin-top:0.75rem;">Awaiting Head of Unit action.</p>
+    {% endif %}
+    {% if show_fyp_hou_queue_link %}
+    <p style="margin-top:0.75rem;"><a class="btn btn--small" href="{% url 'final_year_projects:hou_queue' %}">HoU queue</a></p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if workspace_student_assignment_enabled %}
+  <div style="margin-top: var(--space-lg);">
+    <h3 class="muted small" style="margin-bottom: var(--space-sm);">Student assignment</h3>
+    {% if workspace_hou_approved %}
+    <p class="muted small">Assign students to proposals that were included in the approved Head of Unit package.</p>
+    {% elif workspace_show_student_assignment_note %}
+    <p class="muted">Student assignment opens after Head of Unit approval.</p>
+    {% else %}
+    <p class="muted small">Student assignment is available after panel review and Head of Unit approval.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% endif %}
+</div>

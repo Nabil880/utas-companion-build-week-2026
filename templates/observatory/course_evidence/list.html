@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Course Evidence Hub · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page observatory-ceh-page">
+    <div class="page__header">
+      <p class="muted small"><a href="{{ observatory_overview_url }}">The Observatory</a> · Course Evidence Hub</p>
+      <h1>Course Evidence Hub</h1>
+      <p class="muted">Approved CDPs in scope: <strong>{{ active_scope_label }}</strong>{% if pack_count %} · {{ pack_count }} pack{{ pack_count|pluralize }}{% endif %}</p>
+    </div>
+
+    {% if not term_groups %}
+      <div class="card">
+        <p class="muted">No approved Course Delivery Plans match the current Observatory scope.</p>
+      </div>
+    {% else %}
+      {% for group in term_groups %}
+        <section class="card observatory-ceh-term" aria-labelledby="ceh-term-{{ forloop.counter }}">
+          <div class="card__head">
+            <h2 id="ceh-term-{{ forloop.counter }}" class="h3">{{ group.academic_year }} · {{ group.semester }}</h2>
+          </div>
+          <div class="observatory-ceh-grid">
+            {% for pack in group.packs %}
+              {% include "observatory/course_evidence/_pack_card.html" with pack=pack scope_q=observatory_scope_query_string %}
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    {% endif %}
+  </div>
+{% endblock %}

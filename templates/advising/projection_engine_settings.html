@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Projection engine settings · Academic Advising{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <p class="muted">
+      <a href="{% url 'advising_projection_dashboard' %}">← Back to course projections</a>
+      <span aria-hidden="true"> · </span>
+      <a href="{% url 'advising_list' %}">Academic Advising</a>
+    </p>
+    <div class="page__header">
+      <h1>Projection engine settings</h1>
+      <p class="muted">
+        Credit bands and recovery ordering for deterministic course projections.
+        Advisors do not edit these here — global defaults apply when no unit override exists.
+      </p>
+    </div>
+
+    {% if can_edit_global %}
+    <section class="card card--accent" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Global defaults</h2></div>
+      <p class="muted small">Used for any advisor unit that does not have a row below.</p>
+      <form method="post" class="form" style="display:grid;gap:var(--space);max-width:36rem;">
+        {% csrf_token %}
+        <input type="hidden" name="which" value="global">
+        {% for field in global_form.visible_fields %}
+          <label>
+            <span class="muted small">{{ field.label }}</span>
+            {{ field }}
+            {% if field.errors %}<span class="errornote">{{ field.errors }}</span>{% endif %}
+          </label>
+        {% endfor %}
+        <button type="submit" class="btn btn--primary">Save global defaults</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card__head"><h2>Per-unit overrides</h2></div>
+      {% if not my_unit and not can_edit_global %}
+        <p class="muted">Your staff profile needs a <strong>unit</strong> before unit-specific settings can be saved.</p>
+      {% elif unit_form %}
+        {% if can_edit_global and all_unit_names %}
+          <form method="get" style="margin-bottom:var(--space);">
+            <label>
+              <span class="muted small">Unit</span>
+              <select name="unit" class="form__select" onchange="this.form.submit()">
+                {% for u in all_unit_names %}
+                  <option value="{{ u }}" {% if u == selected_unit %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          </form>
+        {% else %}
+          <p class="muted small" style="margin-bottom:var(--space);">Editing settings for <strong>{{ selected_unit }}</strong>.</p>
+        {% endif %}
+        <form method="post" class="form" style="display:grid;gap:var(--space);max-width:36rem;">
+          {% csrf_token %}
+          <input type="hidden" name="which" value="unit">
+          {% for field in unit_form.visible_fields %}
+            <label>
+              <span class="muted small">{{ field.label }}</span>
+              {{ field }}
+              {% if field.errors %}<span class="errornote">{{ field.errors }}</span>{% endif %}
+            </label>
+          {% endfor %}
+          <button type="submit" class="btn btn--primary">Save unit settings</button>
+        </form>
+      {% else %}
+        <p class="muted">No unit selected.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

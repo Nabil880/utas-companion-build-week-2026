@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Advising Policy · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <p><a href="{% url 'advising_list' %}" class="muted">← Academic Advising</a></p>
+      <h1>Advising Policy Overview</h1>
+      <p class="muted">{{ policy_pack.name }} keeps advising policy versioned, editable, and auditable without hardcoding registrar rules in Python.</p>
+      <p><a class="btn btn--secondary" href="{% url 'advising_registrar_projection_hub' %}">Projection exports hub</a></p>
+    </div>
+
+    <section class="card card--accent" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Active Published Version</h2>
+        {% if active_version %}
+          <span class="pill">v{{ active_version.version_number }}</span>
+        {% endif %}
+      </div>
+      {% if active_version %}
+        <p><strong>Status:</strong> {{ active_version.get_status_display }}{% if active_version.effective_from %} · Effective {{ active_version.effective_from }}{% endif %}</p>
+        <p class="muted">{{ active_version.notes|default:"No notes recorded for the active version yet." }}</p>
+        <form method="post" style="display:grid;gap:var(--space);max-width:40rem;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="clone">
+          <input type="hidden" name="version_id" value="{{ active_version.pk }}">
+          <label for="clone-notes">Clone notes</label>
+          {{ clone_form.notes }}
+          <button type="submit" class="btn btn--primary">Clone Active Version Into Draft</button>
+        </form>
+      {% else %}
+        <p class="muted">No published policy version exists yet. Apply migrations so the seeded v1 becomes available.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Rule Groups</h2>
+      </div>
+      {% if active_version and group_summaries %}
+        <div class="grid">
+          {% for summary in group_summaries %}
+            <article class="card" style="margin:0;">
+              <div class="card__head">
+                <h3>{{ summary.rule_definition__group__label }}</h3>
+                <span class="pill">{{ summary.total }}</span>
+              </div>
+              <p class="muted">{{ summary.needs_review_count }} need review</p>
+              <a class="btn btn--secondary" href="{% url 'advising_policy_group' active_version.pk summary.rule_definition__group__code %}">Open Group</a>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">Rule groups will appear here once a policy version exists.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Draft Versions</h2>
+      </div>
+      {% if draft_versions %}
+        <div class="grid">
+          {% for version in draft_versions %}
+            <article class="card" style="margin:0;">
+              <div class="card__head">
+                <h3>Version {{ version.version_number }}</h3>
+                <span class="pill">{{ version.get_status_display }}</span>
+              </div>
+              <p class="muted">{{ version.notes|default:"No notes recorded." }}</p>
+              <div style="display:flex;flex-wrap:wrap;gap:var(--space-sm);">
+                {% for group_code, config in group_registry.items %}
+                  <a class="btn btn--secondary" href="{% url 'advising_policy_group' version.pk group_code %}">{{ config.label }}</a>
+                {% endfor %}
+              </div>
+              <form method="post" style="margin-top:var(--space);display:grid;gap:var(--space-sm);">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="publish">
+                <input type="hidden" name="version_id" value="{{ version.pk }}">
+                <label for="effective-from-{{ version.pk }}">Effective from</label>
+                <input id="effective-from-{{ version.pk }}" type="date" name="effective_from" class="form__input">
+                <button type="submit" class="btn btn--primary">Publish Draft</button>
+              </form>
+              <form method="post" style="margin-top:var(--space-sm);">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="archive">
+                <input type="hidden" name="version_id" value="{{ version.pk }}">
+                <button type="submit" class="btn btn--secondary">Archive Draft</button>
+              </form>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No draft versions yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <h2>Archived Versions</h2>
+      </div>
+      {% if archived_versions %}
+        <ul style="margin:0;padding-left:1rem;">
+          {% for version in archived_versions %}
+            <li>Version {{ version.version_number }}{% if version.effective_from %} · {{ version.effective_from }}{% endif %}{% if version.effective_to %} to {{ version.effective_to }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No archived versions yet.</p>
+      {% endif %}
+      <p style="margin-top:var(--space);"><a class="btn btn--secondary" href="{% url 'advising_policy_audit' %}">View Audit History</a></p>
+    </section>
+  </div>
+{% endblock %}

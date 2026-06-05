@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Start Course Grade Analysis · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Start Course Grade Analysis</h1>
+      {% if user.is_superuser %}
+        <p class="muted">Administrators: pick a catalog course and enter semester and academic year. The roster PDF does not change this choice.</p>
+      {% endif %}
+    </div>
+
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="form__errors">
+            {% for err in form.non_field_errors %}
+              <li>{{ err }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+
+        {% if user.is_superuser %}
+          <div class="form__group">
+            <label for="{{ form.course.id_for_label }}">{{ form.course.label }}</label>
+            {{ form.course }}
+            {% if form.course.errors %}
+              <ul class="form__errors">{% for err in form.course.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+          <div class="form__group">
+            <label for="{{ form.semester.id_for_label }}">{{ form.semester.label }}</label>
+            {{ form.semester }}
+            {% if form.semester.help_text %}<p class="muted small" style="margin-top:0.25rem;">{{ form.semester.help_text }}</p>{% endif %}
+            {% if form.semester.errors %}
+              <ul class="form__errors">{% for err in form.semester.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+          <div class="form__group">
+            <label for="{{ form.academic_year.id_for_label }}">{{ form.academic_year.label }}</label>
+            {{ form.academic_year }}
+            {% if form.academic_year.help_text %}<p class="muted small" style="margin-top:0.25rem;">{{ form.academic_year.help_text }}</p>{% endif %}
+            {% if form.academic_year.errors %}
+              <ul class="form__errors">{% for err in form.academic_year.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+        {% else %}
+          <div class="form__group">
+            <label for="{{ form.source_approved_cdp.id_for_label }}">{{ form.source_approved_cdp.label }}</label>
+            {{ form.source_approved_cdp }}
+            <p class="muted small" style="margin-top: 0.5rem;">Approved CDPs you own or are listed on in Faculty Details appear here.</p>
+            {% if form.source_approved_cdp.errors %}
+              <ul class="form__errors">{% for err in form.source_approved_cdp.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+        {% endif %}
+
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Continue</button>
+          <a class="btn btn--ghost" href="{% url 'final_results_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

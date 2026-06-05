@@ -1,0 +1,21 @@
+{% if header_checklist %}
+  <section style="margin-bottom:var(--space-lg);padding:var(--space);border-radius:var(--radius);border:1px solid rgba(57,89,168,.22);background:rgba(15,26,48,.5);">
+    <h3 style="margin:0 0 var(--space-sm);font-size:1rem;">Advisor file checklist</h3>
+    <ul class="list" style="margin:0;gap:var(--space-sm);">
+      {% for item in header_checklist %}
+        <li class="list__row" style="padding:.5rem .75rem;align-items:flex-start;flex-wrap:wrap;gap:.5rem;">
+          <span class="pill" style="flex:0 0 auto;min-width:2.5rem;text-align:center;">{{ item.number }}</span>
+          <div style="flex:1 1 12rem;min-width:0;">
+            <p style="margin:0;font-size:.9rem;line-height:1.35;">{{ item.label }}</p>
+            {% if item.note %}
+              <p class="muted small" style="margin:.25rem 0 0;">{{ item.note }}</p>
+            {% endif %}
+          </div>
+          <span class="pill" style="flex:0 0 auto;{% if item.result == 'Yes' %}border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.12);{% elif item.result == 'No' %}border-color:rgba(246,137,33,.45);background:rgba(246,137,33,.14);{% endif %}">
+            {{ item.result }}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

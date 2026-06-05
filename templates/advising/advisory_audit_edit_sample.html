@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Edit sample · Advisory audit{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <p>
+        <a href="{% url 'advising_advisory_audit_run' run_id=run.pk %}" class="muted">← Run #{{ run.pk }}</a>
+      </p>
+      <h1>Edit sampled advisee checks</h1>
+      <p class="muted small">
+        {{ advisor_name }} · Student <strong>{{ sample.student_id }}</strong>
+        {% if sample.student_name %} — {{ sample.student_name }}{% endif %}
+      </p>
+      <p class="muted small" style="margin-top:0;">
+        Registrar manual correction. Original system values are preserved when you save.
+      </p>
+    </div>
+
+    <form method="post" class="form card" style="padding:var(--space-lg);">
+      {% csrf_token %}
+      <div class="form__group" style="margin-bottom:var(--space-lg);">
+        <label for="row-remarks">Row remarks (optional, exported with sample)</label>
+        <textarea class="form__input" id="row-remarks" name="row_remarks" rows="2">{{ row_remarks }}</textarea>
+      </div>
+
+      {% for field in check_field_rows %}
+        <fieldset style="margin-bottom:var(--space-lg);padding-top:var(--space);border-top:1px solid rgba(57,89,168,.2);">
+          <legend style="font-weight:700;margin-bottom:var(--space-sm);">{{ field.key }} — {{ field.label }}</legend>
+          {% if field.system_value or field.system_remark %}
+            <p class="muted small" style="margin:0 0 var(--space-sm);">
+              System:
+              <strong>{{ field.system_value|default:"—" }}</strong>
+              {% if field.system_remark %} — {{ field.system_remark }}{% endif %}
+            </p>
+          {% endif %}
+          <div class="form__group">
+            <label for="{{ field.key }}-value">Value</label>
+            {% if field.choices %}
+              <select class="form__input" id="{{ field.key }}-value" name="{{ field.key }}_value">
+                {% for choice in field.choices %}
+                  <option value="{{ choice }}" {% if field.value == choice %}selected{% endif %}>{{ choice }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <input class="form__input" id="{{ field.key }}-value" name="{{ field.key }}_value" value="{{ field.value }}" maxlength="32">
+            {% endif %}
+          </div>
+          <div class="form__group" style="margin-top:var(--space-sm);">
+            <label for="{{ field.key }}-remark">Remark</label>
+            <textarea class="form__input" id="{{ field.key }}-remark" name="{{ field.key }}_remark" rows="2">{{ field.remark }}</textarea>
+          </div>
+        </fieldset>
+      {% endfor %}
+
+      <div style="display:flex;flex-wrap:wrap;gap:var(--space-sm);">
+        <button type="submit" class="btn btn--primary">Save corrections</button>
+        <a class="btn btn--secondary" href="{% url 'advising_advisory_audit_run' run_id=run.pk %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% load fyp_tags %}
+{% block title %}FYP template · UTAS Companion{% endblock %}
+{% block content %}
+  <style>
+    .fyp-detail-collapse summary{cursor:pointer;list-style:none;}
+    .fyp-detail-collapse summary::-webkit-details-marker{display:none;}
+    .fyp-detail-collapse .card__chevron{transition:transform .2s ease;}
+    .fyp-detail-collapse[open] .card__chevron{transform:rotate(180deg);}
+    .fyp-detail-collapse summary.card__head{margin-bottom:0;}
+    .fyp-detail-collapse__body{padding:0 var(--space-lg) var(--space-lg);}
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ template.specialization }}</h1>
+      <p class="muted">{{ template.unit }} · {{ template.get_branch_display }} · {{ template.semester }} {{ template.academic_year }}</p>
+      <p class="muted"><a href="{% url 'final_year_projects:list' %}">All templates</a>
+        {% if can_edit %}· <a href="{% url 'final_year_projects:edit' template.pk %}">Edit settings</a>{% endif %}
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Status</h2></div>
+      <p><span class="badge badge--{{ template.status|lower }}">{{ template.get_status_display }}</span>
+        {% if template.locked_at %}<span class="muted small">Locked {{ template.locked_at|date:"d M Y, g:i A" }}{% if template.lock_reason %} — {{ template.lock_reason }}{% endif %}</span>{% endif %}
+      </p>
+      <p class="muted small">Proposal deadline: {{ template.proposal_deadline|date:"d M Y" }}{% if template.hou_review_deadline %} · HoU review deadline: {{ template.hou_review_deadline|date:"d M Y" }}{% endif %}</p>
+      {% if can_export %}
+      <p style="margin-bottom:0.75rem;"><a class="btn" href="{% url 'final_year_projects:export_docx' template.pk %}">Download FYP Template DOCX</a></p>
+      {% endif %}
+      {% if fyp_advanced_workflow %}
+        {% if can_open %}
+        <form method="post" action="{% url 'final_year_projects:open' template.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--primary">Open template</button>
+        </form>
+        {% endif %}
+        {% if can_lock %}
+        <form method="post" action="{% url 'final_year_projects:lock' template.pk %}" style="display:inline; margin-left: 0.5rem;">
+          {% csrf_token %}
+          <input type="text" name="reason" class="form__input" placeholder="Lock reason (optional)" style="max-width:16rem; display:inline-block;" />
+          <button type="submit" class="btn">Lock template</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    {% if fyp_supervisor_proposals %}
+    <details class="card fyp-detail-collapse" style="margin-bottom: var(--space-lg);">
+      <summary class="card__head card__head--expandable">
+        <h2>Supervisors</h2>
+        <span class="card__chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="fyp-detail-collapse__body">
+        <p class="muted small">Supervisor proposal tasks are created when supervisors are assigned.</p>
+        <ul class="list" style="margin-top: var(--space-md);">
+          {% for row in supervisor_level_rows %}
+          <li class="list__row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+            <div>
+              <div class="list__title">{{ row.label }}</div>
+              <div class="muted small" style="margin-top:0.25rem;">
+                Project Coordinator:
+                {% if row.coordinator %}
+                  {{ row.coordinator.get_full_name|default:row.coordinator.username }}
+                {% else %}
+                  —
+                {% endif %}
+              </div>
+              <div class="muted small" style="margin-top:0.25rem;">
+                {% for a in row.assignments %}
+                  <span class="badge">{{ a.supervisor.get_full_name|default:a.supervisor.username }}</span>
+                  {% if not forloop.last %} {% endif %}
+                {% empty %}
+                  No supervisors assigned yet
+                {% endfor %}
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+              {% if row.can_manage %}
+                <a class="btn btn--small btn--primary" href="{% url 'final_year_projects:supervisor_manage' template.pk %}">Manage supervisors</a>
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </details>
+    {% else %}
+    <details class="card fyp-detail-collapse" style="margin-bottom: var(--space-lg);">
+      <summary class="card__head card__head--expandable">
+        <h2>Next step: Assign supervisors</h2>
+        <span class="card__chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="fyp-detail-collapse__body">
+        <p class="muted">Supervisor assignment is currently disabled by server configuration.</p>
+      </div>
+    </details>
+    {% endif %}
+
+    {% include "final_year_projects/partials/proposal_workspace.html" %}
+
+    {% if fyp_advanced_workflow and fyp_panel_review and fyp_supervisor_proposals and phase3_proposals %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Panel review</h2></div>
+      <p class="muted small">Send submitted proposals to the panel when ready. Panel members complete reviews from their tasks or the links below.</p>
+      <ul class="list">
+        {% for p in phase3_proposals %}
+        {% if p.assignment_id in fyp_visible_summary_assignment_ids %}
+        <li class="list__row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+          <div>
+            <div class="list__title">{{ p.title|default:"(no title)"|truncatechars:72 }}</div>
+            <div class="muted small">{{ p.assignment.supervisor.get_full_name|default:p.assignment.supervisor.username }} · {{ p.assignment.get_level_display }} · slot {{ p.slot }}</div>
+            <div class="muted small" style="margin-top:0.35rem;">Abstract: {{ p.description|default:"—"|truncatechars:140 }}</div>
+            {% if p.panel_feedback %}
+            <div class="muted small" style="margin-top:0.35rem;"><strong>Panel feedback</strong><br/>{{ p.panel_feedback|linebreaksbr }}</div>
+            {% endif %}
+            {% for r in p.panel_reviews.all %}
+            {% if r.review_round == p.panel_review_round %}
+            <div class="muted small" style="margin-top:0.25rem;">{{ r.panelist.get_full_name|default:r.panelist.username }}: {{ r.get_decision_display }}</div>
+            {% endif %}
+            {% endfor %}
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+            <span class="badge badge--{{ p.status|lower }}">{{ p.get_status_display }}</span>
+            {% if fyp_student_assignment and p.status == 'PANEL_APPROVED' %}
+            <span class="muted small">{{ p.students.count }} student{% if p.students.count != 1 %}s{% endif %}</span>
+            {% if p.selected_for_hou %}
+            <span class="badge">Included in HoU package</span>
+            {% else %}
+            <span class="badge">Not in HoU package</span>
+            {% endif %}
+            {% endif %}
+            {% if p.pk in phase4_proposal_manage_students_ids %}
+            <a class="btn btn--small" href="{% url 'final_year_projects:student_assignments' p.pk %}">Manage students</a>
+            {% endif %}
+            {% if p.pk in phase4_proposal_toggle_hou_ids %}
+            <form method="post" action="{% url 'final_year_projects:proposal_toggle_hou' p.pk %}" style="margin:0;">
+              {% csrf_token %}
+              {% if p.selected_for_hou %}
+              <input type="hidden" name="selected" value="0" />
+              <button type="submit" class="btn btn--small">Remove from HoU package</button>
+              {% else %}
+              <input type="hidden" name="selected" value="1" />
+              <button type="submit" class="btn btn--small btn--primary">Include in HoU package</button>
+              {% endif %}
+            </form>
+            {% endif %}
+            {% if p.pk in phase3_send_to_panel_ids %}
+            <form method="post" action="{% url 'final_year_projects:send_proposal_to_panel' p.pk %}" style="margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--small btn--primary">Send to panel</button>
+            </form>
+            {% endif %}
+            {% if p.pk in phase3_pending_panel_ids %}
+            <a class="btn btn--small btn--primary" href="{% url 'final_year_projects:panel_review' p.pk %}">Panel review</a>
+            {% endif %}
+            {% if user.is_authenticated and user.id == p.assignment.supervisor_id and p.status == 'REVISION_REQUESTED' %}
+            <a class="btn btn--small" href="{% url 'final_year_projects:proposal_revision' p.pk %}">Revise proposal</a>
+            {% endif %}
+          </div>
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if fyp_hou_approval and template.hou_approved_at %}
+    <div class="card" style="margin-bottom: var(--space-lg); border-left: 4px solid #2d6a4f;">
+      <div class="card__head"><h2>Locked after Head of Unit approval</h2></div>
+      <p class="muted small">This template was approved by the Head of Unit. Template setup, proposals, and panel decisions are locked. Student assignment on approved proposals remains available for supervisors and coordinators.</p>
+    </div>
+    {% endif %}
+
+    {% if fyp_advanced_workflow and fyp_hou_approval and fyp_student_assignment %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Head of Unit package</h2></div>
+      <p><span class="badge">{% if template.hou_package_state %}{{ template.get_hou_package_state_display }}{% else %}Not submitted{% endif %}</span>
+        {% if template.hou_submitted_at %}<span class="muted small">Submitted {{ template.hou_submitted_at|date:"d M Y, g:i A" }}</span>{% endif %}
+      </p>
+      {% if template.hou_package_state == 'HOU_RETURNED' and template.hou_return_remarks %}
+      <p class="muted small" style="margin-top:0.5rem;"><strong>HoU remarks</strong><br/>{{ template.hou_return_remarks|linebreaksbr }}</p>
+      {% endif %}
+      {% if can_submit_hou_package %}
+        {% if not template.hou_package_state or template.hou_package_state == 'HOU_RETURNED' %}
+        <form method="post" action="{% url 'final_year_projects:submit_hou_package' template.pk %}" style="margin-top:0.75rem;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--primary">Submit package to Head of Unit</button>
+        </form>
+        <p class="muted small" style="margin-top:0.5rem;">Only Program Coordinators or Unit Project Coordinators can submit. Level coordinators prepare selections first.</p>
+        {% endif %}
+      {% endif %}
+      {% if can_review_hou_package %}
+      <p style="margin-top:0.75rem;"><a class="btn btn--primary" href="{% url 'final_year_projects:hou_review' template.pk %}">Review package</a></p>
+      {% elif user.is_authenticated and template.hou_package_state == 'SUBMITTED_TO_HOU' %}
+      <p class="muted small" style="margin-top:0.75rem;">Awaiting Head of Unit action.</p>
+      {% endif %}
+      {% if show_fyp_hou_queue_link %}
+      <p style="margin-top:0.75rem;"><a class="btn btn--small" href="{% url 'final_year_projects:hou_queue' %}">HoU queue</a></p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <details class="card fyp-detail-collapse" style="margin-bottom: var(--space-lg);">
+      <summary class="card__head card__head--expandable">
+        <h2>Project coordinators</h2>
+        <span class="card__chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="fyp-detail-collapse__body">
+        <ul class="list">
+          {% for c in template.project_coordinators.all %}
+          <li class="list__row"><div class="list__title">{{ c.get_level_display }}</div><div class="muted">{{ c.user.get_full_name|default:c.user.username }}</div></li>
+          {% empty %}
+          <li class="muted">None assigned yet. Use Edit settings to assign one coordinator per level.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </details>
+
+    <details class="card fyp-detail-collapse" style="margin-bottom: var(--space-lg);">
+      <summary class="card__head card__head--expandable">
+        <h2>Panel members by level</h2>
+        <span class="card__chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="fyp-detail-collapse__body">
+        <ul class="list">
+          {% for row in panel_level_rows %}
+          <li class="list__row" style="flex-direction:column; align-items:flex-start; gap:0.35rem;">
+            <span class="list__title">{{ row.label }}</span>
+            <span class="muted small">
+              Project coordinator:
+              {% if row.coordinator %}
+                {{ row.coordinator.get_full_name|default:row.coordinator.username }}
+              {% else %}
+                Not assigned
+              {% endif %}
+            </span>
+            {% if row.panel_members %}
+            <ul class="muted small" style="margin:0; padding-left:1rem;">
+              {% for u in row.panel_members %}
+              <li>{{ u.get_full_name|default:u.username }}</li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="muted small" style="margin:0;">No panel members assigned for this level.</p>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </details>
+
+    {% if fyp_advanced_workflow %}
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head"><h2>Proposals</h2></div>
+      {% if proposals %}
+      <ul class="list">
+        {% for p in proposals %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">Slot {{ p.slot }} · {{ p.title|default:"(no title yet)" }}</div>
+            <div class="muted small">{{ p.assignment.supervisor.get_full_name|default:p.assignment.supervisor.username }} · {{ p.assignment.get_level_display }}</div>
+            {% with prs=panel_reviews_by_proposal %}
+            {% with list=prs|get_item:p.pk %}
+            {% if list %}
+            <ul class="muted small" style="margin-top:0.35rem;">
+              {% for r in list %}
+              <li>{{ r.panelist.get_full_name|default:r.panelist.username }}: {{ r.get_decision_display }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% endwith %}
+            {% endwith %}
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+            <span class="badge badge--{{ p.status|lower }}">{{ p.get_status_display }}</span>
+            {% if p.status == 'DRAFT' or p.status == 'REJECTED' or p.status == 'APPROVED_MODIFIED' %}
+              {% if user.id == p.assignment.supervisor_id %}
+              <a class="btn btn--small" href="{% url 'final_year_projects:proposal_edit' p.pk %}">Edit / submit</a>
+              {% endif %}
+            {% endif %}
+            {% if p.id in pending_panel_ids %}
+              <a class="btn btn--small" href="{% url 'final_year_projects:panel_review' p.pk %}">Panel review</a>
+            {% endif %}
+            {% if can_edit %}
+              {% if p.status == 'APPROVED' or p.status == 'APPROVED_MODIFIED' %}
+                <form method="post" action="{% url 'final_year_projects:queue_hou' p.pk %}" style="margin:0;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn--small">Queue for HoU</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No supervisors assigned yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head"><h2>Head of Unit queue</h2></div>
+      {% if is_hou %}
+      {% for p in proposals %}
+        {% if p.status == 'HOU_QUEUED' %}
+        <div class="list__row" style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="list__title">{{ p.title|default:"Proposal" }} · {{ p.assignment.supervisor.get_full_name|default:p.assignment.supervisor.username }}</div>
+            <div class="muted small">Slot {{ p.slot }}</div>
+          </div>
+          <a class="btn btn--small" href="{% url 'final_year_projects:hou_decision' p.pk %}">Decide</a>
+        </div>
+        {% endif %}
+      {% endfor %}
+      {% else %}
+      <p class="muted small">Head of Unit decisions appear here when proposals are queued.</p>
+      {% endif %}
+      <p class="muted small" style="margin-top:0.75rem;">Use “Queue for HoU” on approved proposals when this template is ready for unit-level sign-off.</p>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

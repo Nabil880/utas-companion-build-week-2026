@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Advisory audit{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <p><a href="{% url 'advising_registrar_projection_hub' %}" class="muted">← Registrar course projections</a></p>
+      <h1>Advisory audit</h1>
+      <p class="muted">Sample advisees per advisor and review transcript, registration, projection, and form evidence for your unit.</p>
+      <p class="muted small" style="margin-top:var(--space-sm);">
+        Scope: <strong>{{ registrar_scope.label }}</strong>.
+        Audit semester: <strong>{{ audit_semester.semester_label|default:"—" }}</strong>.
+      </p>
+    </div>
+
+    <section class="card" style="margin-bottom:var(--space-lg);border-color:rgba(57,89,168,.30);">
+      <div class="card__head"><h2>Advisors in scope</h2><span class="pill">{{ registrar_scope.scope_level }}</span></div>
+      <p class="muted small" style="margin-top:0;">
+        Eligible advisors are selected by default. HoU, HoD, VC, and AVC are excluded. Deselect any advisor you do not want in this run.
+      </p>
+      {% if candidates and has_selectable_advisors %}
+        <form method="post" class="form">
+          {% csrf_token %}
+          <table class="projection-course-table" style="width:100%;border-collapse:collapse;">
+            <thead>
+              <tr>
+                <th style="width:3rem;">Include</th>
+                <th>Advisor</th>
+                <th>Unit</th>
+                <th>Advisees</th>
+                <th>PT advisees</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in candidates %}
+                <tr>
+                  <td>
+                    {% if c.user_id in selectable_ids %}
+                      <input type="checkbox" name="advisor_ids" value="{{ c.user_id }}" checked>
+                    {% else %}
+                      <input type="checkbox" disabled>
+                    {% endif %}
+                  </td>
+                  <td><strong>{{ c.display_name }}</strong></td>
+                  <td>{{ c.unit|default:"—" }}</td>
+                  <td>{{ c.advisee_count }}</td>
+                  <td>{% if c.has_pt_advisees %}Yes{% else %}No{% endif %}</td>
+                  <td>
+                    {% if c.excluded_reason %}
+                      <span class="muted small">{{ c.excluded_reason }}</span>
+                    {% elif c.advisee_count == 0 %}
+                      <span class="muted small">No advisee profiles</span>
+                    {% else %}
+                      <span class="pill">Eligible</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p style="margin-top:var(--space-lg);">
+            <button type="submit" class="btn btn--primary">Generate audit sample</button>
+          </p>
+        </form>
+      {% elif candidates %}
+        <p class="muted">No advisors are available for audit after leadership exclusions (HoU, HoD, VC, and AVC). Adjust unit scope or advisee assignments, or contact your administrator.</p>
+      {% else %}
+        <p class="muted">No advisors with advisee profiles were found in your unit scope.</p>
+      {% endif %}
+    </section>
+
+    {% if recent_runs %}
+      <section class="card">
+        <div class="card__head"><h2>Recent audit runs</h2></div>
+        <table class="projection-course-table" style="width:100%;border-collapse:collapse;">
+          <thead><tr><th>Run</th><th>Scope</th><th>Audit semester</th><th>Samples</th><th>Created</th><th></th></tr></thead>
+          <tbody>
+            {% for r in recent_runs %}
+              <tr>
+                <td>#{{ r.pk }}</td>
+                <td>{{ r.scope_unit|default:"All units" }}</td>
+                <td>{{ r.audit_semester_label|default:r.audit_semester_code }}</td>
+                <td>{{ r.summary_json.sample_count|default:"—" }}</td>
+                <td>{{ r.created_at|date:"d M Y, g:i A" }}</td>
+                <td><a class="btn btn--secondary" href="{% url 'advising_advisory_audit_run' run_id=r.pk %}">Open results</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

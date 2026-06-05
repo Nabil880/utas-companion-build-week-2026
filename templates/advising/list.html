@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+{% block title %}Academic Advising · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .advising-summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space);margin-bottom:var(--space-lg);}
+      .advising-summary-tile{background:rgba(15,26,48,.85);border:1px solid rgba(57,89,168,.22);border-radius:var(--radius);padding:var(--space);box-shadow:var(--shadow);}
+      .advising-summary-tile__value{font-size:var(--text-2xl);font-weight:800;line-height:1.1;}
+      .advising-summary-tile__label{color:var(--muted);margin-top:.35rem;}
+      .advising-student-card{position:relative;overflow:hidden;}
+      .advising-student-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 0%,rgba(246,137,33,.96) 50%,transparent 100%) top left/200% 3px no-repeat,linear-gradient(180deg,transparent 0%,rgba(246,137,33,.96) 50%,transparent 100%) top right/3px 200% no-repeat,linear-gradient(270deg,transparent 0%,rgba(246,137,33,.96) 50%,transparent 100%) bottom right/200% 3px no-repeat,linear-gradient(0deg,transparent 0%,rgba(246,137,33,.96) 50%,transparent 100%) bottom left/3px 200% no-repeat;}
+      .advising-student-card.is-analyzing::after{opacity:1;animation:advising-card-beam 4s linear infinite;}
+      @keyframes advising-card-beam{0%,8%{opacity:1;background-position:-200% 0,100% -200%,200% 100%,0 200%;}30%{opacity:1;background-position:200% 0,100% 200%,-200% 100%,0 -200%;}31%,100%{opacity:0;background-position:200% 0,100% 200%,-200% 100%,0 -200%;}}
+      /* Transcript ZIP upload: white border beam while the form is submitting (server processing import). */
+      .advising-upload-details{position:relative;overflow:hidden;border-radius:inherit;}
+      .advising-upload-details::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.92) 50%,transparent 100%) top left/200% 3px no-repeat,linear-gradient(180deg,transparent 0%,rgba(255,255,255,.92) 50%,transparent 100%) top right/3px 200% no-repeat,linear-gradient(270deg,transparent 0%,rgba(255,255,255,.92) 50%,transparent 100%) bottom right/200% 3px no-repeat,linear-gradient(0deg,transparent 0%,rgba(255,255,255,.92) 50%,transparent 100%) bottom left/3px 200% no-repeat;}
+      .advising-upload-details.is-upload-loading::after{opacity:1;animation:advising-upload-beam 3s linear infinite;}
+      @keyframes advising-upload-beam{0%,8%{opacity:1;background-position:-200% 0,100% -200%,200% 100%,0 200%;}30%{opacity:1;background-position:200% 0,100% 200%,-200% 100%,0 -200%;}31%,100%{opacity:0;background-position:200% 0,100% 200%,-200% 100%,0 -200%;}}
+      .advising-collapse summary{cursor:pointer;list-style:none;}
+      .advising-collapse summary::-webkit-details-marker{display:none;}
+      .advising-collapse .card__chevron{transition:transform .2s ease;}
+      .advising-collapse[open] .card__chevron{transform:rotate(180deg);}
+      .advising-collapse .card__head{margin-bottom:0;}
+      .advising-profile-summary{flex:1;min-width:0;width:100%;}
+      .advising-collapse summary.card__head{align-items:flex-start;}
+      .advising-profile-title{display:grid;gap:.35rem;min-width:0;}
+      .advising-profile-title h3,.advising-profile-title p{margin:0;}
+      .advising-profile-identity{min-width:0;}
+      .advising-profile-name{margin:0;line-height:1.2;font-size:1.05rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .advising-profile-meta-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem .75rem;min-width:0;font-size:.92rem;}
+      .advising-profile-meta-row .advising-profile-id{flex:0 0 auto;}
+      .advising-profile-meta-row .advising-freshness{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+      .advising-profile-meta-line{color:var(--muted);font-size:.95rem;}
+      .advising-badges,.advising-action-row,.advising-filter-toggles{display:flex;flex-wrap:wrap;gap:.65rem;}
+      .advising-badges{display:flex;flex-wrap:nowrap;gap:.45rem;align-items:center;min-width:0;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
+      .advising-badges:empty{display:none;}
+      .advising-profile-metrics{display:flex;flex-wrap:nowrap;gap:.65rem 1rem;align-items:baseline;min-width:0;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;}
+      .advising-metric{display:inline-flex;align-items:baseline;gap:.35rem;flex:0 0 auto;min-width:auto;padding:0;border-radius:0;background:none;border:none;}
+      .advising-metric__label,.advising-freshness{color:var(--muted);font-size:.92rem;}
+      .advising-metric__value{font-weight:800;margin-top:0;}
+      .advising-badge{display:inline-flex;align-items:center;padding:.45rem .8rem;border-radius:999px;border:1px solid rgba(255,255,255,.12);font-size:.92rem;background:rgba(255,255,255,.06);}
+      .advising-badge--success{border-color:rgba(74,222,128,.4);background:rgba(74,222,128,.14);}
+      .advising-badge--warning{border-color:rgba(246,137,33,.4);background:rgba(246,137,33,.16);}
+      .advising-badge--danger{border-color:rgba(255,120,120,.45);background:rgba(255,120,120,.12);}
+      .advising-badge--neutral{border-color:rgba(57,89,168,.35);background:rgba(57,89,168,.17);}
+      .advising-freshness--partial{color:#ffcf8a;}
+      .advising-freshness--stale{color:#ffb3b3;}
+      .advising-filters{display:grid;grid-template-columns:minmax(220px,1.6fr) repeat(3,minmax(150px,1fr));gap:var(--space);align-items:end;}
+      .advising-filter-toggles label{display:inline-flex;align-items:center;gap:.55rem;cursor:pointer;}
+      .advising-filter-toggles input{width:auto;margin:0;}
+      .advising-profile-content{padding-top:var(--space);}
+      .advising-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--space);}
+      @media (max-width:920px){.advising-filters{grid-template-columns:1fr;}}
+      .advising-import-dialog{border:1px solid rgba(57,89,168,.4);border-radius:var(--radius);max-width:min(100%,520px);padding:0;background:rgba(15,26,48,.98);color:inherit;box-shadow:0 12px 40px rgba(0,0,0,.45);}
+      .advising-import-dialog::backdrop{background:rgba(0,0,0,.55);}
+      .advising-import-dialog__body{padding:var(--space-lg);}
+      .advising-import-dialog__actions{display:flex;flex-wrap:wrap;gap:var(--space);margin-top:var(--space-lg);align-items:center;}
+    </style>
+
+    <div class="page__header">
+      <h1>Academic Advising</h1>
+      {% if latest_batch %}
+        <p class="muted">Latest transcript import: {{ latest_batch.created_at|date:"d M Y, g:i A" }} by {{ latest_batch.created_by.get_full_name|default:latest_batch.created_by.username }}</p>
+      {% endif %}
+      <p style="display:flex;gap:.75rem;flex-wrap:wrap;">
+        <a class="btn btn--primary" href="{% url 'advising_projection_dashboard' %}">Generate course projections</a>
+        <a class="btn btn--secondary" href="{% url 'advising_actions_dashboard' %}">Open Advising Actions</a>
+        {% if can_view_cohort_overview %}
+          <a class="btn btn--secondary" href="{% url 'advising_cohort_overview' %}">Open Cohort Overview</a>
+        {% endif %}
+        {% if user.is_superuser %}
+          <button type="button" class="btn btn--secondary" id="advising-import-settings-open">Transcript import rules</button>
+        {% endif %}
+      </p>
+    </div>
+
+    {% if can_run_advisory_audit %}
+      <section class="card card--accent" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Advisory Audit</h2></div>
+        <p class="muted" style="margin-top:0;">
+          Select advisors, generate audit samples, send review tasks, and download signed audit forms.
+        </p>
+        <a class="btn btn--secondary" href="{% url 'advising_advisory_audit' %}">Open Advisory Audit</a>
+      </section>
+    {% endif %}
+
+    {% if user.is_superuser %}
+    <dialog id="advising-import-settings-dialog" class="advising-import-dialog">
+      <div class="advising-import-dialog__body">
+        <h2 style="margin:0 0 .5rem 0;font-size:1.15rem;">Transcript import rules</h2>
+        <p class="muted" style="margin:0 0 var(--space) 0;">These apply to every transcript ZIP import. The <strong>anchor</strong> is the “current term” for freshness; the <strong>gap</strong> is how many regular semesters behind that anchor a PDF’s latest grades may be.</p>
+        <p class="muted" style="margin:0 0 var(--space) 0;"><strong>Active:</strong> {{ import_anchor_description }} · {{ import_gap_description }}</p>
+        <form method="post" action="{% url 'advising_import_anchor_settings' %}">
+          {% csrf_token %}
+          <div class="form" style="display:grid;gap:var(--space);">
+            <div>
+              <label for="id_modal_transcript_anchor">Fixed pivot (catalog term)</label>
+              <input id="id_modal_transcript_anchor" class="form__input" type="text" name="transcript_anchor_term_label" value="{{ import_anchor_initial|default:'' }}" placeholder="e.g. 2025 Spring" autocomplete="off">
+              <div class="muted small" style="margin-top:.35rem;">Empty = automatic anchor (latest catalog term in the current calendar year). The env ADVISING_IMPORT_ANCHOR_TERM_LABEL is used only when this is empty.</div>
+            </div>
+            <div>
+              <label for="id_modal_max_gap">Max semester gap</label>
+              <input id="id_modal_max_gap" class="form__input" type="number" name="max_semester_gap" value="{{ import_gap_initial }}" min="0" max="64" placeholder="Env default ({{ import_gap_env_default }})">
+              <div class="muted small" style="margin-top:.35rem;">Empty = use ADVISING_IMPORT_MAX_SEMESTER_GAP from the environment (currently {{ import_gap_env_default }}).</div>
+            </div>
+          </div>
+          <div class="advising-import-dialog__actions">
+            <button type="submit" name="action" value="save" class="btn btn--primary">Save</button>
+            <button type="button" class="btn btn--ghost" id="advising-import-settings-close">Cancel</button>
+            <button type="submit" name="action" value="clear_pivot" class="btn btn--secondary">Reset pivot</button>
+            <button type="submit" name="action" value="clear_gap" class="btn btn--secondary">Reset gap to env</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+    <script>
+      (function () {
+        var openBtn = document.getElementById("advising-import-settings-open");
+        var dlg = document.getElementById("advising-import-settings-dialog");
+        var closeBtn = document.getElementById("advising-import-settings-close");
+        if (!dlg) return;
+        if (openBtn) openBtn.addEventListener("click", function () { if (dlg.showModal) dlg.showModal(); });
+        if (closeBtn) closeBtn.addEventListener("click", function () { dlg.close(); });
+        dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+      })();
+    </script>
+    {% endif %}
+
+    {% if can_manage_policy %}
+      <section class="card card--accent2" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Policy & Curriculum Management</h2>
+          {% if active_policy_version %}<span class="pill">Active v{{ active_policy_version.version_number }}</span>{% endif %}
+        </div>
+        <p class="muted" style="margin-top:0;">Registrar-facing policy packs, curriculum versions, and audit history live here.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space);">
+          <a class="btn btn--primary" href="{% url 'advising_policy_overview' %}">Manage Policy</a>
+          <a class="btn btn--secondary" href="{% url 'advising_curriculum_management' %}">Manage Curriculum</a>
+          <a class="btn btn--secondary" href="{% url 'advising_policy_audit' %}">View Audit History</a>
+          {% if policy_needs_review_count %}<span class="pill">{{ policy_needs_review_count }} rules need review</span>{% endif %}
+        </div>
+      </section>
+    {% endif %}
+
+    <section class="advising-summary-strip">
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.total_advisees }}</div><div class="advising-summary-tile__label">Total advisees</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.missing_advisee_report_matches }}</div><div class="advising-summary-tile__label">Missing advisee report matches</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.missing_eligibility_data }}</div><div class="advising-summary-tile__label">Missing eligibility data</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.probation_at_risk_count }}</div><div class="advising-summary-tile__label">Probation / at risk</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.english_attention_count }}</div><div class="advising-summary-tile__label">English advisory</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.unresolved_rule_warnings_count }}</div><div class="advising-summary-tile__label">Unresolved rule warnings</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.ready_for_progression_count }}</div><div class="advising-summary-tile__label">Ready for next-level progression</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.needs_projection_review_count }}</div><div class="advising-summary-tile__label">Need advisor review before projection export</div></article>
+    </section>
+
+    {% if request.GET.import_done == "1" and latest_batch and latest_batch.summary_json.timetable %}
+      {% with tt=latest_batch.summary_json.timetable %}
+        {% if tt.pdf_files_seen or tt.profiles_updated or tt.timetable_skipped_count or tt.timetable_warning_count %}
+          <section class="card" style="margin-bottom:var(--space-lg);border-color:rgba(57,89,168,.35);">
+            <div class="card__head"><h2>Last import — timetable</h2></div>
+            <p class="muted" style="margin-top:0;">Timetable PDFs seen: {{ tt.pdf_files_seen|default:0 }} · Profiles updated: {{ tt.profiles_updated|default:0 }}</p>
+            {% if tt.warnings %}
+              <p class="muted small" style="margin-bottom:.35rem;">Warnings</p>
+              <ul class="muted small" style="margin:0;padding-left:1.25rem;">
+                {% for line in tt.warnings %}<li>{{ line }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+            {% if tt.skipped %}
+              <p class="muted small" style="margin:.75rem 0 .35rem;">Skipped</p>
+              <ul class="muted small" style="margin:0;padding-left:1.25rem;">
+                {% for line in tt.skipped %}<li>{{ line }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </section>
+        {% endif %}
+      {% endwith %}
+    {% endif %}
+
+    {% if can_view_cohort_overview %}
+      <p class="muted" style="margin-top:-.5rem;margin-bottom:var(--space-lg);">This page shows only advisees uploaded by your account. Use Cohort Overview for broader advising totals.</p>
+    {% endif %}
+
+    <section class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Find Advisees</h2></div>
+      <form method="get">
+        <div class="advising-filters">
+          <div>
+            <label for="advising-search">Search</label>
+            <input id="advising-search" type="search" name="q" value="{{ filters.q }}" placeholder="Search by student name, ID, specialization, or status">
+          </div>
+          <div>
+            <label for="advising-specialization">Specialization</label>
+            <select id="advising-specialization" name="specialization">
+              <option value="">All</option>
+              {% for item in filter_choices.specializations %}<option value="{{ item }}" {% if filters.specialization == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="advising-level">Level</label>
+            <select id="advising-level" name="level">
+              <option value="">All</option>
+              {% for item in filter_choices.levels %}<option value="{{ item }}" {% if filters.level == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="advising-eligibility">Eligibility status</label>
+            <select id="advising-eligibility" name="eligibility_status">
+              <option value="">All</option>
+              {% for item in filter_choices.eligibility_statuses %}<option value="{{ item }}" {% if filters.eligibility_status == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="advising-filter-toggles" style="margin-top:var(--space);">
+          <label><input type="checkbox" name="probation" value="1" {% if filters.probation == "1" %}checked{% endif %}> Probation</label>
+          <label><input type="checkbox" name="missing_english" value="1" {% if filters.missing_english == "1" %}checked{% endif %}> Missing English requirement data</label>
+          <label><input type="checkbox" name="at_risk" value="1" {% if filters.at_risk == "1" %}checked{% endif %}> At risk</label>
+          <label><input type="checkbox" name="unresolved_warnings" value="1" {% if filters.unresolved_warnings == "1" %}checked{% endif %}> Unresolved warnings</label>
+          <label for="projection-status" style="display:flex;align-items:center;gap:.5rem;">Projection status
+            <select id="projection-status" name="projection_status" style="width:auto;margin:0;min-width:160px;">
+              <option value="">All</option>
+              <option value="pending" {% if filters.projection_status == "pending" %}selected{% endif %}>Pending review</option>
+              <option value="ready" {% if filters.projection_status == "ready" %}selected{% endif %}>Ready</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;margin-top:var(--space);">
+          <button type="submit" class="btn btn--primary">Apply filters</button>
+          <a href="{% url 'advising_list' %}" class="btn btn--secondary">Reset</a>
+        </div>
+      </form>
+    </section>
+
+    <details id="advising-upload-panel" class="card card--accent advising-collapse advising-upload-details" style="margin-bottom: var(--space-lg);">
+      <summary class="card__head card__head--expandable"><h2>Transcript ZIP Upload</h2><span class="card__chevron" aria-hidden="true">▼</span></summary>
+      <div class="advising-profile-content">
+        <p class="muted" style="margin-top:0;">Upload one ZIP containing individual student transcript PDFs. You may include a My Advisee Report export (PDF or HTML/XLS); it is used only to map each student number to Dept Sem for Old/New intake classification and is not imported as a transcript. You may add per-student timetable PDFs (same ZIP); they are matched by student number and stored under each advisee for current-registration validation. Mis-scanned roster pages are skipped when they look like a full advisee table.</p>
+        <form method="post" enctype="multipart/form-data" class="form" id="advising-upload-form">
+          {% csrf_token %}
+          <label for="transcript-zip">Transcript ZIP</label>
+          <input id="transcript-zip" class="form__input" type="file" name="transcript_zip" accept=".zip" required>
+          <button type="submit" class="btn btn--primary" id="advising-upload-button">Upload transcripts</button>
+        </form>
+      </div>
+    </details>
+
+    <section class="card" data-status-url="{% url 'advising_profiles_status' %}">
+      <div class="card__head" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space);">
+        <h2 style="margin:0;">Student Profiles</h2>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;">
+          <span class="pill">{{ students|length }} shown{% if all_students_count != students|length %} / {{ all_students_count }} total{% endif %}</span>
+          {% if all_students_count %}
+            <form method="post" action="{% url 'advising_profiles_delete_all' %}" style="margin:0;" onsubmit="return confirm('Remove ALL advisee profiles for your account? This cannot be undone.');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--secondary">Remove all profiles</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+      {% if students %}
+        <div class="grid">
+          {% for student in students %}
+            <details class="card card--accent2 advising-student-card advising-collapse {% if student.analysis_status == 'QUEUED' or student.analysis_status == 'PENDING' or student.analysis_status == 'RUNNING' or student.analysis_status == 'STALE' %}is-analyzing{% endif %}" data-student-card data-analysis-status="{{ student.analysis_status|default:'' }}" data-student-id="{{ student.pk }}" data-analyze-url="{% url 'advising_profile_analyze' student.pk %}">
+              <summary class="card__head card__head--expandable">
+                <div class="advising-profile-summary">
+                  <div class="advising-profile-title">
+                    <div class="advising-profile-identity">
+                      <h3 class="advising-profile-name" title="{{ student.student_name|default:'Student' }}">{{ student.student_name|default:"Student" }}</h3>
+                    </div>
+                    <div class="advising-profile-meta-row">
+                      <span class="muted small advising-profile-id">ID {{ student.student_id }}</span>
+                      {% if student.display_intake_regime_label %}<span class="advising-badge advising-badge--neutral">{{ student.display_intake_regime_label }}</span>{% endif %}
+                      <span class="advising-freshness advising-freshness--{{ student.display_freshness_state }}" data-freshness>{{ student.display_freshness_label }}</span>
+                    </div>
+                    <div class="advising-badges">
+                      {% for badge in student.dashboard_badges_preview %}<span class="advising-badge advising-badge--{{ badge.tone }}">{{ badge.label }}</span>{% endfor %}
+                      {% if student.display_fdl4_text %}<span class="advising-badge advising-badge--neutral">{{ student.display_fdl4_text }}</span>{% endif %}
+                      {% if student.display_ielts_text %}<span class="advising-badge advising-badge--neutral">{{ student.display_ielts_text }}</span>{% endif %}
+                    </div>
+                    <div class="advising-profile-metrics">
+                      <div class="advising-metric"><span class="advising-metric__label">Sem GPA</span><span class="advising-metric__value" data-sem-gpa>{{ student.semester_gpa|default:"—" }}</span></div>
+                      <div class="advising-metric"><span class="advising-metric__label">CGPA</span><span class="advising-metric__value" data-cgpa>{{ student.cumulative_gpa|default:"—" }}</span></div>
+                      <div class="advising-metric"><span class="advising-metric__label">Level GPA</span><span class="advising-metric__value">{{ student.display_level_gpa_text }}</span></div>
+                    </div>
+                  </div>
+                </div>
+                <span class="card__chevron" aria-hidden="true">▼</span>
+              </summary>
+              <div class="advising-profile-content">
+                <div class="advising-stat-grid">
+                  <div class="card" style="margin:0;"><div class="muted small">Specialization</div><div style="font-weight:700;">{{ student.display_specialization }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Academic Level</div><div style="font-weight:700;" data-level>{{ student.display_academic_level }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Status Code</div><div style="font-weight:700;">{{ student.display_status_code }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Level GPA</div><div style="font-weight:700;">{{ student.display_level_gpa_text }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Eligibility Status</div><div style="font-weight:700;">{{ student.display_eligibility_status }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Intake</div><div style="font-weight:700;">{{ student.display_intake_regime_label|default:"—" }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Progression</div><div style="font-weight:700;">{{ student.display_progression_status }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">English</div><div style="font-weight:700;">{{ student.display_english_status }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Level Mixing</div><div style="font-weight:700;">{{ student.display_level_mixing_status }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Study Duration</div><div style="font-weight:700;">{{ student.display_study_duration_status }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Probation Status</div><div style="font-weight:700;" data-probation>{{ student.display_probation_status }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Gender</div><div style="font-weight:700;" data-gender>{{ student.display_gender }}</div></div>
+                  <div class="card" style="margin:0;"><div class="muted small">Birth Date</div><div style="font-weight:700;" data-birth-date>{{ student.display_birth_date }}</div></div>
+                </div>
+                <div class="advising-action-row" style="margin-top:var(--space);">
+                  <a class="btn btn--primary" href="{% url 'advising_workspace' student.pk %}">Open Advisee Workspace</a>
+                  <form method="post" action="{% url 'advising_profile_delete' student.pk %}" style="display:inline;" onsubmit="return confirm('Remove this advisee profile? This cannot be undone.');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn--secondary">Remove profile</button>
+                  </form>
+                </div>
+                <details class="card" style="margin-top: var(--space);">
+                  <summary style="cursor:pointer;font-weight:700;">AI Insight</summary>
+                  <div style="margin-top: var(--space); display:grid; gap: var(--space);">
+                    <div class="card" style="margin:0;"><div class="muted small">AI Insight Summary</div><div style="font-weight:700;" data-analysis-summary>{{ student.display_analysis_summary }}</div></div>
+                    <p class="muted small" data-ai-privacy-note style="margin:0;">Student identifiers are removed before AI analysis.</p>
+                    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space);">
+                      <div class="card" style="margin:0;"><div class="muted small">Meeting priority</div><div style="font-weight:700;" data-meeting-priority>{{ student.display_meeting_priority }}</div></div>
+                      <div class="card" style="margin:0;"><div class="muted small">Trust note</div><div style="font-weight:700;">AI-assisted advisory content</div></div>
+                    </div>
+                    <div class="card" style="margin:0;" data-strengths-section {% if not student.display_ai_strengths %}hidden{% endif %}><div class="muted small">Strengths</div><ul style="margin:0.5rem 0 0 1rem;" data-strengths-list>{% for item in student.display_ai_strengths %}<li>{{ item }}</li>{% endfor %}</ul></div>
+                    <div class="card" style="margin:0;" data-focus-section {% if not student.display_ai_focus_areas %}hidden{% endif %}><div class="muted small">Focus areas</div><ul style="margin:0.5rem 0 0 1rem;" data-focus-list>{% for item in student.display_ai_focus_areas %}<li>{{ item }}</li>{% endfor %}</ul></div>
+                    <div class="card" style="margin:0;" data-trends-section {% if not student.display_ai_trend_notes %}hidden{% endif %}><div class="muted small">Trend notes</div><ul style="margin:0.5rem 0 0 1rem;" data-trends-list>{% for item in student.display_ai_trend_notes %}<li>{{ item }}</li>{% endfor %}</ul></div>
+                    <div class="card" style="margin:0;" data-talking-points-section {% if not student.display_ai_talking_points %}hidden{% endif %}><div class="muted small">Advisor talking points</div><ul style="margin:0.5rem 0 0 1rem;" data-talking-points-list>{% for item in student.display_ai_talking_points %}<li>{{ item }}</li>{% endfor %}</ul></div>
+                    <div class="card" style="margin:0;" data-student-draft-section {% if not student.display_ai_student_draft %}hidden{% endif %}><div class="muted small">Student-friendly draft</div><div data-student-draft>{{ student.display_ai_student_draft }}</div></div>
+                  </div>
+                </details>
+                {% if student.latest_transcript_artifact and student.latest_transcript_artifact.file %}
+                  <p style="margin: var(--space) 0 0;"><a class="btn btn--secondary" href="{{ student.latest_transcript_artifact.file.url }}" download="{{ student.latest_transcript_artifact.original_name|default:'transcript.pdf' }}">Download latest transcript</a></p>
+                {% endif %}
+              </div>
+            </details>
+          {% endfor %}
+        </div>
+      {% else %}
+        {% if all_students_count %}
+          <p class="muted">No advisees match the current filters yet.</p>
+        {% else %}
+          <p class="muted">No student profiles yet.</p>
+        {% endif %}
+      {% endif %}
+    </section>
+  </div>
+  <script>
+    (() => {
+      const form = document.getElementById("advising-upload-form");
+      const button = document.getElementById("advising-upload-button");
+      const uploadPanel = document.getElementById("advising-upload-panel");
+      const csrfToken = document.querySelector("#advising-upload-form input[name='csrfmiddlewaretoken']")?.value || "";
+      const statusUrl = document.querySelector("[data-status-url]")?.dataset.statusUrl || "";
+      if (form && button) {
+        form.addEventListener("submit", () => {
+          button.disabled = true;
+          button.textContent = "Uploading transcripts and queuing analysis...";
+          if (uploadPanel) {
+            uploadPanel.open = true;
+            uploadPanel.classList.add("is-upload-loading");
+          }
+        });
+      }
+      function setList(section, items) {
+        if (!section) return;
+        const list = section.querySelector("ul");
+        if (!items || !items.length) {
+          section.hidden = true;
+          if (list) list.innerHTML = "";
+          return;
+        }
+        section.hidden = false;
+        if (list) list.innerHTML = items.map(item => `<li>${item}</li>`).join("");
+      }
+      function cardShouldShowAnalysisAnimation(status) {
+        const st = (status || "").trim();
+        return ["QUEUED", "PENDING", "RUNNING", "STALE"].includes(st);
+      }
+      function applyAnalysisAnimation(card, status) {
+        card.classList.toggle("is-analyzing", cardShouldShowAnalysisAnimation(status));
+      }
+      async function analyzeCard(card) {
+        const url = card.dataset.analyzeUrl;
+        if (!url) return;
+        card.dataset.analysisStatus = "QUEUED";
+        applyAnalysisAnimation(card, "QUEUED");
+        try {
+          const response = await fetch(url, {method: "POST", headers: {"X-CSRFToken": csrfToken, "X-Requested-With": "XMLHttpRequest"}});
+          if (!response.ok) throw new Error("analysis request failed");
+          const summary = card.querySelector("[data-analysis-summary]");
+          if (summary) summary.textContent = "AI advising analysis is queued.";
+        } catch (error) {
+          card.dataset.analysisStatus = "ERROR";
+          applyAnalysisAnimation(card, "ERROR");
+          const summary = card.querySelector("[data-analysis-summary]");
+          if (summary) summary.textContent = "AI analysis could not be completed for this profile.";
+        }
+      }
+      function cardAnalysisStatus(card) {
+        return (card.dataset.analysisStatus || card.getAttribute("data-analysis-status") || "").trim();
+      }
+      function updateCard(card, data) {
+        const st = (data.analysis_status || "").trim();
+        card.dataset.analysisStatus = st;
+        card.setAttribute("data-analysis-status", st);
+        applyAnalysisAnimation(card, st);
+        const map = [["[data-analysis-summary]", data.status_label || data.summary || "AI advisory insight is not available yet."],["[data-meeting-priority]", data.meeting_priority || "Review"],["[data-level]", data.level || "—"],["[data-gender]", data.gender || "—"],["[data-birth-date]", data.birth_date || "—"],["[data-cgpa]", data.cgpa || "—"],["[data-sem-gpa]", data.sem_gpa || "—"],["[data-probation]", data.probation_label || "—"]];
+        map.forEach(([selector, value]) => { const node = card.querySelector(selector); if (node) node.textContent = value; });
+        setList(card.querySelector("[data-strengths-section]"), data.strengths || []);
+        setList(card.querySelector("[data-focus-section]"), data.focus_areas || []);
+        setList(card.querySelector("[data-trends-section]"), data.trend_notes || []);
+        setList(card.querySelector("[data-talking-points-section]"), data.talking_points || []);
+        const draftSection = card.querySelector("[data-student-draft-section]");
+        const draftNode = card.querySelector("[data-student-draft]");
+        if (draftSection) draftSection.hidden = !(data.student_draft || "");
+        if (draftNode) draftNode.textContent = data.student_draft || "";
+      }
+      async function pollStatuses(cards) {
+        if (!statusUrl || !cards.length) return false;
+        const ids = cards.map(card => card.dataset.studentId).filter(Boolean).join(",");
+        if (!ids) return false;
+        try {
+          const response = await fetch(`${statusUrl}?ids=${encodeURIComponent(ids)}`, {headers: {"X-Requested-With": "XMLHttpRequest"}});
+          if (!response.ok) throw new Error("status request failed");
+          const payload = await response.json();
+          const byId = new Map((payload.profiles || []).map(item => [String(item.id), item]));
+          cards.forEach(card => { const data = byId.get(card.dataset.studentId); if (data) updateCard(card, data); });
+          return cards.some(card => ["QUEUED", "PENDING", "RUNNING", "STALE"].includes(cardAnalysisStatus(card)));
+        } catch (error) {
+          return false;
+        }
+      }
+      async function bootstrapBackgroundAnalysis(cards) {
+        const errorCards = cards.filter(card => ["ERROR", "STALE"].includes(cardAnalysisStatus(card)));
+        // Queue one-by-one from top to bottom (avoids burst enqueues and rate-limit failures).
+        for (const card of errorCards) await analyzeCard(card);
+        let keepPolling = cards.some(card => ["QUEUED", "PENDING", "RUNNING", "STALE"].includes(cardAnalysisStatus(card)));
+        if (!keepPolling && errorCards.length) keepPolling = true;
+        if (!keepPolling) return;
+        const interval = window.setInterval(async () => {
+          const shouldContinue = await pollStatuses(cards);
+          if (!shouldContinue) window.clearInterval(interval);
+        }, 4000);
+        await pollStatuses(cards);
+      }
+      async function initAdvisingCardPolling() {
+        const allCards = Array.from(document.querySelectorAll("[data-student-card]"));
+        if (!allCards.length || !statusUrl) return;
+        await pollStatuses(allCards);
+        const active = allCards.filter(card => ["QUEUED", "PENDING", "RUNNING", "ERROR", "STALE"].includes(cardAnalysisStatus(card)));
+        if (active.length) await bootstrapBackgroundAnalysis(active);
+        const params = new URLSearchParams(window.location.search || "");
+        if (params.get("import_done") === "1") {
+          params.delete("import_done");
+          const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash || ""}`;
+          window.history.replaceState({}, "", next);
+        }
+      }
+      initAdvisingCardPolling();
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) initAdvisingCardPolling();
+      });
+    })();
+  </script>
+{% endblock %}

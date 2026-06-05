@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Advising Actions · Academic Advising{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <p><a href="{% url 'advising_list' %}" class="muted">← Back to Academic Advising</a></p>
+      <h1>Advising Actions</h1>
+      <p class="muted">Operational advising records, follow-up items, escalations, and generated forms.</p>
+    </div>
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Filter Actions</h2></div>
+      <form method="get" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--space);align-items:end;">
+        <div>
+          <label for="student_q">Student</label>
+          <input id="student_q" type="search" name="student_q" value="{{ filters.student_q }}" placeholder="Student name or ID">
+        </div>
+        <div>
+          <label for="status">Status</label>
+          <select id="status" name="status">
+            <option value="">All</option>
+            {% for value,label in status_choices %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="action_type">Action type</label>
+          <select id="action_type" name="action_type">
+            <option value="">All</option>
+            {% for value,label in type_choices %}<option value="{{ value }}" {% if filters.action_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
+          <button type="submit" class="btn btn--primary">Apply</button>
+          <a href="{% url 'advising_actions_dashboard' %}" class="btn btn--secondary">Reset</a>
+        </div>
+      </form>
+    </section>
+
+    <section class="grid">
+      {% for action in actions %}
+        {% include "advising/partials/action_card.html" with action=action %}
+      {% empty %}
+        <div class="card"><p class="muted">No advising actions match the current filters yet.</p></div>
+      {% endfor %}
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }} · Academic operations · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ task.title }}</h1>
+      <p class="muted">
+        <a href="{% url 'academic_operations_board' %}">← Back to board</a>
+      </p>
+    </div>
+
+    <div class="card" style="max-width: 720px;">
+      <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.75rem;align-items:center;">
+        <span class="ops-pill">{{ task.get_scope_type_display }}</span>
+        <span class="ops-pill">{{ target_label }}</span>
+        <span class="ops-pill">{{ task.get_priority_display }}</span>
+        <span class="ops-pill">{{ task.get_status_display }}</span>
+        {% if task.due_date %}
+          <span class="ops-pill">Due {{ task.due_date|date:"Y-m-d" }}</span>
+        {% else %}
+          <span class="ops-pill">No due date</span>
+        {% endif %}
+        {% if is_overdue %}
+          <span class="badge badge--blocked">Overdue</span>
+        {% endif %}
+        {% if is_read %}
+          <span class="ops-pill">Read</span>
+        {% else %}
+          <span class="ops-pill">Unread</span>
+        {% endif %}
+      </div>
+
+      {% if can_change_task_status %}
+        <div style="margin:0 0 1rem;padding:0.65rem 0.75rem;border:1px solid var(--border);border-radius:6px;background:var(--surface-alt, transparent);">
+          <p class="muted small" style="margin:0 0 0.5rem;">Update status</p>
+          <form method="post" class="form" action="" style="margin:0;">
+            {% csrf_token %}
+            <p style="margin-bottom:0.5rem;">
+              <label for="id_status_note_detail" class="muted small" style="display:block;margin-bottom:0.25rem;">Note (optional)</label>
+              <input id="id_status_note_detail" type="text" name="status_note" maxlength="500" class="form__input" style="width:100%;" placeholder="Short context…" />
+            </p>
+            <p style="margin:0;display:flex;flex-wrap:wrap;gap:0.35rem;">
+              {% for opt in task_status_options %}
+                <button type="submit" name="new_status" value="{{ opt.code }}" class="btn" style="padding:6px 10px;font-size:0.85rem;">{{ opt.label }}</button>
+              {% endfor %}
+            </p>
+          </form>
+        </div>
+      {% endif %}
+
+      {% if task.description %}
+        <div style="margin-bottom:1rem;white-space:pre-wrap;">{{ task.description }}</div>
+      {% endif %}
+
+      {% if show_provenance %}
+        <div style="margin:1rem 0 0.75rem; padding:0.75rem 0 0; border-top:1px solid var(--border);">
+          <h2 class="h3" style="font-size: var(--text-base); margin:0 0 0.5rem; color: var(--muted);">Task provenance</h2>
+          <dl style="margin:0; display:grid; grid-template-columns:auto 1fr; gap:0.2rem 1rem; font-size:0.9rem; align-items: baseline;">
+            {% for row in provenance_rows %}
+              <dt class="muted" style="margin:0;">{{ row.label }}</dt>
+              <dd style="margin:0;">{{ row.value }}</dd>
+            {% endfor %}
+          </dl>
+        </div>
+      {% endif %}
+
+      <div style="margin:1rem 0 0.75rem; padding:0.75rem 0 0; border-top:1px solid var(--border);">
+        <h2 class="h3" style="font-size: var(--text-base); margin:0 0 0.5rem; color: var(--muted);">Task updates</h2>
+        {% if task_updates %}
+          <ul class="ops-updates" style="list-style:none;margin:0;padding:0;">
+            {% for u in task_updates %}
+              <li style="margin-bottom:0.75rem;padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
+                <p class="muted small" style="margin:0 0 0.25rem;">
+                  {{ u.created_at|date:"Y-m-d H:i" }}
+                  · {% if u.is_system_generated %}System{% else %}{{ u.created_by.get_full_name|default:u.created_by.username }}{% endif %}
+                </p>
+                <div style="white-space:pre-wrap;font-size:0.95rem;">{{ u.body }}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted small" style="margin:0;">No updates yet.</p>
+        {% endif %}
+        {% if can_post_task_update %}
+          <form method="post" class="form" action="" style="margin-top:1rem;">
+            {% csrf_token %}
+            <label for="id_update_body" class="muted small" style="display:block;margin-bottom:0.35rem;">Add an update</label>
+            <textarea id="id_update_body" name="update_body" rows="3" class="form__textarea" style="width:100%;max-width:100%;" placeholder="Brief note for staff who can see this task…"></textarea>
+            <p style="margin-top:0.5rem;">
+              <button type="submit" name="post_update" value="1" class="btn btn--primary">Post update</button>
+            </p>
+          </form>
+        {% endif %}
+      </div>
+
+      <p class="muted small">Created by {{ task.created_by.get_full_name|default:task.created_by.username }} · {{ task.created_at|date:"Y-m-d H:i" }}</p>
+      {% if task.updated_at %}
+        <p class="muted small">Updated {{ task.updated_at|date:"Y-m-d H:i" }}</p>
+      {% endif %}
+
+      <div style="margin: 1.25rem 0 0.5rem; padding-top:1rem; border-top:1px solid var(--border);">
+        <h2 class="h3" style="font-size: var(--text-xl); margin: 0 0 0.5rem;">Acknowledgement</h2>
+        {% if ack_state == "not_required" %}
+          <p class="muted">Not required for this task.</p>
+        {% elif ack_state == "acknowledged" %}
+          <p>✓ You have acknowledged this task.</p>
+        {% elif task.requires_acknowledgement %}
+          <p class="muted" style="margin-bottom:0.75rem;">You have not acknowledged this task yet.</p>
+          <form method="post" class="form" action="">
+            {% csrf_token %}
+            <button type="submit" name="acknowledge" value="1" class="btn btn--primary">Acknowledge</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <style>
+    .ops-pill { font-size: 0.85rem; padding: 0.15rem 0.5rem; border-radius: 6px; border: 1px solid var(--border); color: var(--muted); }
+  </style>
+{% endblock %}

@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+{% block title %}Lab marks · {{ offering.course.code }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Lab marks</h1>
+      <p class="muted">
+        {{ offering.course.code }} — {{ offering.course.title }} · {{ offering.semester }} · {{ offering.academic_year }}
+        {% if via_task and lab_entry_request %}
+          · Requested by {{ lab_entry_request.requested_by.get_full_name|default:lab_entry_request.requested_by.username }}
+        {% endif %}
+      </p>
+    </div>
+
+    <p>
+      <a class="btn btn--ghost" href="{% if via_task %}{% url 'dashboard_home' %}{% else %}{% url 'final_results_offering_detail' offering.pk %}{% endif %}">
+        ← {% if via_task %}Back to dashboard{% else %}Back to course{% endif %}
+      </a>
+    </p>
+
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2>Scheme</h2>
+      </div>
+      {% if not lab_cfg.lab_enabled %}
+        <p class="muted">Lab is disabled for this course type. There are no lab marks to enter.</p>
+      {% else %}
+        <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md);">
+          <div class="card card--accent" style="margin:0; padding:0.9rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #dbeafe 12%);">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course type</div>
+            <div style="margin-top:0.35rem; font-weight:700;">Type {{ scheme.course_type.type_no|default:"—" }}</div>
+          </div>
+          <div class="card" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Lab enabled</div>
+            <div style="margin-top:0.35rem; font-weight:700;">{% if lab_cfg.lab_enabled %}Yes{% else %}No{% endif %}</div>
+          </div>
+          <div class="card card--accent2" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Lab total</div>
+            <div style="margin-top:0.35rem; font-weight:700;">{{ lab_cfg.lab_total_weight }}%</div>
+          </div>
+          <div class="card" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Activity</div>
+            <div style="margin-top:0.35rem; font-weight:700;">
+              {% if lab_cfg.activity.enabled %}
+                {{ lab_cfg.activity.weight }}%
+              {% else %}
+                Disabled
+              {% endif %}
+            </div>
+            <div class="muted small" style="margin-top:0.2rem;">
+              {% if lab_cfg.activity.enabled %}
+                {{ lab_cfg.activity.count }} slot{{ lab_cfg.activity.count|pluralize }}
+              {% else %}
+                —
+              {% endif %}
+            </div>
+          </div>
+          <div class="card" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Mid assessment</div>
+            <div style="margin-top:0.35rem; font-weight:700;">{% if lab_cfg.mid.enabled %}{{ lab_cfg.mid.weight }}%{% else %}Disabled{% endif %}</div>
+          </div>
+          <div class="card" style="margin:0; padding:0.9rem 1rem;">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Final assessment</div>
+            <div style="margin-top:0.35rem; font-weight:700;">{% if lab_cfg.final.enabled %}{{ lab_cfg.final.weight }}%{% else %}Disabled{% endif %}</div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if lab_cfg.lab_enabled %}
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0; white-space:nowrap;">Lab marks entry</h2>
+      </div>
+      {% if active_lab_entry_request %}
+        <div class="card card--accent2" style="margin:0 0 var(--space-lg) 0; padding:0.9rem 1rem;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+            <div>
+              <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Open lab-entry request</div>
+              <div style="margin-top:0.35rem; font-weight:700;">
+                {{ active_lab_entry_request.assigned_to.get_full_name|default:active_lab_entry_request.assigned_to.username }}
+              </div>
+              <div class="muted small" style="margin-top:0.2rem;">
+                {{ active_lab_entry_request.get_status_display }} · {{ active_lab_entry_request.created_at|date:"d M Y, g:i A" }}
+              </div>
+            </div>
+            <span class="badge badge--doing">{{ active_lab_entry_request.get_status_display }}</span>
+          </div>
+        </div>
+      {% elif via_task and lab_entry_request %}
+        <div class="card card--accent2" style="margin:0 0 var(--space-lg) 0; padding:0.9rem 1rem;">
+          <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Lab-entry task</div>
+          <div style="margin-top:0.35rem; font-weight:700;">
+            {{ lab_entry_request.requested_by.get_full_name|default:lab_entry_request.requested_by.username }}
+          </div>
+          <div class="muted small" style="margin-top:0.2rem;">
+            Status: {{ lab_entry_request.get_status_display }} · Sent {{ lab_entry_request.created_at|date:"d M Y, g:i A" }}
+          </div>
+        </div>
+      {% endif %}
+      <form method="post" id="lab-marks-form">
+        {% csrf_token %}
+        {% if lab_cfg.activity.enabled %}
+          <input type="hidden" name="activity_count" id="id_activity_count" value="{{ lab_cfg.activity.count }}">
+          <div class="card card--accent" style="margin:0 0 var(--space-lg) 0; padding:0.9rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #dbeafe 12%);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+              <div>
+                <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Lab activity columns</div>
+                <div style="margin-top:0.35rem; font-weight:700;">
+                  <span id="activity-count-label">{{ lab_cfg.activity.count }}</span> of {{ max_activity_slots }} slot{{ max_activity_slots|pluralize }} available
+                </div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn--ghost" id="remove-activity-col">Remove last activity</button>
+                <button type="button" class="btn btn--secondary" id="add-activity-col">Add activity</button>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+        <div style="display:flex; flex-direction:column; gap: var(--space-lg);">
+          {% for row in rows %}
+            {% with r=row.r %}
+            <section class="card card--accent" style="margin:0; padding:1rem 1.1rem; background: color-mix(in srgb, var(--surface) 90%, #dbeafe 10%);">
+              <div style="display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; align-items:flex-start; margin-bottom: calc(var(--space-lg) + 0.25rem);">
+                <div>
+                  <div style="font-weight:700; font-size:1.18rem; line-height:1.3;">{{ r.student_name }}</div>
+                </div>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
+                  <span class="pill">S No {{ forloop.counter }}</span>
+                  <span class="pill">Sec.No {{ r.section_number|default:"—" }}</span>
+                  <span class="pill">ID {{ r.student_number }}</span>
+                </div>
+              </div>
+
+              <div style="display:flex; flex-wrap:wrap; gap:0.85rem;">
+                {% for cell in row.activity_cells %}
+                  <div data-activity-col="{{ cell.activity_no }}" class="card" style="margin:0; padding:0.75rem; min-width: 140px; flex: 1 1 140px;{% if cell.activity_no > lab_cfg.activity.count %} display:none;{% endif %}">
+                    <label for="{{ cell.input_name }}" class="muted small" style="display:block; text-transform:uppercase; letter-spacing:0.04em;">Act {{ cell.activity_no }}</label>
+                    <input id="{{ cell.input_name }}" type="text" name="{{ cell.input_name }}" class="form__input{% if cell.mark_warning %} final-results-mark--attention{% endif %}" style="width:100%; margin-top:0.4rem;" value="{{ cell.value }}" placeholder="—" />
+                    {% if cell.error %}<div class="muted small" style="color:#b91c1c; margin-top:0.35rem;">{{ cell.error }}</div>{% endif %}
+                  </div>
+                {% endfor %}
+
+                {% for cell in row.assessment_cells %}
+                  <div class="card card--accent2" style="margin:0; padding:0.75rem; min-width: 160px; flex: 1 1 160px;">
+                    <label for="{{ cell.input_name }}" class="muted small" style="display:block; text-transform:uppercase; letter-spacing:0.04em;">
+                      {% if cell.kind == "mid" %}Lab Mid{% elif cell.kind == "final" %}Final assessment{% else %}Assessment{% endif %}
+                    </label>
+                    <input id="{{ cell.input_name }}" type="text" name="{{ cell.input_name }}" class="form__input{% if cell.mark_warning %} final-results-mark--attention{% endif %}" style="width:100%; margin-top:0.4rem;" value="{{ cell.value }}" placeholder="—" />
+                    {% if cell.error %}<div class="muted small" style="color:#b91c1c; margin-top:0.35rem;">{{ cell.error }}</div>{% endif %}
+                  </div>
+                {% endfor %}
+              </div>
+            </section>
+            {% endwith %}
+          {% endfor %}
+        </div>
+
+        <div style="margin-top: var(--space-lg); display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn btn--primary" type="submit">Save lab marks</button>
+          {% if via_task %}
+            <button class="btn btn--secondary" type="submit" name="submit_lab_entries" value="1">Submit lab entries</button>
+          {% elif can_send_lab_entry_request %}
+            <button class="btn btn--secondary" type="button" id="open-lab-entry-request">Send for lab entries</button>
+          {% endif %}
+          <a class="btn btn--ghost" href="{% if via_task %}{% url 'dashboard_home' %}{% else %}{% url 'final_results_offering_detail' offering.pk %}{% endif %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% if can_send_lab_entry_request %}
+  <div
+    x-data="labEntryRequestModal()"
+    x-init="init()"
+    x-cloak
+  >
+    <script type="application/json" id="lab-entry-staff-choices">{{ staff_choices_json|safe }}</script>
+    <div
+      x-show="open"
+      x-transition.opacity
+      style="position:fixed; inset:0; background:rgba(15,23,42,0.48); display:none; z-index:60;"
+    ></div>
+    <div
+      x-show="open"
+      x-transition
+      style="position:fixed; inset:0; display:none; z-index:61; padding:1.5rem; overflow:auto;"
+    >
+      <div class="card" style="max-width: 640px; margin: 4vh auto 0; padding: 1.1rem 1.15rem;">
+        <div class="card__head" style="margin-bottom: var(--space-md);">
+          <h2 style="margin:0;">Send for lab entries</h2>
+          <button type="button" class="btn btn--ghost" @click="close()">Close</button>
+        </div>
+        <form method="post" action="{% url 'final_results_lab_entry_request_create' offering.pk %}" class="form">
+          {% csrf_token %}
+          <div
+            class="form__searchable-select"
+            @click.outside="dropdownOpen = false"
+          >
+            <label for="lab-entry-staff-search">Staff</label>
+            <input type="hidden" name="assignee_id" :value="selected" />
+            <input
+              id="lab-entry-staff-search"
+              type="text"
+              class="form__input"
+              autocomplete="off"
+              placeholder="Type to search staff..."
+              :value="selected ? selectedLabel : query"
+              @input="query = $event.target.value; selected = ''; selectedLabel = ''; dropdownOpen = true"
+              @focus="dropdownOpen = true"
+            />
+            <ul
+              class="form__searchable-list"
+              x-show="dropdownOpen"
+              x-transition
+              x-cloak
+              style="display:none; max-height:280px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; margin-top:4px; background:var(--surface);"
+            >
+              <template x-for="staff in filtered" :key="staff.id">
+                <li>
+                  <button
+                    type="button"
+                    class="form__searchable-option"
+                    @click="selected = String(staff.id); selectedLabel = staff.label; query = ''; dropdownOpen = false"
+                    x-text="staff.label"
+                  ></button>
+                </li>
+              </template>
+              <template x-if="filtered.length === 0">
+                <li class="form__searchable-empty" x-text="query ? 'No matching staff member' : 'Type to search'"></li>
+              </template>
+            </ul>
+          </div>
+          <div style="margin-top: var(--space-lg); display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button class="btn btn--primary" type="submit" :disabled="!selected">Send task</button>
+            <button class="btn btn--ghost" type="button" @click="close()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <script>
+    (function () {
+      const form = document.getElementById("lab-marks-form");
+      if (!form) return;
+
+      let isDirty = false;
+      const markDirty = () => { isDirty = true; };
+      form.addEventListener("input", markDirty);
+      form.addEventListener("change", markDirty);
+      form.addEventListener("submit", () => { isDirty = false; });
+
+      window.addEventListener("beforeunload", function (event) {
+        if (!isDirty) return;
+        event.preventDefault();
+        event.returnValue = "";
+      });
+
+      const activityCountInput = document.getElementById("id_activity_count");
+      const activityCountLabel = document.getElementById("activity-count-label");
+      const addButton = document.getElementById("add-activity-col");
+      const removeButton = document.getElementById("remove-activity-col");
+      if (!activityCountInput || !activityCountLabel || !addButton || !removeButton) return;
+
+      const maxSlots = {{ max_activity_slots }};
+      const updateColumns = () => {
+        const count = parseInt(activityCountInput.value || "0", 10);
+        document.querySelectorAll("[data-activity-col]").forEach((cell) => {
+          const activityNo = parseInt(cell.getAttribute("data-activity-col"), 10);
+          cell.style.display = activityNo <= count ? "" : "none";
+        });
+        activityCountLabel.textContent = String(count);
+        addButton.disabled = count >= maxSlots;
+        removeButton.disabled = count <= 1;
+      };
+
+      addButton.addEventListener("click", function () {
+        const current = parseInt(activityCountInput.value || "0", 10);
+        if (current >= maxSlots) return;
+        activityCountInput.value = String(current + 1);
+        updateColumns();
+        markDirty();
+      });
+
+      removeButton.addEventListener("click", function () {
+        const current = parseInt(activityCountInput.value || "0", 10);
+        if (current <= 1) return;
+        activityCountInput.value = String(current - 1);
+        updateColumns();
+        markDirty();
+      });
+
+      updateColumns();
+    }());
+
+    function labEntryRequestModal() {
+      return {
+        open: false,
+        dropdownOpen: false,
+        query: '',
+        selected: '',
+        selectedLabel: '',
+        staff: [],
+        init() {
+          const source = document.getElementById('lab-entry-staff-choices');
+          if (source) {
+            this.staff = JSON.parse(source.textContent || '[]');
+          }
+          const trigger = document.getElementById('open-lab-entry-request');
+          if (trigger) {
+            trigger.addEventListener('click', () => {
+              this.open = true;
+              this.dropdownOpen = false;
+            });
+          }
+        },
+        get filtered() {
+          const q = this.query.toLowerCase().trim();
+          if (!q) return this.staff;
+          return this.staff.filter((staff) => staff.label.toLowerCase().includes(q));
+        },
+        close() {
+          this.open = false;
+          this.dropdownOpen = false;
+        }
+      };
+    }
+  </script>
+{% endblock %}

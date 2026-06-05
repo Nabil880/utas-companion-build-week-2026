@@ -1,0 +1,36 @@
+---
+description: Tests, Docker-based manage.py commands, and compact agent reporting for UTAS Companion
+alwaysApply: true
+---
+
+# Testing and reporting
+
+- Companion is **developed and tested through Docker**. By default run Django via **Docker Compose** (not bare `python manage.py` on the host) unless the user explicitly says otherwise.
+
+- After substantive changes, run:
+
+  **`docker compose exec web python manage.py check`**
+
+- Run tests inside the same container:
+
+  - Full: **`docker compose exec web python manage.py test`**
+  - Targeted: **`docker compose exec web python manage.py test <test_label>`**
+
+- Add **targeted tests** for new logic (permissions, services, state transitions). If tests are skipped, **state why** in the change summary.
+
+- Prefer **phased** implementation; each phase should be testable in isolation.
+
+- **Final report format (compact)—unchanged structure, but item 3 must list exact commands:**
+
+  1. Files changed  
+  2. Migrations (if any)  
+  3. Commands/tests run — **paste the exact Docker Compose lines used** (e.g. `docker compose exec web python manage.py check`, `docker compose exec web python manage.py test tests.test_foo`)  
+  4. What was implemented  
+  5. Open issues / next phase  
+
+- **Existing-module changes:** In item **4** (what was implemented), also state the **exact user-visible or system behavior changed** (e.g. label text, role gate, transition). In item **3** or **4**, list **adjacent regression checks** executed (manual smoke paths, targeted tests)—not only `check`/suite commands.
+
+- **Workflow / traceability work:** Final reports for **workflow modules** (or changes that affect traceability) must briefly state **how central audit logging** was handled (e.g. new audit entries via existing helpers, reuse only, or N/A with reason). **Tests or smoke checks** should verify **audit-log visibility and scope** where traceability is part of the acceptance criteria (see `docs/ai/SMOKE_TEST_PROTOCOL.md`).
+
+- Smoke checklist template: `docs/ai/SMOKE_TEST_PROTOCOL.md`  
+- Dev protocol: `docs/ai/DEVELOPMENT_PROTOCOL.md`

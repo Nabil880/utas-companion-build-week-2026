@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}FYP HoU queue · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>FYP packages awaiting review</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:list' %}">All FYP templates</a></p>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h2>Submitted to Head of Unit</h2></div>
+      {% if templates %}
+      <ul class="list">
+        {% for t in templates %}
+        <li class="list__row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+          <div>
+            <div class="list__title">{{ t.specialization }} · {{ t.semester }} {{ t.academic_year }}</div>
+            <div class="muted small">{{ t.unit }} · {{ t.get_branch_display }}</div>
+            <div class="muted small" style="margin-top:0.25rem;">Submitted {{ t.hou_submitted_at|date:"d M Y, g:i A" }}</div>
+          </div>
+          <a class="btn btn--small btn--primary" href="{% url 'final_year_projects:hou_review' t.pk %}">Review</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No packages are waiting for your review.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

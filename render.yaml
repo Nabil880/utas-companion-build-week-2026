@@ -1,0 +1,42 @@
+# Render Blueprint — adjust region, plan, and disk size for your org.
+# https://render.com/docs/blueprint-spec
+#
+# Web service uses Docker (./Dockerfile): LibreOffice is installed for CDP PDF export,
+# and collectstatic runs at image build time (Whitenoise).
+# Set secrets in the dashboard: SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS,
+# CDP_APPROVAL_HMAC_KEY, TIME_ZONE, OPENROUTER_API_KEY (optional).
+
+databases:
+  - name: utascompanion-db
+    databaseName: utascompanion
+    user: utascompanion
+    plan: basic # or higher (Professional)
+
+services:
+  - type: web
+    name: utascompanion-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter # use professional plan in dashboard if required
+    region: frankfurt # change as needed
+    preDeployCommand: python manage.py migrate --noinput
+    healthCheckPath: /
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: utascompanion.settings
+      - key: DEBUG
+        value: "0"
+      - key: MEDIA_ROOT
+        value: /var/data/media
+      - key: MEDIA_URL
+        value: /media/
+      - key: DATABASE_URL
+        fromDatabase:
+          name: utascompanion-db
+          property: connectionString
+      # Also set in dashboard (secrets): SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS,
+      # CDP_APPROVAL_HMAC_KEY, TIME_ZONE, OPENROUTER_API_KEY (optional).
+    disk:
+      name: utascompanion-media
+      mountPath: /var/data
+      sizeGB: 5

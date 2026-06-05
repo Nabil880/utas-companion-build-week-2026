@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Department Resources · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Department Resources</h1>
+      <p class="muted">Access official department forms, templates, guidelines, and staff reference documents.</p>
+    </div>
+
+    <p style="margin-bottom: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem;">
+      <a class="btn" href="{% url 'dashboard_home' %}">Back to dashboard</a>
+      {% if request.user.is_authenticated and can_manage_department_resources %}
+        <a class="btn btn--primary" href="{% url 'department_resources:manage' %}">Manage resources</a>
+      {% endif %}
+    </p>
+
+    {% if section_rows %}
+      {% for section, documents in section_rows %}
+        <section class="card" x-data="{ open: false }" style="margin-bottom: var(--space-lg);">
+          <div class="card__head card__head--expandable" role="button" tabindex="0" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open">
+            <h2>{{ section.title }}</h2>
+            <span class="pill">{{ documents|length }}</span>
+            <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+          </div>
+          {% if section.description %}
+            <p class="muted" style="margin: 0 0 0.75rem;">{{ section.description }}</p>
+          {% endif %}
+          <div class="card__expandable" x-show="open" x-transition>
+            <div class="table-wrap">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>File name</th>
+                    <th>Upload date</th>
+                    <th>Uploaded by</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for doc in documents %}
+                    <tr>
+                      <td>{{ doc.title }}</td>
+                      <td>{{ doc.original_filename|default:"—" }}</td>
+                      <td>{{ doc.created_at|date:"d M Y, g:i A" }}</td>
+                      <td>{{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.username|default:"—" }}</td>
+                      <td><a class="btn btn--primary" href="{% url 'department_resources:document_download' doc.id %}">Download</a></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      {% endfor %}
+    {% else %}
+      <section class="card">
+        <p class="muted">No department resources have been uploaded yet.</p>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
+

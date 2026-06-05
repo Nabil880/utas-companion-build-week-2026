@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Registrar demand · Run #{{ run.pk }}{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .registrar-demand-scroll{overflow-x:auto;margin:0 calc(-1 * var(--space));padding:0 var(--space);}
+      .registrar-demand-table{width:max(100%,960px);border-collapse:collapse;font-size:.88rem;}
+      .registrar-demand-table th,.registrar-demand-table td{padding:.5rem .6rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+      .registrar-demand-table th{background:rgba(15,26,48,.92);color:var(--muted);font-weight:700;position:sticky;top:0;}
+      .registrar-demand-table tbody tr:nth-child(even){background:rgba(255,255,255,.03);}
+    </style>
+
+    <div class="page__header">
+      <p><a href="{% url 'advising_projection_run_review' run_id=run.pk %}" class="muted">← Advisor projection review</a></p>
+      <h1>Registrar demand summary · Accepted submissions</h1>
+      <p class="muted">Built from frozen snapshots of ACCEPTED projection submissions only. Draft, submitted, and returned runs are excluded.</p>
+    </div>
+
+    <section class="card card--accent2" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Actions</h2></div>
+      <div style="display:flex;flex-wrap:wrap;gap:.75rem;">
+        <a class="btn btn--primary" href="{% url 'advising_projection_run_review' run_id=run.pk %}">View advisor matrix</a>
+        <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_registrar' run_id=run.pk %}">Download registrar summary PDF</a>
+        <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_matrix' run_id=run.pk %}">Download advisor matrix PDF</a>
+        <form method="post" action="{% url 'advising_projection_dashboard_run' run_id=run.pk %}" style="margin:0;display:inline;">{% csrf_token %}<input type="hidden" name="action" value="export_registrar_demand"><button type="submit" class="btn btn--secondary" formnovalidate>Registrar demand XLSX</button></form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head"><h2>Course demand</h2><span class="muted small">{{ demand_rows|length }} rows</span></div>
+      <div class="registrar-demand-scroll">
+        <table class="registrar-demand-table">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Title</th>
+              <th>Specialization</th>
+              <th>Level / stage</th>
+              <th>Rec. semester</th>
+              <th>Predicted total</th>
+              <th>Repeat</th>
+              <th>First-time</th>
+              <th>Warnings</th>
+              <th>Credit demand</th>
+              <th>Notes / flags</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in demand_rows %}
+              <tr>
+                <td><strong>{{ r.course_code }}</strong></td>
+                <td>{{ r.course_title|default:r.title }}</td>
+                <td>{{ r.specialization }}</td>
+                <td>{{ r.level_stage }}</td>
+                <td>{{ r.recommended_semester }}</td>
+                <td>{{ r.projected_student_count }}</td>
+                <td>{{ r.predicted_repeat_count }}</td>
+                <td>{{ r.predicted_first_time_count }}</td>
+                <td>{{ r.warning_count }}</td>
+                <td>{{ r.total_credit_demand }}</td>
+                <td class="muted small">
+                  {% if r.notes %}{{ r.notes }}<br>{% endif %}
+                  {% if r.flags_compact %}<span class="muted">{{ r.flags_compact }}</span>{% elif not r.notes %}—{% endif %}
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="11">No accepted submission demand rows are available yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Course audit removed · UTAS Companion{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="page__header">
+    <h1>Course audit removed</h1>
+    <p class="muted" style="margin-top: var(--space);">
+      This course audit was administratively removed and is no longer available in normal Course Audit workflows.
+    </p>
+    <p style="margin-top: var(--space);">
+      <a class="btn btn--ghost" href="{% url 'course_audit_list' %}">← Back to audits</a>
+    </p>
+  </div>
+  {% if is_superuser and audit_request.deleted_at %}
+  <div class="card">
+    <div class="card__head">
+      <h2>Removal details</h2>
+    </div>
+    <p class="muted small" style="margin:0;">
+      Removed {{ audit_request.deleted_at|date:"d M Y, g:i A" }}
+      {% if audit_request.deleted_by %}
+      · by {{ audit_request.deleted_by.get_full_name|default:audit_request.deleted_by.username }}
+      {% endif %}
+    </p>
+    {% if audit_request.deletion_reason %}
+    <p style="margin-top: var(--space);"><strong>Reason</strong></p>
+    <p class="muted" style="margin:0; white-space: pre-wrap;">{{ audit_request.deletion_reason }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

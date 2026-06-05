@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Projection · {{ projection.display_student.student_name }} · Run #{{ run.pk }}{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .projection-chip{display:inline-flex;align-items:center;padding:.4rem .8rem;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);}
+      .projection-course-table{width:100%;border-collapse:collapse;}
+      .projection-course-table th,.projection-course-table td{padding:.55rem .65rem;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+      .projection-course-table th{color:var(--muted);}
+      .projection-tag{display:inline-flex;align-items:center;padding:.2rem .55rem;border-radius:999px;border:1px solid rgba(246,137,33,.26);background:rgba(246,137,33,.10);font-size:.78rem;margin:.25rem .35rem 0 0;}
+    </style>
+
+    <div class="page__header">
+      <p>
+        <a href="{% url 'advising_projection_run_review' run_id=run.pk %}" class="muted">← Projection report · Run #{{ run.pk }}</a>
+        · <a href="{% url 'advising_projection_dashboard_run' run_id=run.pk %}" class="muted">Run hub</a>
+      </p>
+      <h1>{{ projection.display_student.student_name }}</h1>
+      <p class="muted">ID {{ projection.display_student.student_id }} · {{ projection.display_student.display_specialization }} · {{ projection.display_student.display_academic_level }}</p>
+      <p class="muted small">Run #{{ run.pk }} · Target {{ run.target_term }} · Generated {{ run.generated_at|date:"d M Y, g:i A" }} · {% with gel=run.generation_summary_json %}{% if gel.projection_engine_label %}{{ gel.projection_engine_label }}{% else %}Projection Engine v2{% endif %}{% endwith %} · Projected credits {{ projection.projected_total_credits }}</p>
+    </div>
+
+    {% if current_registrations %}
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">Current term registrations</h2>
+      </div>
+      <p class="muted small" style="margin-top:0;">Loaded from timetable import; theory and lab/practical rows are shown once per course (combined section / slots).</p>
+      <table class="projection-course-table">
+        <thead>
+          <tr><th>Code</th><th>Title</th><th>Section</th><th>Slots</th><th>Term</th></tr>
+        </thead>
+        <tbody>
+          {% for row in current_registrations %}
+            <tr>
+              <td>{{ row.course_code }}</td>
+              <td>{{ row.course_title|default:"—" }}</td>
+              <td>{{ row.section|default:"—" }}</td>
+              <td>{{ row.session_slots|default:1 }}</td>
+              <td>{{ row.term_label|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">Student projection</h2>
+        <span class="projection-chip">{{ projection.status }}{% if projection.stale %} · Stale{% endif %}</span>
+      </div>
+      <div style="padding-top:var(--space);display:grid;gap:var(--space);">
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--space);">
+          <div class="card" style="margin:0;"><div class="muted small">Confidence</div><div style="font-weight:700;">{{ projection.confidence_type }}</div></div>
+          <div class="card" style="margin:0;"><div class="muted small">Summary</div><div style="font-weight:700;">{{ projection.summary_text }}</div></div>
+          <div class="card" style="margin:0;"><div class="muted small">Warnings</div><div style="font-weight:700;">{% if projection.warning_flags_json %}{{ projection.warning_flags_json|join:", " }}{% else %}—{% endif %}</div></div>
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--space);">
+          <div class="card" style="margin:0;"><div class="muted small">Projected load shape</div><div style="font-weight:700;">{{ projection.load_summary.load_shape }}</div></div>
+          <div class="card" style="margin:0;"><div class="muted small">Exam-heavy courses</div><div style="font-weight:700;">{{ projection.load_summary.counts.exam_heavy }}</div></div>
+          <div class="card" style="margin:0;"><div class="muted small">Lab-heavy courses</div><div style="font-weight:700;">{{ projection.load_summary.counts.lab_heavy }}</div></div>
+          <div class="card" style="margin:0;"><div class="muted small">No-final courses</div><div style="font-weight:700;">{{ projection.load_summary.counts.no_final }}</div></div>
+        </div>
+        {% if projection.load_summary.warnings %}
+          <div class="card" style="margin:0;">
+            <div class="muted small">Semester load warnings</div>
+            <div style="margin-top:.35rem;">{{ projection.load_summary.warnings|join:", " }}</div>
+          </div>
+        {% endif %}
+        <div class="card" style="margin:0;">
+          <div class="card__head">
+            <h3 style="margin:0;">AI Commentary</h3>
+            <form method="post" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="generate_projection_commentary">
+              <button type="submit" class="btn btn--secondary">Refresh AI commentary</button>
+            </form>
+          </div>
+          <p class="muted">AI-assisted advisory commentary. The projected course list remains deterministic.</p>
+          {% if projection.ai_commentary and projection.ai_commentary.status == "READY" %}
+            <div class="muted small">Load shape note</div>
+            <div style="font-weight:700;margin-top:.25rem;">{{ projection.ai_commentary.content_json.load_shape_note }}</div>
+            <p style="margin:.75rem 0 0;">{{ projection.ai_commentary.content_json.projection_commentary }}</p>
+            {% if projection.ai_commentary.content_json.caution_points %}
+              <ul>{% for item in projection.ai_commentary.content_json.caution_points %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
+          {% elif projection.ai_commentary and projection.ai_commentary.status == "NOT_CONFIGURED" %}
+            <p class="muted">AI commentary is not configured for this environment.</p>
+          {% else %}
+            <p class="muted">No AI commentary has been generated yet for this projection.</p>
+          {% endif %}
+        </div>
+
+        <div class="card" style="margin:0;">
+          <div class="card__head"><h3 style="margin:0;">Projected Courses</h3></div>
+          {% if projection.active_items %}
+            <p class="muted small" style="margin:.2rem 0 .5rem;">Total projected credits: <strong>{{ projection.projected_total_credits }}</strong></p>
+            <table class="projection-course-table">
+              <thead>
+                <tr><th>#</th><th>Course</th><th>Credits</th><th>Assessment profile</th><th>Reason</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                {% for item in projection.active_items %}
+                  <tr>
+                    <td class="muted small">{{ forloop.counter }}</td>
+                    <td><strong>{{ item.course.code }}</strong><br><span class="muted small">{{ item.course.title }}</span></td>
+                    <td>{{ item.credits|default:item.course.credit_hours }}</td>
+                    <td>
+                      {% if item.course_profile.effective_tag_labels %}
+                        {% for label in item.course_profile.effective_tag_labels|slice:":4" %}
+                          <span class="projection-tag">{{ label }}</span>
+                        {% endfor %}
+                        <div class="muted small" style="margin-top:.35rem;">{{ item.course_profile.derived_summary_text }}</div>
+                      {% else %}
+                        <span class="muted">—</span>
+                      {% endif %}
+                    </td>
+                    <td><strong>{{ item.reason_code }}</strong><br><span class="muted small">{{ item.reason_text }}</span></td>
+                    <td class="muted small">{{ item.review_notes }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p class="muted">No projected courses are currently included.</p>
+          {% endif %}
+        </div>
+
+        <div class="card" style="margin:0;">
+          <div class="card__head"><h3 style="margin:0;">Excluded Candidates</h3></div>
+          {% if projection.exclusion_rows %}
+            <table class="projection-course-table">
+              <thead>
+                <tr><th>Course</th><th>Reason</th><th>Source</th></tr>
+              </thead>
+              <tbody>
+                {% for row in projection.exclusion_rows %}
+                  <tr>
+                    <td><strong>{{ row.course_code }}</strong><br><span class="muted small">{{ row.course_title }}</span></td>
+                    <td>
+                      <strong>{% if row.presentation_reason_title %}{{ row.presentation_reason_title }}{% else %}{{ row.reason_code }}{% endif %}</strong><br>
+                      <span class="muted small">{% if row.presentation_reason_detail %}{{ row.presentation_reason_detail }}{% else %}{{ row.reason_text }}{% endif %}</span>
+                    </td>
+                    <td>{{ row.source_bucket|default:"—" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p class="muted">No exclusions were recorded for this student.</p>
+          {% endif %}
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:var(--space);">
+          {% if can_edit_projection_run %}
+            <form method="post" class="card" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="override_projection">
+              <h3>Manual Override</h3>
+              {% if projection.override_form.non_field_errors %}<div class="errornote">{{ projection.override_form.non_field_errors }}</div>{% endif %}
+              <label for="{{ projection.override_form.course.id_for_label }}">Course</label>
+              {{ projection.override_form.course }}
+              {% if projection.override_form.course.errors %}<div class="errornote">{{ projection.override_form.course.errors }}</div>{% endif %}
+              <label for="{{ projection.override_form.action.id_for_label }}">Action</label>
+              {{ projection.override_form.action }}
+              <label for="{{ projection.override_form.override_reason.id_for_label }}">Override reason</label>
+              {{ projection.override_form.override_reason }}
+              <button type="submit" class="btn btn--secondary">Apply override</button>
+            </form>
+          {% else %}
+            <div class="card" style="margin:0;">
+              <h3>Manual Override</h3>
+              <p class="muted">This accepted submitted projection run is read-only. Generate a new draft run for further changes.</p>
+            </div>
+          {% endif %}
+
+          <form method="post" class="card" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="review_projection">
+            <h3>Review Status</h3>
+            <label for="{{ projection.review_form.status.id_for_label }}">Status</label>
+            {{ projection.review_form.status }}
+            <button type="submit" class="btn btn--primary">Save review status</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+{% endblock %}

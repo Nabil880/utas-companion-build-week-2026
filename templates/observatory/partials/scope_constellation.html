@@ -1,0 +1,91 @@
+{# Phase 5B / 5D: cosmic hero constellation — mini dwarf GET navigation; parent dwarf; cosmic path trail. #}
+<section
+  id="observatory-scope-constellation"
+  class="observatory-scope-constellation observatory-scope-constellation--hero"
+  aria-labelledby="observatory-scope-constellation-title"
+>
+  <header class="observatory-scope-constellation__head">
+    <h2 id="observatory-scope-constellation-title" class="observatory-scope-constellation__title">Scope Constellation</h2>
+    <p class="observatory-scope-constellation__subtitle muted small">Select a dwarf to refocus the Observatory.</p>
+  </header>
+
+  {% if scope_constellation.scope_trail %}
+    <nav class="observatory-scope-trail" aria-label="Current Observatory path">
+      <p class="observatory-scope-trail__title muted small">Current Observatory path</p>
+      <ol class="observatory-scope-trail__list">
+        {% for seg in scope_constellation.scope_trail %}
+          <li class="observatory-scope-trail__item-wrap">
+            {% if not forloop.first %}
+              <span class="observatory-scope-trail__connector" aria-hidden="true"></span>
+            {% endif %}
+            <span class="observatory-scope-trail__item" title="{{ seg.label }}">{{ seg.label }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </nav>
+  {% endif %}
+
+  <div class="observatory-scope-constellation__cluster">
+    {% if scope_constellation.parent_nav %}
+      <div class="observatory-scope-constellation__parent observatory-scope-constellation__parent-slot">
+        <a
+          class="observatory-parent-dwarf observatory-parent-dwarf--ascend observatory-mini-dwarf--parent"
+          href="{{ scope_constellation.parent_nav.href }}"
+          title="{{ scope_constellation.parent_nav.scope_label }}"
+        >
+          <span class="observatory-parent-dwarf__kicker muted small">{{ scope_constellation.parent_nav.muted_caption }}</span>
+          <span class="observatory-parent-dwarf__viz" aria-hidden="true">
+            <span class="observatory-mini-dwarf__halo observatory-parent-dwarf__halo"></span>
+            <span class="{{ scope_constellation.parent_nav.dwarf_visual_class }} observatory-mini-dwarf__orb">
+              <span class="observatory-mini-dwarf__corona"></span>
+              <span class="observatory-mini-dwarf__body"></span>
+              <span class="observatory-mini-dwarf__core"></span>
+            </span>
+            <span class="observatory-mini-dwarf__orbit observatory-parent-dwarf__orbit">
+              <span class="observatory-mini-dwarf__orbit-dot"></span>
+            </span>
+          </span>
+          <span class="observatory-parent-dwarf__label">{{ scope_constellation.parent_nav.short_label }}</span>
+          {% if observatory_parent_ai_brief_status %}
+            <span
+              class="observatory-parent-dwarf__ai-brief observatory-ai-status observatory-ai-status--{{ observatory_parent_ai_brief_status.css_modifier }}"
+              title="{{ observatory_parent_ai_brief_status.message }}"
+              aria-label="{{ observatory_parent_ai_brief_status.message }}"
+            >{{ observatory_parent_ai_brief_status.label }}</span>
+          {% endif %}
+          <span class="observatory-parent-dwarf__scope muted small">{{ scope_constellation.parent_nav.scope_label }}</span>
+        </a>
+      </div>
+    {% endif %}
+
+    {% if scope_constellation_minis %}
+      <div class="observatory-scope-constellation__grid" role="list">
+        {% for row in scope_constellation_minis %}
+          <a
+            role="listitem"
+            class="observatory-mini-dwarf observatory-mini-dwarf-card{% if row.active %} observatory-mini-dwarf--active{% endif %}"
+            href="{{ row.href }}"
+            title="{{ row.label }}"
+          >
+            <span class="observatory-mini-dwarf__score">{{ row.score_pct }}</span>
+            <span class="observatory-mini-dwarf__viz" aria-hidden="true">
+              <span class="observatory-mini-dwarf__halo"></span>
+              <span class="observatory-mini-dwarf__orb observatory-mini-dwarf-visual {{ row.dwarf_class }}">
+                <span class="observatory-mini-dwarf__corona"></span>
+                <span class="observatory-mini-dwarf__body"></span>
+                <span class="observatory-mini-dwarf__core"></span>
+              </span>
+              <span class="observatory-mini-dwarf__orbit">
+                <span class="observatory-mini-dwarf__orbit-dot"></span>
+              </span>
+            </span>
+            <span class="observatory-mini-dwarf__label">{{ row.short }}</span>
+            <span class="observatory-mini-dwarf__ai-brief observatory-ai-status observatory-ai-status--{{ row.ai_brief_css }}" title="{{ row.ai_brief_message }}" aria-label="{{ row.ai_brief_message }}">{{ row.ai_brief_label }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="observatory-scope-constellation__empty muted small">No child scopes are available from this view (or there are no matching active courses).</p>
+    {% endif %}
+  </div>
+</section>

@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% load exam_moderation_tags %}
+{% block title %}{% if moderator_view %}View Exam Moderation{% else %}Review Exam Moderation{% endif %} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{% if moderator_view %}View Exam Moderation (Moderator){% else %}Review Exam Moderation{% endif %} · {{ request_obj.course_code }} — {{ request_obj.course_title }}</h1>
+      <p class="muted">Submitted by {{ request_obj.created_by.get_full_name|default:request_obj.created_by.username }} · {{ request_obj.semester }} · {{ request_obj.academic_year }} · <span class="badge badge--{{ request_obj.status|lower }}">{{ request_obj.get_status_display }}</span></p>
+      {% if not moderator_view and viewer_is_pc and pc_review_banner_show %}
+        <p class="muted small" style="margin-top:0.5rem;">{{ pc_review_banner_message }}</p>
+      {% endif %}
+      {% if not moderator_view and viewer_is_pc and request_obj.status == "MODERATION_APPROVED" %}
+        <p class="muted small" style="margin-top:0.5rem;">Moderation is approved (Step 4 and Step 5 signed by the Program Coordinator).</p>
+        <p style="margin-top:0.75rem;">
+          <a class="btn btn--secondary" href="{% url 'exam_moderation_tos_docx_export' request_obj.pk %}">Download ToS (DOCX)</a>
+          <a class="btn btn--secondary" href="{% url 'exam_moderation_moderation_form_docx_export' request_obj.pk %}">Download Moderation Form (DOCX)</a>
+          {% if exam_paper_v1_links.uploaded %}
+            <a class="btn btn--secondary" href="{% url 'exam_moderation_exam_paper_signed_pdf_export' request_obj.pk %}">Download signed exam paper (PDF)</a>
+          {% endif %}
+        </p>
+      {% endif %}
+      {% if viewer_is_lecturer and request_obj.status == "MODERATION_APPROVED" %}
+        <p class="muted small" style="margin-top:0.5rem;">Moderation is approved.</p>
+        <p style="margin-top:0.75rem;">
+          <a class="btn btn--secondary" href="{% url 'exam_moderation_tos_docx_export' request_obj.pk %}">Download ToS (DOCX)</a>
+          <a class="btn btn--secondary" href="{% url 'exam_moderation_moderation_form_docx_export' request_obj.pk %}">Download Moderation Form (DOCX)</a>
+          {% if exam_paper_v1_links.uploaded %}
+            <a class="btn btn--secondary" href="{% url 'exam_moderation_exam_paper_signed_pdf_export' request_obj.pk %}">Download signed exam paper (PDF)</a>
+          {% endif %}
+        </p>
+      {% endif %}
+
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Course Information</h2>
+      </div>
+      <div class="form" style="display:grid; gap: var(--space); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));">
+        <div><label class="muted small">Semester</label><div>{{ request_obj.semester }}</div></div>
+        <div><label class="muted small">Academic Year</label><div>{{ request_obj.academic_year }}</div></div>
+        <div><label class="muted small">Unit</label><div>{{ request_obj.unit }}</div></div>
+        <div><label class="muted small">Course Code</label><div>{{ request_obj.course_code }}</div></div>
+        <div><label class="muted small">Course Title</label><div>{{ request_obj.course_title }}</div></div>
+        <div><label class="muted small">Nature of Course</label><div>{{ request_obj.nature_of_course }}</div></div>
+        <div><label class="muted small">Level</label><div>{{ request_obj.level }}</div></div>
+        <div><label class="muted small">Specialization</label><div>{{ request_obj.specialization }}</div></div>
+        <div><label class="muted small">Template used for</label><div>{{ request_obj.template_used_for }}</div></div>
+        <div><label class="muted small">Mid Sem Exam Marks</label><div>{{ request_obj.mid_sem_exam_marks }}</div></div>
+        <div><label class="muted small">Final Exam Marks</label><div>{{ request_obj.final_exam_marks }}</div></div>
+      </div>
+
+      <div class="card__head" style="margin-top:var(--space-lg);">
+        <h2>CLO Table</h2>
+      </div>
+      <div class="form" style="overflow-x:auto;">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>CLO No.</th>
+              <th>Course Learning Outcome</th>
+              <th>Contact Hours / Outcome</th>
+              <th>% MID</th>
+              <th>Marks MID</th>
+              <th>% FINAL</th>
+              <th>Marks FINAL</th>
+              <th>Included for</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for clo in clos %}
+            <tr>
+              <td>{{ clo.clo_no }}</td>
+              <td>{{ clo.clo_text }}</td>
+              <td>{{ clo.contact_hours }}</td>
+              <td>{% if clo.mid_weightage_exact is not None %}{{ clo.mid_weightage_exact|pct }}{% endif %}</td>
+              <td>{% if clo.mid_marks_display is not None %}{{ clo.mid_marks_display }}{% endif %}</td>
+              <td>{% if clo.final_weightage_exact is not None %}{{ clo.final_weightage_exact|pct }}{% endif %}</td>
+              <td>{% if clo.final_marks_display is not None %}{{ clo.final_marks_display }}{% endif %}</td>
+              <td>{{ clo.get_included_for_display }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          {% if totals %}
+          <tfoot>
+            <tr>
+              <td></td>
+              <td class="muted small"><strong>Totals</strong></td>
+              <td></td>
+              <td>{% if totals.total_mid_weightage is not None %}{{ totals.total_mid_weightage|pct }}{% endif %}</td>
+              <td>{% if totals.total_mid_marks_display is not None %}{{ totals.total_mid_marks_display }}{% endif %}</td>
+              <td>{% if totals.total_final_weightage is not None %}{{ totals.total_final_weightage|pct }}{% endif %}</td>
+              <td>{% if totals.total_final_marks_display is not None %}{{ totals.total_final_marks_display }}{% endif %}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+          {% endif %}
+        </table>
+      </div>
+
+      {% include "exam_moderation/partials/review_readonly_mapping_tos.html" %}
+
+      {% include "exam_moderation/partials/secure_key_handoff_recipient.html" %}
+      {% include "exam_moderation/partials/exam_paper_access_key_panel.html" %}
+
+      <div class="card__head" style="margin-top:var(--space-lg);">
+        <h2>Submission files</h2>
+      </div>
+      <div class="form" style="display:grid; gap:0.75rem;">
+        <div>
+          <label class="muted small">Key answers / marking scheme</label>
+          <div>
+            {% if key_answers_links.uploaded %}
+              {% if key_answers_links.secure_encrypted %}
+                <a class="btn btn--secondary" href="{{ key_answers_links.unlock_url }}"{% if key_answers_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>Unlock to view</a>
+              {% else %}
+                <a class="btn btn--secondary" href="{{ key_answers_links.view_url }}"{% if key_answers_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
+              {% endif %}
+            {% else %}
+              <span class="muted">Not uploaded</span>
+            {% endif %}
+          </div>
+        </div>
+        <div>
+          <label class="muted small">Exam paper — Version 1</label>
+          <div>
+            {% if exam_paper_v1_links.uploaded %}
+              {% if exam_paper_v1_links.secure_encrypted %}
+                <a class="btn btn--secondary" href="{{ exam_paper_v1_links.unlock_url }}"{% if exam_paper_v1_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>Unlock to view</a>
+              {% else %}
+                <a class="btn btn--secondary" href="{{ exam_paper_v1_links.view_url }}"{% if exam_paper_v1_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
+              {% endif %}
+            {% else %}
+              <span class="muted">Not uploaded</span>
+            {% endif %}
+          </div>
+        </div>
+        <div>
+          <label class="muted small">Exam paper — Version 2</label>
+          <div>
+            {% if exam_paper_v2_links.uploaded %}
+              {% if exam_paper_v2_links.secure_encrypted %}
+                <a class="btn btn--secondary" href="{{ exam_paper_v2_links.unlock_url }}"{% if exam_paper_v2_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>Unlock to view</a>
+              {% else %}
+                <a class="btn btn--secondary" href="{{ exam_paper_v2_links.view_url }}"{% if exam_paper_v2_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
+              {% endif %}
+            {% else %}
+              <span class="muted">Not uploaded</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      {# Program Coordinator signs ToS + Moderation Form together in Step 5. #}
+
+      {% include "exam_moderation/partials/moderation_form_step5.html" %}
+
+      {% if viewer_is_lecturer and request_obj.status == "MODERATOR_COMPLETED" %}
+        <div style="margin-top:var(--space-lg); border-top:1px solid var(--border-subtle); padding-top:var(--space); display:flex; gap:var(--space); flex-wrap:wrap;">
+          <form method="post" action="{% url 'exam_moderation_edit' request_obj.pk %}">
+            {% csrf_token %}
+            <button class="btn btn--secondary" type="submit" name="submit_to_pc" value="1">Submit to Program Coordinator</button>
+          </form>
+          <form method="post" action="{% url 'exam_moderation_edit' request_obj.pk %}">
+            {% csrf_token %}
+            <button class="btn btn--ghost" type="submit" name="cancel_request" value="1" style="color:#b91c1c;border-color:#b91c1c;">
+              Cancel moderation request
+            </button>
+          </form>
+          <a class="btn btn--ghost" href="{% url 'exam_moderation_list' %}">Back to list</a>
+        </div>
+      {% endif %}
+
+      {% if show_assign_moderator %}
+      <div class="card__head" style="margin-top:var(--space-lg);">
+        <h2>Assign moderator</h2>
+      </div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div class="form__group">
+          <label for="moderator_user_id">Moderator</label>
+          <select name="moderator_user_id" id="moderator_user_id" class="form__select">
+            <option value="">— Select moderator —</option>
+            {% for sp in staff_profiles %}
+              <option value="{{ sp.user_id }}">{{ sp.name }} ({{ sp.email }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Assign moderator</button>
+          <a class="btn btn--ghost" href="{% url 'exam_moderation_list' %}">Back to list</a>
+        </div>
+      </form>
+      {% else %}
+      <div style="margin-top: var(--space-lg);">
+        <a class="btn btn--ghost" href="{% url 'exam_moderation_list' %}">Back to list</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+{% endblock %}

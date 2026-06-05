@@ -1,0 +1,101 @@
+{# Requires Alpine scope: structuredDisplay (approver v3 payload). All dynamic text uses x-text. #}
+<div class="cdp-ai-review-v3 cdp-ai-review-v3--approver" x-show="structuredDisplay">
+  <div class="cdp-ai-review-v3__summary card" style="padding: var(--space); margin-bottom: var(--space);">
+    <p class="cdp-ai-review-v3__eyebrow muted small">Quick summary</p>
+    <p class="cdp-ai-review-v3__lead" x-text="structuredDisplay.quick_summary"></p>
+    <p class="muted small" style="margin-top: 0.75rem;">AI recommendation is advisory. Final approval decision remains with the Program Coordinator.</p>
+    <div style="margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+      <span class="muted small">Approval recommendation</span>
+      <span :class="structuredDisplay.recommendation_badge_class" x-text="structuredDisplay.recommendation_label"></span>
+      <span class="muted small">Risk level</span>
+      <span :class="structuredDisplay.risk_badge_class" x-text="structuredDisplay.approval_risk_level" style="text-transform: capitalize;"></span>
+    </div>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--guidance" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__card-title">Decision rationale</h3>
+    <p x-text="structuredDisplay.decision_rationale"></p>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.critical_findings && structuredDisplay.critical_findings.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Critical findings</h3>
+    <template x-for="(f, fi) in structuredDisplay.critical_findings" :key="'crit-' + fi">
+      <div class="cdp-ai-review-v3__finding" :class="f.item_class">
+        <p class="cdp-ai-review-v3__finding-meta muted small" x-text="f.area_label"></p>
+        <p><strong>Issue:</strong> <span x-text="f.issue"></span></p>
+        <p class="muted small"><strong>Evidence:</strong> <span x-text="f.evidence"></span></p>
+        <p><strong>Required fix:</strong> <span x-text="f.required_fix"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.important_findings && structuredDisplay.important_findings.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Important findings</h3>
+    <template x-for="(f, fi) in structuredDisplay.important_findings" :key="'imp-' + fi">
+      <div class="cdp-ai-review-v3__finding" :class="f.item_class">
+        <p class="cdp-ai-review-v3__finding-meta muted small" x-text="f.area_label"></p>
+        <p><strong>Issue:</strong> <span x-text="f.issue"></span></p>
+        <p class="muted small" x-show="f.evidence"><strong>Evidence:</strong> <span x-text="f.evidence"></span></p>
+        <p><strong>Suggested fix:</strong> <span x-text="f.suggested_fix"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.enhancement_findings && structuredDisplay.enhancement_findings.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Enhancement findings</h3>
+    <template x-for="(f, fi) in structuredDisplay.enhancement_findings" :key="'enh-' + fi">
+      <div class="cdp-ai-review-v3__finding" :class="f.item_class">
+        <p class="cdp-ai-review-v3__finding-meta muted small" x-text="f.area_label"></p>
+        <p><strong>Issue:</strong> <span x-text="f.issue"></span></p>
+        <p class="muted small"><strong>Optional improvement:</strong> <span x-text="f.optional_improvement"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.priority_rows && structuredDisplay.priority_rows.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Priority rows for PC attention</h3>
+    <template x-for="(row, ri) in structuredDisplay.priority_rows" :key="'pcr-' + ri">
+      <div class="cdp-ai-review-v3__row-card">
+        <p class="cdp-ai-review-v3__row-meta muted small" x-text="'Week ' + row.week_no + ' · ' + row.section_label"></p>
+        <p class="cdp-ai-review-v3__row-topic" x-text="row.topic"></p>
+        <p><span class="muted small">Reason:</span> <span x-text="row.reason"></span></p>
+        <p><span class="muted small">Required fix:</span> <span x-text="row.required_fix"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.pc_enforceable_actions && structuredDisplay.pc_enforceable_actions.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">PC-enforceable actions</h3>
+    <ul class="cdp-ai-review-v3__actions">
+      <template x-for="(a, ai) in structuredDisplay.pc_enforceable_actions" :key="'act-' + ai">
+        <li x-text="a"></li>
+      </template>
+    </ul>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--return" x-show="structuredDisplay.has_return_remarks" style="margin-bottom: var(--space);">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--space); flex-wrap: wrap;">
+      <h3 class="cdp-ai-review-v3__card-title" style="margin: 0;">Return remarks draft</h3>
+      <button type="button" class="btn btn--ghost btn--small" @click="copyReturnRemarks()">Copy</button>
+    </div>
+    <p class="muted small" x-show="copyRemarksMessage" x-text="copyRemarksMessage" style="margin-top: 0.35rem;"></p>
+    <div class="cdp-ai-review-v3__remarks-box" x-text="structuredDisplay.suggested_return_remarks"></div>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Checklist</h3>
+    <div class="cdp-ai-checklist">
+      <template x-for="(c, ci) in structuredDisplay.checklist" :key="'chk-' + ci">
+        <div :class="c.status_class">
+          <span class="cdp-ai-checklist__label" x-text="c.label"></span>
+          <span class="cdp-ai-checklist__value" x-text="c.value" style="text-transform: capitalize;"></span>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--note">
+    <h3 class="cdp-ai-review-v3__card-title">Final decision note</h3>
+    <p x-text="structuredDisplay.final_decision_note"></p>
+  </div>
+</div>

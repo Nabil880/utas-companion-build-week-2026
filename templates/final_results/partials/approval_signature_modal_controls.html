@@ -1,0 +1,12 @@
+{# Inside the approval <form>: hidden POST field + button that opens the signature dialog. #}
+{# Expects: sig_suffix, offering_pk, button_label, open_disabled (optional, default false) #}
+<input type="hidden" name="signature_data" value="" id="fr-sigdata-{{ sig_suffix }}-{{ offering_pk }}" class="js-fr-sigdata" />
+<button
+  type="button"
+  class="btn btn--primary js-fr-sig-open"
+  data-fr-form="fr-appr-{{ sig_suffix }}-{{ offering_pk }}"
+  data-fr-dialog="fr-sig-dlg-{{ sig_suffix }}-{{ offering_pk }}"
+  {% if open_disabled %}disabled aria-disabled="true"{% endif %}
+>
+  {{ button_label }}
+</button>

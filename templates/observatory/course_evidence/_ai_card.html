@@ -1,0 +1,31 @@
+<article class="observatory-ceh-ai-card observatory-ceh-ai-card--{{ card.status_css }}">
+  <div class="observatory-ceh-ai-card__head">
+    <h3 class="h4 observatory-ceh-ai-card__title">{{ card.title }}</h3>
+    <span class="badge observatory-ceh-ai-status observatory-ceh-ai-status--{{ card.status_css }}">{{ card.status }}</span>
+  </div>
+  {% if card.source_label %}
+    <p class="muted small observatory-ceh-ai-card__source">{{ card.source_label }}</p>
+  {% endif %}
+  {% if card.priority_label %}
+    <p class="observatory-ceh-ai-card__priority{% if card.priority_css %} observatory-ceh-ai-card__priority--{{ card.priority_css }}{% endif %}">
+      <span class="muted small">Priority</span> {{ card.priority_label }}
+    </p>
+  {% endif %}
+  {% if card.available and card.detail_blocks %}
+    {% for block in card.detail_blocks %}
+      <div class="observatory-ceh-ai-detail-block">
+        <h4 class="h5 observatory-ceh-ai-detail-block__heading">{{ block.heading }}</h4>
+        <div class="observatory-ceh-ai-detail-block__body">{{ block.body|linebreaksbr }}</div>
+      </div>
+    {% endfor %}
+  {% elif card.summary %}
+    <p class="observatory-ceh-ai-card__summary">{{ card.summary }}</p>
+    {% if card.bullets %}
+      <ul class="list-compact observatory-ceh-ai-card__bullets">
+        {% for line in card.bullets %}
+          <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  {% endif %}
+</article>

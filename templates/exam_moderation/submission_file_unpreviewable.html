@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Submission File · UTAS Companion{% endblock %}
+{% block content %}
+<div class="page">
+  <div class="card">
+    <div class="card__head">
+      <h2>Submission file viewer</h2>
+    </div>
+    <p class="muted">This file cannot be previewed in the browser.</p>
+    <p><strong>{{ file_name }}</strong></p>
+    <p class="muted small">Ask an administrator for supported preview formats if needed.</p>
+    <p style="margin-top:var(--space);">
+      <a class="btn btn--ghost" href="{% url 'exam_moderation_review' request_obj.pk %}">Back to review</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

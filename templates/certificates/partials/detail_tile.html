@@ -1,0 +1,11 @@
+{# Compact label/value tile for certificate request detail summary cards. #}
+<div class="cert-detail-tile">
+  <div class="cert-detail-tile__label">{{ label }}</div>
+  <div class="cert-detail-tile__value">
+    {% if html %}
+      {{ html|safe }}
+    {% else %}
+      {{ value|default:"—" }}
+    {% endif %}
+  </div>
+</div>

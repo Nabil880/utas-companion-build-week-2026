@@ -1,0 +1,38 @@
+{# Place immediately after the closing </form> for that approval step. #}
+{# Expects: sig_suffix, offering_pk, modal_title #}
+<dialog
+  id="fr-sig-dlg-{{ sig_suffix }}-{{ offering_pk }}"
+  class="fr-signature-dialog"
+  style="padding:0;border:1px solid var(--border);border-radius:8px;max-width:min(100%, 520px);width:100%;background:var(--card-bg, #1a1d24);color:var(--text);"
+>
+  <div style="padding:var(--space-lg);">
+    <h3 style="margin-top:0;">{{ modal_title }}</h3>
+    <p class="muted small" style="margin:0 0 var(--space) 0;">
+      Draw in the box or upload a PNG or JPEG (max 2 MB), then confirm to submit this step.
+    </p>
+    <div class="signature-canvas-wrap" style="margin:0 0 var(--space) 0;">
+      <div style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#fff;overflow:hidden;">
+        <canvas
+          id="fr-sig-canvas-{{ sig_suffix }}-{{ offering_pk }}"
+          style="display:block;max-width:100%;cursor:crosshair;touch-action:none;vertical-align:middle;"
+        ></canvas>
+      </div>
+      <button type="button" class="btn btn--ghost js-fr-sig-clear" style="margin-top:0.5rem;">Clear</button>
+    </div>
+    <div class="form__group" style="margin-top:var(--space);">
+      <label class="muted small" for="fr-sigfile-{{ sig_suffix }}-{{ offering_pk }}">Upload signature image</label>
+      <input
+        type="file"
+        name="signature"
+        id="fr-sigfile-{{ sig_suffix }}-{{ offering_pk }}"
+        form="fr-appr-{{ sig_suffix }}-{{ offering_pk }}"
+        accept="image/png,image/jpeg"
+        class="form__input js-fr-sig-file"
+      />
+    </div>
+    <div style="display:flex;gap:var(--space);flex-wrap:wrap;margin-top:var(--space);">
+      <button type="button" class="btn btn--primary js-fr-sig-confirm">Confirm and submit</button>
+      <button type="button" class="btn btn--ghost js-fr-sig-cancel">Cancel</button>
+    </div>
+  </div>
+</dialog>

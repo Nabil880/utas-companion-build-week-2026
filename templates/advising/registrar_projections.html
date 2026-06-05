@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Registrar course projections{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <p><a href="{% url 'advising_policy_overview' %}" class="muted">← Advising policy</a></p>
+      <h1>Registrar course projections</h1>
+      <p class="muted">Manage projection requests, review advisor submissions, and use accepted snapshot aggregation for demand planning.</p>
+      <p style="margin-top:var(--space-sm);">
+        <a class="btn btn--secondary" href="{% url 'advising_projection_engine_settings' %}">Projection engine settings</a>
+        {% if can_run_advisory_audit %}
+          <a class="btn btn--secondary" href="{% url 'advising_advisory_audit' %}">Advisory audit</a>
+        {% endif %}
+      </p>
+    </div>
+
+    <section class="card" style="margin-bottom:var(--space-lg);border-color:rgba(57,89,168,.30);">
+      <div class="card__head"><h2>Active / recent projection requests</h2><span class="pill">{{ registrar_scope.scope_level }}</span></div>
+      <p class="muted small" style="margin-top:0;">
+        Scope: <strong>{{ registrar_scope.label }}</strong>. Requests created here use your registrar role scope automatically.
+        Projection target context: current <strong>{{ projection_context.current_term_label|default:"Not resolved" }}</strong>,
+        next regular target <strong>{{ projection_context.target_term_label }}</strong>.
+      </p>
+      {% if projection_context.warning %}<p class="muted small" style="color:#f6b15f;">{{ projection_context.warning }}</p>{% endif %}
+      {% if request_summary_rows %}
+        <table class="projection-course-table" style="width:100%;border-collapse:collapse;">
+          <thead><tr><th>Request</th><th>Scope / target</th><th>Due</th><th>Status</th><th>Expected advisors*</th><th>Submitted</th><th>Pending</th><th>Returned</th><th>Accepted</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for row in request_summary_rows %}
+              <tr>
+                <td><strong>{{ row.request.title }}</strong>{% if row.request.note %}<br><span class="muted small">{{ row.request.note|truncatechars:100 }}</span>{% endif %}</td>
+                <td>{{ row.request.target_term_label }}{% if row.request.target_academic_year %} · {{ row.request.target_academic_year }}{% endif %}<br><span class="muted small">{% if row.request.target_unit %}{{ row.request.target_unit }}{% elif row.request.target_department %}{{ row.request.target_department }}{% else %}Scope pending{% endif %}</span></td>
+                <td>{% if row.request.due_date %}{{ row.request.due_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+                <td><span class="pill">{{ row.request.status }}</span></td>
+                <td>{{ row.expected_advisors }}</td>
+                <td>{{ row.submitted }}</td>
+                <td>{{ row.pending }}</td>
+                <td>{{ row.returned }}</td>
+                <td>{{ row.accepted }}</td>
+                <td>
+                  {% if row.request.status == "OPEN" %}
+                    <form method="post" style="margin:0;">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="close_projection_request">
+                      <input type="hidden" name="request_id" value="{{ row.request.pk }}">
+                      <button type="submit" class="btn btn--secondary">Close</button>
+                    </form>
+                  {% else %}
+                    <span class="muted small">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="muted small">*Expected advisors is currently approximated from advisors who have submitted to the request.</p>
+      {% else %}
+        <p class="muted">No projection requests in your registrar scope yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Submission status summary</h2></div>
+      <p class="muted small" style="margin-top:0;">Use this inbox to review, return, or accept submitted projection snapshots.</p>
+      {% if submissions %}
+        <table class="projection-course-table" style="width:100%;border-collapse:collapse;">
+          <thead><tr><th>Request</th><th>Advisor</th><th>Status</th><th>Submitted</th><th>Reviewed</th><th>Snapshot</th><th>Target scope</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for sub in submissions %}
+              <tr>
+                <td>{{ sub.request.title }}</td>
+                <td>{{ sub.advisor.get_full_name|default:sub.advisor.username }}</td>
+                <td><span class="pill">{{ sub.status }}</span></td>
+                <td>{{ sub.submitted_at|date:"d M Y, g:i A" }}</td>
+                <td>{% if sub.reviewed_at %}{{ sub.reviewed_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</td>
+                <td>{% if sub.snapshot_refreshed_at %}{{ sub.snapshot_refreshed_at|date:"d M Y, g:i A" }}{% else %}Missing{% endif %}</td>
+                <td>{{ sub.request.target_term_label }}<br><span class="muted small">{% if sub.request.target_unit %}{{ sub.request.target_unit }}{% elif sub.request.target_department %}{{ sub.request.target_department }}{% else %}Scope pending{% endif %}</span></td>
+                <td><a class="btn btn--primary" href="{% url 'advising_projection_submission_review' submission_id=sub.pk %}">Review submission</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No advisor submissions in your registrar scope yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card card--accent2" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Registrar actions</h2></div>
+      <p class="muted small" style="margin-top:0;">
+        Open a request for <strong>{{ projection_context.target_term_label }}</strong>. The title, target semester, status, and scope are filled automatically from your registrar role.
+      </p>
+      <form method="post" class="form" style="display:grid;gap:var(--space);max-width:44rem;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_projection_request">
+        {% if request_form.non_field_errors %}<div class="errornote">{{ request_form.non_field_errors }}</div>{% endif %}
+        <label><span class="muted small">{{ request_form.due_date.label }}</span>{{ request_form.due_date }}{% if request_form.due_date.errors %}<div class="errornote">{{ request_form.due_date.errors }}</div>{% endif %}</label>
+        <label><span class="muted small">Instructions / note</span>{{ request_form.note }}{% if request_form.note.errors %}<div class="errornote">{{ request_form.note.errors }}</div>{% endif %}</label>
+        <button type="submit" class="btn btn--primary">Create request</button>
+      </form>
+    </section>
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Advisor draft projections in your scope</h2></div>
+      <p class="muted small" style="margin-top:0;">These are draft projection runs visible in your registrar scope. Formal review starts after an advisor submits a run against an open request.</p>
+      {% if runs %}
+        <table class="projection-course-table" style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Advisor</th>
+              <th>Term</th>
+              <th>Policy</th>
+              <th>Generated</th>
+              <th style="min-width:280px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in runs %}
+              <tr>
+                <td>#{{ run.pk }}{% if run.stale %} <span class="pill">Stale</span>{% endif %}</td>
+                <td>{{ run.advisor.get_full_name|default:run.advisor.username }}</td>
+                <td>{{ run.target_term }}</td>
+                <td>{% if run.policy_version %}v{{ run.policy_version.version_number }}{% else %}—{% endif %}</td>
+                <td>{{ run.generated_at|date:"d M Y, g:i A" }}</td>
+                <td style="display:flex;flex-wrap:wrap;gap:.4rem;">
+                  <a class="btn btn--primary" href="{% url 'advising_projection_run_review' run_id=run.pk %}">Open draft report</a>
+                  <a class="btn btn--secondary" href="{% url 'advising_projection_run_registrar_demand' run_id=run.pk %}">Accepted demand summary</a>
+                  <a class="btn btn--secondary" href="{% url 'advising_projection_run_pdf_registrar' run_id=run.pk %}">Registrar PDF</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No projection runs found.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Assign Moderators · Exam Moderation · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Assign Moderators</h1>
+      <p class="muted">Assign one moderator per course{% if pc_specialization %} for specialization <strong>{{ pc_specialization }}</strong>{% endif %}.</p>
+    </div>
+
+    <script type="application/json" id="em-course-choices">
+      [
+        {% for c in courses %}
+          {"id": "{{ c.id }}", "label": "{{ c.code|escapejs }} — {{ c.title|escapejs }}"}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ]
+    </script>
+    <script type="application/json" id="em-moderator-choices">
+      [
+        {% for sp in moderators %}
+          {"id": "{{ sp.user_id }}", "label": "{{ sp.name|escapejs }}{% if sp.email %} ({{ sp.email|escapejs }}){% endif %}"}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ]
+    </script>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Assign</h2>
+        <p class="muted small" style="margin-top:0.25rem;">Pick a course and a moderator, then assign. Staff will submit moderations directly to the assigned moderator.</p>
+      </div>
+      <form method="post" class="form" style="display:grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items:end;">
+        {% csrf_token %}
+        <div
+          class="form__searchable-select"
+          x-data="{
+            items: [],
+            query: '',
+            selected: '',
+            selectedLabel: '',
+            open: false,
+            get filtered() {
+              const q = this.query.toLowerCase().trim();
+              if (!q) return this.items;
+              return this.items.filter(c => c.label.toLowerCase().includes(q));
+            }
+          }"
+          x-init="items = JSON.parse(document.getElementById('em-course-choices').textContent)"
+          @click.outside="open = false"
+        >
+          <label for="em-course-search">Course</label>
+          <input type="hidden" name="course_id" :value="selected" />
+          <input
+            id="em-course-search"
+            type="text"
+            class="form__input"
+            autocomplete="off"
+            placeholder="Search by code or title…"
+            :value="selected ? selectedLabel : query"
+            @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+            @focus="open = true"
+            required
+          />
+          <ul
+            class="form__searchable-list"
+            x-show="open"
+            x-transition
+            x-cloak
+            style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+          >
+            <template x-for="c in filtered" :key="c.id">
+              <li>
+                <button
+                  type="button"
+                  class="form__searchable-option"
+                  @click="selected = c.id; selectedLabel = c.label; query = ''; open = false"
+                  x-text="c.label"
+                ></button>
+              </li>
+            </template>
+            <template x-if="filtered.length === 0">
+              <li class="form__searchable-empty" x-text="query ? 'No matching course' : 'Type to search'"></li>
+            </template>
+          </ul>
+        </div>
+
+        <div
+          class="form__searchable-select"
+          x-data="{
+            items: [],
+            query: '',
+            selected: '',
+            selectedLabel: '',
+            open: false,
+            get filtered() {
+              const q = this.query.toLowerCase().trim();
+              if (!q) return this.items;
+              return this.items.filter(c => c.label.toLowerCase().includes(q));
+            }
+          }"
+          x-init="items = JSON.parse(document.getElementById('em-moderator-choices').textContent)"
+          @click.outside="open = false"
+        >
+          <label for="em-moderator-search">Moderator</label>
+          <input type="hidden" name="moderator_user_id" :value="selected" />
+          <input
+            id="em-moderator-search"
+            type="text"
+            class="form__input"
+            autocomplete="off"
+            placeholder="Search by name…"
+            :value="selected ? selectedLabel : query"
+            @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+            @focus="open = true"
+            required
+          />
+          <ul
+            class="form__searchable-list"
+            x-show="open"
+            x-transition
+            x-cloak
+            style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+          >
+            <template x-for="m in filtered" :key="m.id">
+              <li>
+                <button
+                  type="button"
+                  class="form__searchable-option"
+                  @click="selected = m.id; selectedLabel = m.label; query = ''; open = false"
+                  x-text="m.label"
+                ></button>
+              </li>
+            </template>
+            <template x-if="filtered.length === 0">
+              <li class="form__searchable-empty" x-text="query ? 'No matching moderator' : 'Type to search'"></li>
+            </template>
+          </ul>
+        </div>
+        <div>
+          <button type="submit" class="btn btn--primary">Assign</button>
+          <a class="btn btn--ghost" href="{% url 'exam_moderation_list' %}">Back</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Current assignments</h2>
+        <p class="muted small" style="margin-top:0.25rem;">Unassign to change a course’s moderator.</p>
+      </div>
+      {% if assignments %}
+        <ul class="list">
+          {% for a in assignments %}
+            <li class="list__row" style="align-items:flex-start;">
+              <div>
+                <div class="list__title">{{ a.course.code }} — {{ a.course.title }}</div>
+                <div class="muted small">Moderator: {{ a.moderator.staff_profile.name|default:a.moderator.get_full_name|default:a.moderator.username }}</div>
+                <div class="muted small">Assigned {{ a.assigned_at|date:"d M Y, g:i A" }}</div>
+              </div>
+              <form method="post" style="margin-left:auto;" onsubmit="return confirm('Unassign moderator for {{ a.course.code }}?');">
+                {% csrf_token %}
+                <input type="hidden" name="unassign_course_id" value="{{ a.course.id }}">
+                <button type="submit" class="btn btn--ghost" style="color:#b91c1c;border-color:#b91c1c;">Unassign</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No course moderators assigned yet.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load fyp_tags %}
+{% block title %}Edit FYP template · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Edit FYP template</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:detail' template.pk %}">Back to template</a></p>
+    </div>
+
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% for field in form.hidden_fields %}
+          {{ field }}
+        {% endfor %}
+        {% for field in form.visible_fields %}
+          <div class="form__field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="muted small">{{ field.help_text }}</p>{% endif %}
+            {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+
+        <h3 class="form__field">Project coordinators by level</h3>
+        {% for value, label in levels %}
+        <div class="form__field">
+          <label for="coord_{{ value }}">{{ label }}</label>
+          <select class="form__input" name="coord_{{ value }}" id="coord_{{ value }}">
+            <option value="">—</option>
+            {% for u in staff_users %}
+            <option value="{{ u.pk }}" {% if u.pk == coord_by_level|get_item:value %}selected{% endif %}>{{ u.staff_profile.name }} ({{ u.email }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+
+        <h3 class="form__field">Panel members by level</h3>
+        {% for value, label in levels %}
+        {% with panel_ids=panel_ids_by_level|get_item:value %}
+        {% include "final_year_projects/partials/panel_member_picker.html" with level=value level_label=label panel_ids=panel_ids %}
+        {% endwith %}
+        {% endfor %}
+
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Save</button>
+          <a class="btn btn--ghost" href="{% url 'final_year_projects:detail' template.pk %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

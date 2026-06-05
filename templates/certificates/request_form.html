@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{% if flow_heading %}{{ flow_heading }}{% elif is_edit %}Edit certificate request{% else %}New certificate request{% endif %} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1 style="margin-bottom: 0.35rem;">
+        {% if flow_heading %}{{ flow_heading }}{% elif is_edit %}Edit certificate request{% else %}New certificate request{% endif %}
+      </h1>
+      {% if locked_category_flow %}
+        <p style="margin: 0.35rem 0;">
+          <span class="badge">{{ type_display }}</span>
+          <span class="badge">{{ category_display }}</span>
+        </p>
+      {% endif %}
+      {% if category_entry.helper_text %}
+        <p class="muted small" style="margin-top: 0.5rem;">{{ category_entry.helper_text }}</p>
+      {% endif %}
+      {% if not locked_category_flow %}
+        <p class="muted">Provide details and at least one recipient before submitting for Head of Unit review.</p>
+      {% endif %}
+    </div>
+
+    <div class="card card--narrow">
+      <form method="post" class="form" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+        {% if form.non_field_errors %}
+          <ul class="form__errors">
+            {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+
+        {% for field in form.visible_fields %}
+          <div class="form__group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="muted small" style="margin-top: 0.5rem;">{{ field.help_text }}</p>{% endif %}
+            {% if field.errors %}
+              <ul class="form__errors">{% for err in field.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+        {% endfor %}
+
+        <h3 class="page__subtitle" style="margin-top: var(--space-lg);">Recipients</h3>
+        <p class="muted small">{% if category_entry %}Use the fields below for this certificate type.{% else %}Add one or more rows. Names are required before you can submit.{% endif %}</p>
+
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}
+          <ul class="form__errors">{% for err in formset.non_form_errors %}<li>{{ err }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        {% for rf in formset %}
+          <div class="card" style="margin-bottom: var(--space-md); padding: var(--space-md);">
+            {% for hidden in rf.hidden_fields %}{{ hidden }}{% endfor %}
+            {% if rf.non_field_errors %}
+              <ul class="form__errors">{% for err in rf.non_field_errors %}<li>{{ err }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% for field in rf.visible_fields %}
+              <div class="form__group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <ul class="form__errors">{% for err in field.errors %}<li>{{ err }}</li>{% endfor %}</ul>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">{% if is_edit %}Save changes{% else %}Save draft{% endif %}</button>
+          {% if is_edit %}
+            <a class="btn" href="{% url 'certificates:detail' certificate_request.pk %}">Cancel</a>
+          {% elif cert_type_slug %}
+            <a class="btn" href="{% url 'certificates:create_category' cert_type_slug=cert_type_slug %}">Back</a>
+            <a class="btn" href="{% url 'certificates:list' %}">Cancel</a>
+          {% else %}
+            <a class="btn" href="{% url 'certificates:list' %}">Cancel</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

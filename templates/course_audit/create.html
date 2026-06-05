@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Start course audit · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Start course audit</h1>
+      <p class="muted">Choose one of your approved CDPs to start the audit for that exact course and term. The workflow then moves from you to the Program Coordinator and finally to the CC reviewer.</p>
+    </div>
+
+    <script type="application/json" id="ca-course-choices">{{ course_choices_json|safe }}</script>
+
+    <div class="card card--narrow">
+      {% if not has_courses %}
+      <p class="muted">No approved CDPs are available for you to audit yet. Approve one of your CDPs first in CDP Builder.</p>
+      <p><a class="btn btn--ghost" href="{% url 'course_audit_list' %}">Back</a></p>
+      {% else %}
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div
+          class="form__searchable-select"
+          x-data="{
+            items: [],
+            query: '',
+            selected: '',
+            selectedLabel: '',
+            open: false,
+            get filtered() {
+              const q = this.query.toLowerCase().trim();
+              if (!q) return this.items;
+              return this.items.filter(c => c.label.toLowerCase().includes(q));
+            }
+          }"
+          x-init="items = JSON.parse(document.getElementById('ca-course-choices').textContent)"
+          @click.outside="open = false"
+        >
+          <label for="ca-course-search">Approved CDP</label>
+          <input type="hidden" name="cdp_document_id" :value="selected" />
+          <input
+            id="ca-course-search"
+            type="text"
+            class="form__input"
+            autocomplete="off"
+            placeholder="Search by code, title, or term…"
+            :value="selected ? selectedLabel : query"
+            @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+            @focus="open = true"
+            required
+          />
+          <ul
+            class="form__searchable-list"
+            x-show="open"
+            x-transition
+            x-cloak
+            style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+          >
+            <template x-for="c in filtered" :key="c.id">
+              <li>
+                <button
+                  type="button"
+                  class="form__searchable-option"
+                  @click="selected = c.id; selectedLabel = c.label; query = ''; open = false"
+                  x-text="c.label"
+                ></button>
+              </li>
+            </template>
+            <template x-if="filtered.length === 0">
+              <li class="form__searchable-empty" x-text="query ? 'No matching course' : 'Type to search'"></li>
+            </template>
+          </ul>
+        </div>
+
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Start audit</button>
+          <a class="btn btn--ghost" href="{% url 'course_audit_list' %}">Cancel</a>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

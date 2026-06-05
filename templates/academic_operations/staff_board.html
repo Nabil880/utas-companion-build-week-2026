@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Academic operations board · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Academic operations board</h1>
+    </div>
+
+    <p style="margin-bottom: var(--space-lg);">
+      <a class="btn" href="{% url 'dashboard_home' %}">Back to dashboard</a>
+      {% if can_manage_academic_operations %}
+        <a class="btn btn--primary" href="{% url 'academic_operations_manage' %}">Manage tasks</a>
+      {% endif %}
+    </p>
+
+    {% if board_ineligible %}
+      <div class="card">
+        <p class="muted">No staff profile is linked to your account, so there is no department or unit scope to show tasks for.</p>
+        <p class="muted">If you believe this is wrong, contact an administrator.</p>
+      </div>
+    {% else %}
+      {% include "academic_operations/partials/board_filter_bar.html" %}
+      <div class="ops-board">
+        {% for col in board_columns %}
+          <section class="ops-board__column card">
+            <div class="card__head">
+              <h2 class="ops-board__title">{{ col.title }}</h2>
+            </div>
+            <div class="ops-board__body">
+              {% for item in col.entries %}
+                <a
+                  class="ops-card{% if not item.is_read %} ops-card--unread{% endif %}"
+                  href="{% url 'academic_operations_task_detail' item.task.id %}"
+                >
+                  <div class="ops-card__head">
+                    <span class="ops-card__title">{{ item.task.title }}</span>
+                    {% if not item.is_read %}
+                      <span class="ops-pill">Unread</span>
+                    {% endif %}
+                    {% if item.is_overdue %}
+                      <span class="badge badge--blocked">Overdue</span>
+                    {% endif %}
+                  </div>
+                  {% if item.description_snippet %}
+                    <p class="muted small" style="margin:0.25rem 0 0.4rem;">{{ item.description_snippet }}</p>
+                  {% endif %}
+                  <div class="ops-card__meta muted small" style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center;">
+                    {% if item.card_provenance and item.card_provenance.from_template %}
+                      <span class="ops-hint" title="Created from a task template">From template</span>
+                    {% endif %}
+                    {% if item.card_provenance and item.card_provenance.week_badge %}
+                      <span class="ops-pill">{{ item.card_provenance.week_badge }}</span>
+                    {% endif %}
+                    <span class="ops-pill">{{ item.task.get_scope_type_display }}</span>
+                    <span class="ops-pill">{{ item.target_label }}</span>
+                    <span class="ops-pill">{{ item.task.get_priority_display }}</span>
+                    <span class="ops-pill">{{ item.task.get_status_display }}</span>
+                    {% if item.task.due_date %}
+                      <span class="ops-pill">Due {{ item.task.due_date|date:"Y-m-d" }}</span>
+                    {% else %}
+                      <span class="ops-pill">No due date</span>
+                    {% endif %}
+                    {% if item.task.requires_acknowledgement %}
+                      <span class="ops-pill">Ack required</span>
+                    {% endif %}
+                  </div>
+                </a>
+              {% empty %}
+                <p class="muted small" style="margin:0;">{% if board_filters_active %}No matching tasks.{% else %}—{% endif %}</p>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+  <style>
+    .ops-board {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-lg);
+      align-items: flex-start;
+    }
+    @media (min-width: 1100px) {
+      .ops-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (min-width: 700px) and (max-width: 1099px) {
+      .ops-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .ops-board__title { font-size: var(--text-lg); margin: 0; }
+    .ops-board__body { display: flex; flex-direction: column; gap: 0.75rem; min-height: 2rem; }
+    .ops-card {
+      display: block;
+      padding: 0.75rem 0.9rem;
+      border-radius: 12px;
+      background: rgba(0,0,0,.2);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: inherit;
+    }
+    .ops-card:hover { background: rgba(255,255,255,.05); }
+    .ops-card--unread { border-color: rgba(100, 180, 255, 0.45); }
+    .ops-card__head { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin-bottom: 0.35rem; }
+    .ops-card__title { font-weight: 700; font-size: 1.05rem; }
+    .ops-pill { font-size: 0.75rem; padding: 0.12rem 0.45rem; border-radius: 6px; border: 1px solid var(--border); color: var(--muted); }
+    .ops-hint { font-size: 0.7rem; letter-spacing: 0.02em; text-transform: uppercase; opacity: 0.8; }
+  </style>
+{% endblock %}

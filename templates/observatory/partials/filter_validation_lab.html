@@ -1,0 +1,187 @@
+{# Phase 4C: superuser-only GET preview — does not affect scores or scans. #}
+<section
+  id="observatory-filter-validation-lab"
+  class="card observatory-glass observatory-filter-lab"
+  style="margin-bottom: var(--space-lg);"
+  aria-labelledby="observatory-filter-lab-title"
+>
+  <div class="card__head">
+    <h2 id="observatory-filter-lab-title">Observatory Filter Validation Lab</h2>
+    <p class="muted small" style="margin: var(--space-xs) 0 0 0;">
+      Preview academic year, semester, and scope before applying filters to Observatory measurements.
+    </p>
+  </div>
+  <p class="observatory-glass--warning small" style="margin: 0 0 var(--space-md) 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm);">
+    <strong>Filter validation preview only — current Observatory scores are not filtered yet.</strong><br />
+    Preview filters are not yet applied to Observatory scores or AI scans.
+  </p>
+  <p class="muted small" style="margin: 0 0 var(--space-md) 0;">
+    The headline red dwarf, planets, and metric strip use the live leadership course scope (unfiltered in this phase).
+    When you apply GET filters below, a separate <strong>filtered measurement preview</strong> may appear in this panel for validation; it is not used for AI scans or persisted snapshots yet.
+  </p>
+  <form class="observatory-filter-lab__form" method="get" action="{% url 'observatory:overview' %}">
+    <div class="observatory-filter-lab__grid" style="display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-bottom: var(--space-md);">
+      <div>
+        <label class="muted small" for="id_preview_academic_year">Academic year</label>
+        <select id="id_preview_academic_year" name="preview_academic_year" class="input">
+          <option value="">— All time —</option>
+          {% for y in filter_preview_options.academic_year_choices %}
+            <option value="{{ y }}" {% if filter_preview_form.academic_year == y %}selected{% endif %}>{{ y }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="muted small" for="id_preview_semester">Semester / term</label>
+        <select id="id_preview_semester" name="preview_semester" class="input">
+          {% for s in filter_preview_options.semester_choices %}
+            <option value="{{ s }}" {% if filter_preview_form.semester == s %}selected{% endif %}>{% if s %}{{ s }}{% else %}— All time —{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="muted small" for="id_preview_scope_type">Scope type</label>
+        <select id="id_preview_scope_type" name="preview_scope_type" class="input">
+          {% for key, label in filter_preview_options.scope_type_choices %}
+            <option value="{{ key }}" {% if filter_preview_form.scope_type == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="muted small" for="id_preview_scope_value">Scope value</label>
+        <select id="id_preview_scope_value" name="preview_scope_value" class="input">
+          <option value="">— (not required for Global) —</option>
+          {% for opt in filter_preview_value_options %}
+            <option value="{{ opt.v }}" {% if filter_preview_form.scope_value == opt.v %}selected{% endif %}>{{ opt.label }}</option>
+          {% endfor %}
+        </select>
+        <p class="muted small" style="margin: var(--space-xs) 0 0 0;">Options follow the selected scope type.</p>
+      </div>
+    </div>
+    <button type="submit" class="btn btn--secondary">Apply preview (GET)</button>
+  </form>
+
+  <hr class="observatory-filter-lab__hr muted" style="margin: var(--space-lg) 0; opacity: 0.35;" />
+
+  <h3 class="muted small" style="margin: 0 0 var(--space-sm) 0;">Normalized preview context</h3>
+  <dl class="detail-list muted small" style="display: grid; gap: 0.35rem 1rem; margin-bottom: var(--space-md);">
+    <dt>Canonical term</dt>
+    <dd>{% if filter_preview.term_context.canonical_term_label %}{{ filter_preview.term_context.canonical_term_label }}{% else %}<span class="muted">— (all time or incomplete)</span>{% endif %}</dd>
+    <dt>Normalized academic year</dt>
+    <dd>{{ filter_preview.term_context.normalized_academic_year|default:"—" }}</dd>
+    <dt>Normalized semester</dt>
+    <dd>{{ filter_preview.term_context.normalized_semester|default:"—" }}</dd>
+    <dt>Preview cohort</dt>
+    <dd>{{ filter_preview.selected_scope_label }} · <strong>{{ filter_preview.selected_course_count }}</strong> active course(s)</dd>
+    <dt>Sample codes</dt>
+    <dd>{% if filter_preview.selected_course_codes_sample %}{{ filter_preview.selected_course_codes_sample|join:", " }}{% else %}<span class="muted">—</span>{% endif %}</dd>
+  </dl>
+
+  <h3 class="muted small" style="margin: 0 0 var(--space-sm) 0;">Module support (read-only counts)</h3>
+  <div class="table-wrap">
+    <table class="audit-table observatory-table observatory-filter-lab-module-table">
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>Term support</th>
+          <th>Scope support</th>
+          <th>Rows in scope</th>
+          <th>Term match</th>
+          <th>Term gap</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in filter_preview.module_rows %}
+          <tr>
+            <td>{{ row.module_label }}</td>
+            <td><span class="muted">{{ row.term_support_level }}</span></td>
+            <td><span class="muted">{{ row.scope_support_level }}</span></td>
+            <td>{{ row.total_rows_in_scope }}</td>
+            <td>{{ row.rows_matching_term }}</td>
+            <td>{{ row.rows_missing_term }}</td>
+            <td class="muted small">{{ row.notes }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if filter_preview.warnings %}
+    <h3 class="muted small" style="margin: var(--space-md) 0 var(--space-sm) 0;">Preview warnings</h3>
+    <ul class="muted small" style="margin: 0 0 var(--space-md) 1rem;">
+      {% for w in filter_preview.warnings %}
+        <li>{{ w }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if filtered_measurement_snapshot %}
+    <hr class="observatory-filter-lab__hr muted" style="margin: var(--space-lg) 0; opacity: 0.35;" />
+    <p class="observatory-glass--warning small" style="margin: 0 0 var(--space-md) 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm);">
+      <strong>Filtered measurement preview — not used for AI scans yet.</strong>
+      Read-only validation output from the Measurement Engine with your preview term and scope. Does not create snapshots, analysis runs, Celery jobs, OpenAI calls, audit rows, or workflow changes.
+    </p>
+    <h3 class="muted small" style="margin: 0 0 var(--space-sm) 0;">Filtered Measurement Preview</h3>
+    <dl class="detail-list muted small" style="display: grid; gap: 0.35rem 1rem; margin-bottom: var(--space-md);">
+      <dt>Filtered scope</dt>
+      <dd>{{ filtered_measurement_snapshot.scope_label }}</dd>
+      <dt>Normalized term</dt>
+      <dd>{% if filtered_measurement_snapshot.filter_context.canonical_term_label %}{{ filtered_measurement_snapshot.filter_context.canonical_term_label }}{% else %}<span class="muted">All time / incomplete</span>{% endif %}</dd>
+      <dt>Overall score (0–1)</dt>
+      <dd>{% if filtered_measurement_snapshot.overall_score is not None %}{{ filtered_measurement_snapshot.overall_score|floatformat:3 }}{% else %}<span class="muted">—</span>{% endif %}</dd>
+      <dt>Evidence coverage</dt>
+      <dd>{{ filtered_measurement_snapshot.overall_evidence_coverage|floatformat:3 }}</dd>
+      <dt>Confidence</dt>
+      <dd>{{ filtered_measurement_snapshot.overall_confidence }}</dd>
+    </dl>
+
+    <h4 class="muted small" style="margin: 0 0 var(--space-sm) 0;">Pillars (filtered)</h4>
+    <div class="table-wrap">
+      <table class="audit-table observatory-table observatory-filter-lab-module-table">
+        <thead>
+          <tr>
+            <th>Pillar</th>
+            <th>Score (0–1)</th>
+            <th>Coverage</th>
+            <th>Confidence</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in filtered_measurement_snapshot.pillars %}
+            <tr>
+              <td>{{ p.label }}</td>
+              <td>{% if p.score is not None %}{{ p.score|floatformat:3 }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{{ p.evidence_coverage|floatformat:3 }}</td>
+              <td>{{ p.confidence }}</td>
+              <td><span class="muted">{{ p.status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if filtered_measurement_snapshot.warnings %}
+      <h4 class="muted small" style="margin: var(--space-md) 0 var(--space-sm) 0;">Warnings / limitations (filtered snapshot)</h4>
+      <ul class="muted small" style="margin: 0 0 var(--space-md) 1rem;">
+        {% for w in filtered_measurement_snapshot.warnings %}
+          <li>{{ w }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <details class="observatory-filter-lab__json">
+      <summary class="btn btn--secondary" style="cursor: pointer; display: inline-block; margin-top: var(--space-sm);">Filtered snapshot JSON (validation)</summary>
+      <div style="margin-top: var(--space-md);">
+        {{ filtered_measurement_json_pre }}
+      </div>
+    </details>
+  {% endif %}
+
+  <details class="observatory-filter-lab__json">
+    <summary class="btn btn--secondary" style="cursor: pointer; display: inline-block; margin-top: var(--space-sm);">Preview JSON (validation)</summary>
+    <div style="margin-top: var(--space-md);">
+      {{ filter_preview_json_pre }}
+    </div>
+  </details>
+</section>

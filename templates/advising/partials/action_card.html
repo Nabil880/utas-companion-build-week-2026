@@ -1,0 +1,36 @@
+<details class="card" {% if open_by_default %}open{% endif %} style="margin:0;">
+  <summary class="card__head card__head--expandable">
+    <div>
+      <h3 style="margin:0;">{{ action.title }}</h3>
+      <div class="muted small">{{ action.get_action_type_display }} · {{ action.student.student_id }} · {{ action.updated_at|date:"d M Y, g:i A" }}</div>
+    </div>
+    <span class="pill">{{ action.status }}</span>
+  </summary>
+  <div style="padding-top:var(--space);display:grid;gap:var(--space);">
+    {% if action.summary %}<p><strong>Summary:</strong> {{ action.summary }}</p>{% endif %}
+    {% if action.linked_courses.all %}
+      <div>
+        <div class="muted small">Linked courses</div>
+        <p>{% for link in action.linked_courses.all %}<span class="pill">{{ link.course.code }}</span>{% endfor %}</p>
+      </div>
+    {% endif %}
+    {% if action.rule_snapshot_json.items %}
+      <div>
+        <div class="muted small">Rule snapshot at creation</div>
+        <ul>
+          {% for item in action.rule_snapshot_json.items %}
+            <li><strong>{{ item.rule_label }}</strong>: {{ item.status }} · {{ item.short_reason }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
+      <a class="btn btn--secondary" href="{% url 'advising_action_detail' action.pk %}">Open action</a>
+      {% if action.generated_documents.all %}
+        {% with doc=action.generated_documents.all.0 %}
+          <a class="btn btn--secondary" href="{{ doc.artifact.file.url }}" download="{{ doc.artifact.original_name|default:'action_record.html' }}">Download latest record</a>
+        {% endwith %}
+      {% endif %}
+    </div>
+  </div>
+</details>

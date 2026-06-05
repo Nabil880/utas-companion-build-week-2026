@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Exam Moderation · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Exam Moderation</h1>
+      <p class="muted">Create and manage exam moderation requests (MID or FINAL) for your courses.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <a class="btn btn--primary" href="{% url 'exam_moderation_new' %}">Create Exam Moderation</a>
+      {% if can_assign_moderators %}
+        <a class="btn btn--secondary" href="{% url 'exam_moderation_assign_moderators' %}" style="margin-left:0.5rem;">Assign Moderators</a>
+      {% endif %}
+      {% if can_view_moderation_history %}
+        <a class="btn btn--secondary" href="{% url 'exam_moderation_history' %}" style="margin-left:0.5rem;">Moderation History</a>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Requests</h2>
+        <p class="muted small" style="margin-top:0.25rem;">Requests you created, or where you are Program Coordinator or Moderator.</p>
+      </div>
+      {% if requests %}
+        <ul class="list">
+          {% for req in requests %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">
+                  {% if req.owner_id == request.user.id and req.status == "DRAFT" or req.owner_id == request.user.id and req.status == "RETURNED_FOR_REVISION" or req.owner_id == request.user.id and req.status == "MODERATOR_COMPLETED" or req.owner_id == request.user.id and req.status == "MODERATION_APPROVED" %}
+                    <a href="{% url 'exam_moderation_edit' req.id %}">{{ req.course_code }} — {{ req.course_title }}</a>
+                  {% elif req.program_coordinator_id == request.user.id %}
+                    <a href="{% url 'exam_moderation_review' req.id %}">{{ req.course_code }} — {{ req.course_title }}</a>
+                  {% elif req.moderator_id == request.user.id and req.status == "MODERATOR_ASSIGNED" %}
+                    <a href="{% url 'exam_moderation_moderator_view' req.id %}">{{ req.course_code }} — {{ req.course_title }}</a>
+                  {% elif req.moderator_id == request.user.id %}
+                    <span>{{ req.course_code }} — {{ req.course_title }}</span>
+                  {% else %}
+                    {{ req.course_code }} — {{ req.course_title }}
+                  {% endif %}
+                </div>
+                <div class="muted small">
+                  Submitted by {{ req.created_by.get_full_name|default:req.created_by.username }}{% if req.semester or req.academic_year %} · {{ req.semester }} · {{ req.academic_year }}{% endif %} · {{ req.template_used_for }} · {{ req.updated_at|date:"d M Y, g:i A" }}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap: 0.5rem; flex-wrap: wrap;">
+                {% if req.owner_id == request.user.id and req.status == "DRAFT" %}
+                  <form method="post" action="{% url 'exam_moderation_delete' req.id %}" style="display:inline;" onsubmit="return confirm('Delete this draft?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn--ghost" style="font-size:0.85rem; color:#b91c1c;">Delete</button>
+                  </form>
+                {% endif %}
+                <span class="badge badge--{{ req.status|lower }}">{{ req.get_status_display }}</span>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No exam moderation requests yet.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+

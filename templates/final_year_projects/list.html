@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Final Year Projects · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Final Year Projects</h1>
+      <p class="muted">Templates are scoped by <strong>unit</strong>, <strong>campus branch</strong>, and <strong>specialization</strong> so the same unit on different branches can run separate title cycles.</p>
+    </div>
+
+    {% if can_create %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <a class="btn btn--primary" href="{% url 'final_year_projects:create' %}">New FYP template</a>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Templates</h2>
+      </div>
+      {% if templates %}
+      <ul class="list">
+        {% for t in templates %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">
+              <a href="{% url 'final_year_projects:detail' t.pk %}">{{ t.specialization }} · {{ t.semester }} {{ t.academic_year }}</a>
+            </div>
+            <div class="muted small">{{ t.unit }} · {{ t.get_branch_display }}</div>
+            <div class="muted small">Updated {{ t.updated_at|date:"d M Y, g:i A" }}</div>
+          </div>
+          <span class="badge badge--{{ t.status|lower }}">{{ t.get_status_display }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No templates visible to you yet. Program Coordinators create templates from their profile context (unit, branch, specialization).</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

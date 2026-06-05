@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Preview roster import · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Preview roster import</h1>
+      <p class="muted">Confirm only after checking parsed data. The course and term you chose when starting Course Grade Analysis ({{ offering.course.code }} — {{ offering.semester }} / {{ offering.academic_year }}) are unchanged.</p>
+    </div>
+
+    {% if conflict_course_code or conflict_course_title %}
+      <div class="card" style="border-color: #b45309; margin-bottom: var(--space-lg);">
+        <h2 style="margin-top:0;">PDF vs saved course mismatch</h2>
+        {% if conflict_course_code %}
+          <p><strong>Course code:</strong> your saved course is <code>{{ offering.course.code }}</code>;
+            PDF reports <code>{{ summary.course_code|default:"—" }}</code>.</p>
+        {% endif %}
+        {% if conflict_course_title %}
+          <p><strong>Course title:</strong> your saved course is «{{ offering.course.title }}»;
+            PDF reports «{{ summary.course_title|default:"—" }}».</p>
+        {% endif %}
+        <p class="muted small">The course you selected for Course Grade Analysis is not changed by the PDF. You can still confirm the roster import if this mismatch is intentional (e.g. testing); otherwise use the correct class absent list file.</p>
+      </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <h2 style="margin-top:0;">Detected from PDF</h2>
+      <ul class="muted small" style="margin:0; padding-left: 1.25rem;">
+        <li>Course code: {{ summary.course_code|default:"—" }}</li>
+        <li>Course title: {{ summary.course_title|default:"—" }}</li>
+        <li>Lecturer: {{ summary.lecturer_name|default:"—" }}</li>
+        <li>Rows: {{ summary.row_count|default:rows|length }}</li>
+      </ul>
+      {% if summary.warnings %}
+        <p class="muted small" style="margin-top:0.75rem;"><strong>Warnings:</strong></p>
+        <ul class="muted small">
+          {% for w in summary.warnings %}
+            <li>{{ w }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg); overflow-x: auto;">
+      <h2 style="margin-top:0;">Parsed students ({{ rows|length }})</h2>
+      <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem;">
+        <thead>
+          <tr>
+            <th style="text-align:left; padding: 0.35rem; border-bottom: 1px solid var(--border);">S No</th>
+            <th style="text-align:left; padding: 0.35rem; border-bottom: 1px solid var(--border);">Sec.No</th>
+            <th style="text-align:left; padding: 0.35rem; border-bottom: 1px solid var(--border);">STUDENT ID</th>
+            <th style="text-align:left; padding: 0.35rem; border-bottom: 1px solid var(--border);">Student's Name</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+            <tr>
+              <td style="padding: 0.35rem; border-bottom: 1px solid var(--border);">{{ forloop.counter }}</td>
+              <td style="padding: 0.35rem; border-bottom: 1px solid var(--border);">{{ r.section_number|default:"—" }}</td>
+              <td style="padding: 0.35rem; border-bottom: 1px solid var(--border);">{{ r.student_number }}</td>
+              <td style="padding: 0.35rem; border-bottom: 1px solid var(--border);">{{ r.student_name }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <form method="post" action="{% url 'final_results_import_confirm' import_obj.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn--primary">Confirm import (replace canonical roster)</button>
+      <a class="btn btn--ghost" href="{% url 'final_results_offering_detail' offering.pk %}">Cancel</a>
+    </form>
+  </div>
+{% endblock %}

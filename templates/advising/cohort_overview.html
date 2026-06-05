@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Advising Cohort Overview · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .advising-summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space);margin-bottom:var(--space-lg);}
+      .advising-summary-tile{background:rgba(15,26,48,.85);border:1px solid rgba(57,89,168,.22);border-radius:var(--radius);padding:var(--space);box-shadow:var(--shadow);}
+      .advising-summary-tile__value{font-size:var(--text-2xl);font-weight:800;line-height:1.1;}
+      .advising-summary-tile__label{color:var(--muted);margin-top:.35rem;}
+    </style>
+
+    <div class="page__header">
+      <h1>Advising Cohort Overview</h1>
+      <p class="muted">Cross-advisor advising totals for elevated roles. Student cards remain on each user’s own Academic Advising page.</p>
+      <p style="display:flex;gap:.75rem;flex-wrap:wrap;">
+        <a class="btn btn--primary" href="{% url 'advising_list' %}">Back to My Advisees</a>
+        <a class="btn btn--secondary" href="{% url 'advising_projection_dashboard' %}">Open Course Projections</a>
+        <a class="btn btn--secondary" href="{% url 'advising_actions_dashboard' %}">Open Advising Actions</a>
+      </p>
+    </div>
+
+    {% if can_manage_policy %}
+      <section class="card card--accent2" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Policy & Curriculum Management</h2>
+          {% if active_policy_version %}<span class="pill">Active v{{ active_policy_version.version_number }}</span>{% endif %}
+        </div>
+        <p class="muted" style="margin-top:0;">Registrar-facing policy packs, curriculum versions, and audit history live here.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space);">
+          <a class="btn btn--primary" href="{% url 'advising_policy_overview' %}">Manage Policy</a>
+          <a class="btn btn--secondary" href="{% url 'advising_curriculum_management' %}">Manage Curriculum</a>
+          <a class="btn btn--secondary" href="{% url 'advising_policy_audit' %}">View Audit History</a>
+          {% if policy_needs_review_count %}<span class="pill">{{ policy_needs_review_count }} rules need review</span>{% endif %}
+        </div>
+      </section>
+    {% endif %}
+
+    <section class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Scope</h2>
+        <span class="pill">{{ all_students_count }} advisees across {{ advisors_count }} advisor{{ advisors_count|pluralize }}</span>
+      </div>
+      <p class="muted" style="margin:0;">Use this page for broader operational awareness. The main Academic Advising page stays scoped to the currently signed-in user’s own uploads for faster day-to-day work.</p>
+    </section>
+
+    <section class="advising-summary-strip">
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.total_advisees }}</div><div class="advising-summary-tile__label">Total advisees</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.missing_advisee_report_matches }}</div><div class="advising-summary-tile__label">Missing advisee report matches</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.missing_eligibility_data }}</div><div class="advising-summary-tile__label">Missing eligibility data</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.probation_at_risk_count }}</div><div class="advising-summary-tile__label">Probation / at risk</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.english_attention_count }}</div><div class="advising-summary-tile__label">English advisory</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.unresolved_rule_warnings_count }}</div><div class="advising-summary-tile__label">Unresolved rule warnings</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.ready_for_progression_count }}</div><div class="advising-summary-tile__label">Ready for next-level progression</div></article>
+      <article class="advising-summary-tile"><div class="advising-summary-tile__value">{{ dashboard_summary.needs_projection_review_count }}</div><div class="advising-summary-tile__label">Need advisor review before projection export</div></article>
+    </section>
+  </div>
+{% endblock %}

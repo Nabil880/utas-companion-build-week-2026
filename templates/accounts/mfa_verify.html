@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Verify sign-in · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="card card--narrow">
+      <h1>Complete sign-in</h1>
+      <p class="muted">Enter your authentication code to complete sign-in.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <p class="muted" style="margin-top: 0.75rem; color: {% if message.tags == 'error' %}#b42318{% else %}inherit{% endif %};">
+            {{ message }}
+          </p>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post" class="form" style="margin-top: 1rem;">
+        {% csrf_token %}
+        <label>6-digit authenticator code</label>
+        <input name="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" />
+
+        <label style="margin-top: 0.75rem;">Or recovery code</label>
+        <input name="recovery_code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" />
+
+        <button type="submit" class="btn btn--primary" style="margin-top: 1rem;">Verify</button>
+      </form>
+      <p class="muted small" style="margin-top: 1rem;">
+        <a href="{% url 'login' %}">Start over at sign-in</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

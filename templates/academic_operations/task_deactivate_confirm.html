@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Deactivate task · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Deactivate task</h1>
+      <p class="muted">This does not delete the task. It will be hidden from the default staff list; history and read/ack data stay in the database.</p>
+    </div>
+
+    <div class="card card--narrow">
+      <p><strong>{{ task.title }}</strong></p>
+      <p class="muted">Scope: {{ task.get_scope_type_display }} ·
+        {% if task.scope_type == "department" %}{{ task.target_department }}{% else %}{{ task.target_unit }}{% endif %}
+      </p>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <p>
+          <button type="submit" class="btn btn--primary">Confirm deactivate</button>
+          <a class="btn" href="{% url 'academic_operations_manage' %}">Cancel</a>
+        </p>
+      </form>
+    </div>
+  </div>
+{% endblock %}

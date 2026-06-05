@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Advisory audit review{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .advisory-audit-sample-table{font-size:.88rem;}
+      .advisory-audit-sample-table th,.advisory-audit-sample-table td{padding:.65rem .75rem;vertical-align:top;line-height:1.45;}
+      .advisory-audit-sample-table tbody tr{border-bottom:1px solid rgba(57,89,168,.18);}
+      .advisory-audit-check-cell .pill{margin-bottom:.15rem;}
+      .advisory-audit-check-cell .aa-check-remark{margin:.25rem 0 0;font-size:.82rem;line-height:1.35;}
+    </style>
+    <div class="page__header">
+      <p><a href="{% url 'dashboard_home' %}" class="muted">← Dashboard</a></p>
+      <h1>Advisory audit review</h1>
+      <p class="muted small">
+        Run #{{ run.pk }} · {{ registrar_scope.label|default:run.scope_unit }} ·
+        Audit semester: {{ run.audit_semester_label|default:run.audit_semester_code }}
+      </p>
+      <p class="muted small">
+        Status: <span class="pill">{{ status_label }}</span>
+        {% if row.sent_to_advisor_at %}
+          · Sent {{ row.sent_to_advisor_at|date:"d M Y, g:i A" }}
+        {% endif %}
+        {% if row.advisor_signed_at %}
+          · Signed {{ row.advisor_signed_at|date:"d M Y, g:i A" }}
+        {% endif %}
+      </p>
+    </div>
+
+    <section class="card card--accent" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2 style="margin:0;">Your advisory audit result</h2></div>
+      {% if is_completed %}
+        <p class="muted" style="margin-top:0;">You have signed this advisory audit form. No further action is required.</p>
+        <p style="margin:var(--space-sm) 0 0;">
+          <a class="btn btn--primary" href="{% url 'advising_advisory_audit_download_signed_docx' run_id=run.pk advisor_row_id=row.pk %}">Download signed form (DOCX)</a>
+        </p>
+      {% elif is_returned %}
+        <p class="muted" style="margin-top:0;">You returned this audit to the registrar for review. You will receive a new My Tasks item if it is sent back to you.</p>
+      {% elif task_superseded %}
+        <p class="muted" style="margin-top:0;">
+          This My Tasks item is no longer active (for example, after a return or a resent audit). Open the <strong>current</strong> advisory audit task from My Tasks if one is assigned to you.
+        </p>
+      {% elif can_sign or can_return %}
+        <p class="muted" style="margin-top:0;">
+          Review the sampled advisees and auditor comments below. You may sign without remarks or uploads, or return to the registrar if corrections or evidence are needed.
+        </p>
+        <p class="small" style="margin:0;"><span class="pill">Awaiting your response</span></p>
+      {% else %}
+        <p class="muted" style="margin-top:0;">This audit is not awaiting your signature on an active task.</p>
+      {% endif %}
+    </section>
+
+    {% include "advising/partials/advisory_audit_header_checklist.html" with header_checklist=header_checklist %}
+
+    <section class="card" style="margin-bottom:var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">{{ advisor_name }}</h2>
+        <span class="pill">{{ row.sample_size }} sample(s)</span>
+      </div>
+      {% if samples %}
+        {% include "advising/partials/advisory_audit_sample_table.html" with samples=samples %}
+      {% else %}
+        <p class="muted">No sampled advisees were included in this audit.</p>
+      {% endif %}
+
+      <div style="margin-top:var(--space-lg);padding-top:var(--space);border-top:1px solid var(--border, #e5e7eb);">
+        <h3 style="margin:0 0 var(--space-sm);">Auditor comments</h3>
+        <p style="margin:0;">{{ row.final_auditor_comments|default:"—" }}</p>
+      </div>
+    </section>
+
+    {% if can_sign %}
+      <section class="card" style="margin-bottom:var(--space-lg);">
+        <div class="card__head"><h2 style="margin:0;">Sign audit as is</h2></div>
+        <p class="muted small" style="margin-top:0;">
+          Confirm the audit result is acceptable. <strong>Remarks and file uploads are not required</strong> when signing.
+        </p>
+        {% include "course_audit/partials/signature_canvas_form.html" with form_id="aa-advisor-sign-form" canvas_id="aa-advisor-sig-canvas" clear_id="aa-advisor-sig-clear" data_input_id="aa-advisor-sig-data" file_input_id="aa-advisor-sig-file" action_value="advisor_sign" submit_label="Sign and complete" %}
+      </section>
+    {% endif %}
+
+    {% if can_return %}
+      <section class="card">
+        <div class="card__head"><h2 style="margin:0;">Return to registrar</h2></div>
+        <p class="muted small" style="margin-top:0;">
+          Use this if the audit needs correction or you need to provide evidence. <strong>Remarks are required.</strong> Supporting files are optional and you may attach more than one.
+        </p>
+        <form method="post" enctype="multipart/form-data" class="form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="advisor_return">
+          <div class="form__group">
+            <label for="aa-return-remarks">Remarks <span class="muted">(required)</span></label>
+            <textarea class="form__input" id="aa-return-remarks" name="return_remarks" rows="4" required placeholder="Explain what needs correction or what evidence you are providing."></textarea>
+          </div>
+          <div class="form__group" style="margin-top:var(--space);">
+            <label class="muted small" for="aa-return-files">Supporting files (optional)</label>
+            <input class="form__input" id="aa-return-files" type="file" name="return_files" accept="image/*,.pdf,.doc,.docx" multiple>
+            <p class="muted small" style="margin:var(--space-xs) 0 0;">You may attach multiple files, for example missing forms or evidence.</p>
+          </div>
+          <button type="submit" class="btn btn--secondary">Return to registrar</button>
+        </form>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

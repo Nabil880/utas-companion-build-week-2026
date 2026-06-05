@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · Department Resources{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ heading }}</h1>
+    </div>
+    <div class="card card--narrow">
+      <form method="post" class="form" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="form__errors">
+            {% for err in form.non_field_errors %}
+              <li>{{ err }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% for field in form %}
+          <p style="margin-bottom: 1rem;">
+            <label for="{{ field.id_for_label }}" style="display:block;margin-bottom:0.35rem;color:var(--muted);">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}
+              <span class="muted small" style="display:block;margin-top:0.25rem;">{{ field.help_text }}</span>
+            {% endif %}
+            {% if field.errors %}
+              <ul class="form__errors">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+            {% endif %}
+          </p>
+        {% endfor %}
+        <p>
+          <button type="submit" class="btn btn--primary">{{ submit_label }}</button>
+          <a class="btn" href="{% url 'department_resources:manage' %}">Cancel</a>
+        </p>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
