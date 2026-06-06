@@ -190,7 +190,9 @@ class LLMReviewerIntegrationTests(unittest.TestCase):
 
             self.assertTrue((run_dir / "next_cursor_prompt.md").is_file())
             prompt = (run_dir / "next_cursor_prompt.md").read_text(encoding="utf-8")
+            self.assertIn("## Required fixes", prompt)
             self.assertIn("Add targeted regression test evidence", prompt)
+            self.assertIn("### LLM findings", prompt)
             self.assertIn("FIX REQUIRED", (run_dir / "review_decision.md").read_text(encoding="utf-8"))
 
 

@@ -12,6 +12,13 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
    Or copy `agent_control/runs/_example/` as a starting point.
 
+   **Committed demo fixtures:**
+
+   - `agent_control/runs/_example/` — sanitized **ACCEPTED** run (complete AGENTS.md report + check evidence)
+   - `agent_control/runs/_fix_required_example/` — sanitized **FIX REQUIRED** run (incomplete report + missing check evidence)
+
+   Inspect `next_cursor_prompt.md` in `_fix_required_example/` to see the structured follow-up prompt shape (required fixes, constraints, evidence, verification commands, report-back section). That file is **not** generated for `ACCEPTED` runs.
+
 2. **Add** `original_request.md` (scope, acceptance criteria, risk level).
 
 3. **Paste** Cursor's compact final report into `cursor_implementation_report.md` (AGENTS.md sections 1–5).
@@ -29,6 +36,8 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
    ```
 
    LLM review is advisory. It cannot auto-merge, auto-push, or weaken rule-based `HUMAN REVIEW REQUIRED` decisions.
+
+   When the final decision is `FIX REQUIRED`, `next_cursor_prompt.md` includes ordered fixes, constraints, review evidence, and suggested verification commands. Verification suggestions prefer `run_metadata.json` (modules, test labels, check flags from your CLI) and fall back to text-based module detection when metadata is absent.
 
    Optional model override: `AGENT_CONTROL_LLM_MODEL` (default: `gpt-4o-mini`).
 
@@ -80,6 +89,7 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
    - `compact_summary.md` — quick decision and finding counts
    - `review_decision.md` — full findings and governance index
+   - `run_metadata.json` — run-level CLI context (modules, test labels, reviewer mode, flags); written by `run_review.py`
    - `next_cursor_prompt.md` — only when decision is `FIX REQUIRED`
 
 ## Decisions
@@ -119,7 +129,7 @@ agent_control/
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B), chained test collection + review in `run_review.py` (Phase 0C), module test presets in `test_presets.json` (Phase 0D), optional LLM reviewer (Phase 1A).
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` (Phase 0B), chained test collection + review (Phase 0C), module test presets (Phase 0D), optional LLM reviewer (Phase 1A), structured `next_cursor_prompt.md` generation (Phase 1B), run metadata persistence and FIX REQUIRED demo fixture (Phase 1C).
 
 **Not included:** OpenAI Python SDK dependency (uses existing `requests`), Playwright, GitHub Actions, Docker auto-run, Django integration, auto-merge/push/commit.
 

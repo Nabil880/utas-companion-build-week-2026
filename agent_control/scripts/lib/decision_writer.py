@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from .llm_review_schema import LLMReviewPayload
-from .paths import GOVERNANCE_FILES, REPO_ROOT, template_file
+from .next_cursor_prompt_builder import build_next_cursor_prompt_markdown
+from .paths import GOVERNANCE_FILES, REPO_ROOT
 from .reviewer_backend import CompositeReviewResult
 from .rule_checks import Decision, Finding
 
@@ -156,46 +157,21 @@ def write_next_cursor_prompt(
     run_id: str,
     composite: CompositeReviewResult,
     original_request: str,
+    test_output: str | None = None,
 ) -> Path | None:
     out = run_dir / "next_cursor_prompt.md"
-    decision = composite.final_decision
-    findings = composite.final_findings
-    if decision != Decision.FIX_REQUIRED:
+    if composite.final_decision != Decision.FIX_REQUIRED:
         if out.is_file():
             out.unlink()
         return None
 
-    template = template_file("next_cursor_prompt_template.md")
-    body = template.read_text(encoding="utf-8") if template.is_file() else "# Next Cursor prompt\n"
-
-    fix_lines = []
-    for idx, finding in enumerate(findings, start=1):
-        if finding.severity != "error":
-            continue
-        fix_lines.append(f"{idx}. **[{finding.code}]** {finding.message}")
-        if finding.evidence:
-            fix_lines.append(f"   - Evidence: {finding.evidence}")
-
-    if composite.llm_payload and composite.llm_payload.next_cursor_prompt_notes:
-        start = len(fix_lines) + 1
-        for offset, note in enumerate(composite.llm_payload.next_cursor_prompt_notes, start=start):
-            fix_lines.append(f"{offset}. {note}")
-
-    try:
-        run_folder = run_dir.relative_to(REPO_ROOT).as_posix()
-    except ValueError:
-        run_folder = run_dir.as_posix()
-
-    replacements = {
-        "{{RUN_ID}}": run_id,
-        "{{DECISION}}": decision.value,
-        "{{ORIGINAL_REQUEST_SUMMARY}}": original_request.strip().splitlines()[0][:200] if original_request.strip() else "(see original_request.md)",
-        "{{REQUIRED_FIXES}}": "\n".join(fix_lines) if fix_lines else "1. Address findings listed in review_decision.md.",
-        "{{RUN_FOLDER}}": run_folder,
-    }
-    for key, value in replacements.items():
-        body = body.replace(key, value)
-
+    body = build_next_cursor_prompt_markdown(
+        run_id=run_id,
+        run_dir=run_dir,
+        composite=composite,
+        original_request=original_request,
+        test_output=test_output,
+    )
     out.write_text(body, encoding="utf-8")
     return out
 

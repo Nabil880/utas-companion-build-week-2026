@@ -12,9 +12,10 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 from lib.paths import resolve_run_dir
 from lib.pipeline import format_combined_terminal_summary, resolve_exit_code, run_full_review
+from lib.run_metadata import RunInvocationMetadata
 from lib.test_cli import add_test_target_arguments, build_test_collection_config, print_presets_and_exit
 from lib.test_collector import has_test_commands
-from lib.test_presets import UnknownModulePresetError
+from lib.test_presets import UnknownModulePresetError, resolve_test_labels
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -125,12 +126,34 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
 
+    if test_collection is not None:
+        resolved_test_labels = test_collection.test_labels
+    elif args.tests or args.module:
+        resolved_test_labels = resolve_test_labels(explicit_tests=args.tests, modules=args.module)
+    else:
+        resolved_test_labels = ()
+
+    invocation = RunInvocationMetadata(
+        run_id=run_dir.name,
+        collect_tests=args.collect_tests,
+        modules=tuple(args.module),
+        test_labels=tuple(resolved_test_labels),
+        check=args.check,
+        makemigrations_check=args.makemigrations_check,
+        llm_requested=args.llm,
+        no_git=args.no_git,
+        dry_run_tests=args.dry_run_tests,
+        append_test_output=args.append_test_output,
+        fail_fast=args.fail_fast,
+    )
+
     artifacts = run_full_review(
         run_dir,
         refresh_git=not args.no_git,
         max_diff_lines=args.max_diff_lines,
         test_collection=test_collection,
         use_llm=args.llm,
+        invocation=invocation,
     )
 
     if artifacts.review.git_refreshed and artifacts.review.git_exit_code == 2:

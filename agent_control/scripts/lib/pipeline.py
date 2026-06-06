@@ -19,6 +19,7 @@ from .paths import REPO_ROOT, run_file
 from .report_parser import parse_implementation_report
 from .reviewer_backend import CompositeReviewResult, CompositeReviewer
 from .rule_checks import Decision
+from .run_metadata import RunInvocationMetadata, build_run_metadata, write_run_metadata
 from .test_collector import TestCollectionConfig, TestCollectionResult, collect_tests_for_run
 
 
@@ -97,6 +98,7 @@ def execute_review(
         run_id=run_id,
         composite=composite,
         original_request=original_request or "",
+        test_output=test_output,
     )
     if use_llm:
         write_llm_review_json(run_dir, composite=composite)
@@ -113,6 +115,7 @@ def run_full_review(
     test_collection: TestCollectionConfig | None = None,
     use_llm: bool = False,
     chat_json_caller: ChatJsonCaller | None = None,
+    invocation: RunInvocationMetadata | None = None,
 ) -> FullRunArtifacts:
     """Optionally collect tests, refresh git context, and execute the review pipeline."""
     test_result: TestCollectionResult | None = None
@@ -130,6 +133,8 @@ def run_full_review(
         git_refreshed = True
 
     composite = execute_review(run_dir, use_llm=use_llm, chat_json_caller=chat_json_caller)
+    if invocation is not None:
+        write_run_metadata(run_dir, build_run_metadata(invocation, composite))
     review_artifacts = ReviewArtifacts(
         run_dir=run_dir,
         run_id=run_dir.name,

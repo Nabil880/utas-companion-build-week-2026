@@ -9,5 +9,3 @@
 **Advisory review only.** This decision is **not** an auto-merge authority. Human judgment remains required.
 
 Rule checks passed. Proceed with optional smoke testing per `docs/ai/SMOKE_TEST_PROTOCOL.md`.
-
-LLM fallback: OPENAI_API_KEY is not set; fell back to rule-based review.

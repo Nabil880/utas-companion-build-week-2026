@@ -4,13 +4,9 @@
 **Decision:** `ACCEPTED`
 **Reviewer mode:** Rule-based only
 **Reviewer:** `RuleBasedReviewer`
-**Generated:** 2026-06-06 17:26 UTC
+**Generated:** 2026-06-06 17:52 UTC
 
 **Advisory review only.** This decision is **not** an auto-merge authority. Human judgment remains required.
-
-## LLM fallback
-
-OPENAI_API_KEY is not set; fell back to rule-based review.
 
 ## Findings
 

@@ -1,0 +1,16 @@
+{
+  "run_id": "_example",
+  "reviewer_mode": "rule_based_only",
+  "collect_tests": false,
+  "modules": [],
+  "test_labels": [],
+  "check": false,
+  "makemigrations_check": false,
+  "llm_requested": false,
+  "llm_used": false,
+  "no_git": true,
+  "dry_run_tests": false,
+  "append_test_output": false,
+  "fail_fast": false,
+  "final_decision": "ACCEPTED"
+}
