@@ -145,7 +145,7 @@ class ReviewRunIntegrationTests(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         decision_text = (EXAMPLE_DIR / "review_decision.md").read_text(encoding="utf-8")
         self.assertIn("ACCEPTED", decision_text)
-        self.assertIn("Phase 0 rule-based review only", decision_text)
+        self.assertIn("Advisory review only", decision_text)
         self.assertTrue((EXAMPLE_DIR / "compact_summary.md").is_file())
 
     def test_fix_required_writes_next_prompt(self) -> None:

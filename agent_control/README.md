@@ -22,6 +22,16 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
    python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --collect-tests --check --makemigrations-check --module advising --print-summary
    ```
 
+   Optional LLM-enhanced command (requires `OPENAI_API_KEY` in the environment):
+
+   ```bash
+   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --collect-tests --check --makemigrations-check --module advising --llm --print-summary
+   ```
+
+   LLM review is advisory. It cannot auto-merge, auto-push, or weaken rule-based `HUMAN REVIEW REQUIRED` decisions.
+
+   Optional model override: `AGENT_CONTROL_LLM_MODEL` (default: `gpt-4o-mini`).
+
    Module presets are defined in `agent_control/test_presets.json`. List them with:
 
    ```bash
@@ -55,6 +65,7 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
    - `--append-test-output` — append to existing `optional_test_output.md`
    - `--fail-fast` — stop test collection after the first failing command
    - `--dry-run-tests` — print planned test commands without executing Docker; review still runs
+   - `--llm` — optional LLM enrichment after rule-based review (falls back if API key missing or call fails)
 
    **Advanced git/review-only flow:**
 
@@ -108,9 +119,9 @@ agent_control/
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B), chained test collection + review in `run_review.py` (Phase 0C), module test presets in `test_presets.json` (Phase 0D).
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B), chained test collection + review in `run_review.py` (Phase 0C), module test presets in `test_presets.json` (Phase 0D), optional LLM reviewer (Phase 1A).
 
-**Not included:** OpenAI/LLM calls, Cursor CLI, Playwright, GitHub Actions, Docker auto-run, Django integration.
+**Not included:** OpenAI Python SDK dependency (uses existing `requests`), Playwright, GitHub Actions, Docker auto-run, Django integration, auto-merge/push/commit.
 
 ## Tests
 

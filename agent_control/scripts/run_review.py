@@ -79,6 +79,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="With --collect-tests: print planned test commands without executing Docker",
     )
+    parser.add_argument(
+        "--llm",
+        action="store_true",
+        help="Enable optional LLM review enrichment (requires OPENAI_API_KEY)",
+    )
     args = parser.parse_args(argv)
 
     if args.list_presets:
@@ -125,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         refresh_git=not args.no_git,
         max_diff_lines=args.max_diff_lines,
         test_collection=test_collection,
+        use_llm=args.llm,
     )
 
     if artifacts.review.git_refreshed and artifacts.review.git_exit_code == 2:

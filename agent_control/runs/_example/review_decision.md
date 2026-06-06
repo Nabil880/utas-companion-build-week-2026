@@ -2,14 +2,19 @@
 
 **Run:** `_example`
 **Decision:** `ACCEPTED`
+**Reviewer mode:** Rule-based only
 **Reviewer:** `RuleBasedReviewer`
-**Generated:** 2026-06-06 17:01 UTC
+**Generated:** 2026-06-06 17:26 UTC
 
-**Phase 0 rule-based review only.** This decision is advisory and is **not** an auto-merge authority. Human judgment remains required.
+**Advisory review only.** This decision is **not** an auto-merge authority. Human judgment remains required.
+
+## LLM fallback
+
+OPENAI_API_KEY is not set; fell back to rule-based review.
 
 ## Findings
 
-_No findings. Rule checks passed._
+_No rule-based findings._
 
 ## Governance index
 

@@ -30,11 +30,11 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
 
-    result = execute_review(run_dir)
+    composite = execute_review(run_dir)
 
-    print(f"Decision: {result.decision.value}")
+    print(f"Decision: {composite.final_decision.value}")
     print(f"Wrote review_decision.md and compact_summary.md to {run_dir}")
-    if result.decision == Decision.FIX_REQUIRED:
+    if composite.final_decision == Decision.FIX_REQUIRED:
         print("Wrote next_cursor_prompt.md")
     return 0
 

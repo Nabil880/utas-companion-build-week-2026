@@ -1,0 +1,7 @@
+{
+  "reviewer_mode": "Rule-based only",
+  "rule_based_decision": "ACCEPTED",
+  "llm_suggested_decision": null,
+  "final_decision": "ACCEPTED",
+  "fallback_reason": "OPENAI_API_KEY is not set; fell back to rule-based review."
+}

@@ -4,12 +4,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
-from .decision_writer import write_compact_summary, write_next_cursor_prompt, write_review_decision
+from .decision_writer import (
+    write_compact_summary,
+    write_llm_review_json,
+    write_llm_review_md,
+    write_next_cursor_prompt,
+    write_review_decision,
+)
 from .git_context import GitContext, collect_git_context, load_git_context, write_git_context
+from .llm_client import ChatJsonCaller
 from .paths import REPO_ROOT, run_file
 from .report_parser import parse_implementation_report
-from .reviewer_backend import ReviewResult, RuleBasedReviewer
+from .reviewer_backend import CompositeReviewResult, CompositeReviewer
 from .rule_checks import Decision
 from .test_collector import TestCollectionConfig, TestCollectionResult, collect_tests_for_run
 
@@ -18,13 +26,13 @@ from .test_collector import TestCollectionConfig, TestCollectionResult, collect_
 class ReviewArtifacts:
     run_dir: Path
     run_id: str
-    result: ReviewResult
+    composite: CompositeReviewResult
     git_exit_code: int
     git_refreshed: bool
 
     @property
     def decision(self) -> Decision:
-        return self.result.decision
+        return self.composite.final_decision
 
     @property
     def run_display_path(self) -> str:
@@ -57,44 +65,44 @@ def refresh_git_context(run_dir: Path, *, max_diff_lines: int = 500) -> tuple[Gi
     return ctx, git_exit_code
 
 
-def execute_review(run_dir: Path) -> ReviewResult:
-    """Run Phase 0 rule checks and write review artifacts into the run folder."""
+def execute_review(
+    run_dir: Path,
+    *,
+    use_llm: bool = False,
+    chat_json_caller: ChatJsonCaller | None = None,
+) -> CompositeReviewResult:
+    """Run review pipeline and write review artifacts into the run folder."""
     run_id = run_dir.name
     original_request = _read_optional(run_file(run_dir, "original_request.md"))
     report_text = _read_optional(run_file(run_dir, "cursor_implementation_report.md"))
     test_output = _read_optional(run_file(run_dir, "optional_test_output.md"))
     git_ctx = load_git_context(run_dir)
+    git_context_md = _read_optional(run_dir / "git_context.md")
 
     report = parse_implementation_report(report_text) if report_text else None
-    reviewer = RuleBasedReviewer()
-    result = reviewer.review(
+    reviewer = CompositeReviewer(chat_json_caller=chat_json_caller)
+    composite = reviewer.review(
         original_request=original_request,
         report=report,
         test_output=test_output,
         git_ctx=git_ctx,
+        git_context_md=git_context_md,
+        use_llm=use_llm,
     )
 
-    write_review_decision(
-        run_dir,
-        run_id=run_id,
-        decision=result.decision,
-        findings=result.findings,
-        reviewer=result.reviewer_name,
-    )
-    write_compact_summary(
-        run_dir,
-        run_id=run_id,
-        decision=result.decision,
-        findings=result.findings,
-    )
+    write_review_decision(run_dir, run_id=run_id, composite=composite)
+    write_compact_summary(run_dir, run_id=run_id, composite=composite)
     write_next_cursor_prompt(
         run_dir,
         run_id=run_id,
-        decision=result.decision,
-        findings=result.findings,
+        composite=composite,
         original_request=original_request or "",
     )
-    return result
+    if use_llm:
+        write_llm_review_json(run_dir, composite=composite)
+        write_llm_review_md(run_dir, composite=composite)
+
+    return composite
 
 
 def run_full_review(
@@ -103,6 +111,8 @@ def run_full_review(
     refresh_git: bool = True,
     max_diff_lines: int = 500,
     test_collection: TestCollectionConfig | None = None,
+    use_llm: bool = False,
+    chat_json_caller: ChatJsonCaller | None = None,
 ) -> FullRunArtifacts:
     """Optionally collect tests, refresh git context, and execute the review pipeline."""
     test_result: TestCollectionResult | None = None
@@ -119,11 +129,11 @@ def run_full_review(
         _, git_exit_code = refresh_git_context(run_dir, max_diff_lines=max_diff_lines)
         git_refreshed = True
 
-    result = execute_review(run_dir)
+    composite = execute_review(run_dir, use_llm=use_llm, chat_json_caller=chat_json_caller)
     review_artifacts = ReviewArtifacts(
         run_dir=run_dir,
         run_id=run_dir.name,
-        result=result,
+        composite=composite,
         git_exit_code=git_exit_code,
         git_refreshed=git_refreshed,
     )
@@ -142,10 +152,15 @@ def format_terminal_summary(artifacts: ReviewArtifacts) -> str:
     """Compact multi-line terminal summary after a review run."""
     lines = [
         f"Decision: {artifacts.decision.value}",
+        f"Reviewer mode: {artifacts.composite.reviewer_mode}",
         f"Run: {artifacts.run_display_path}",
         f"Summary: {artifacts.output_path('compact_summary.md')}",
         f"Decision file: {artifacts.output_path('review_decision.md')}",
     ]
+    if artifacts.composite.reviewer_mode == "Rule-based + LLM":
+        lines.append(f"LLM review: {artifacts.output_path('llm_review.md')}")
+    if artifacts.composite.llm_fallback_reason:
+        lines.append(f"LLM fallback: {artifacts.composite.llm_fallback_reason}")
     if artifacts.decision == Decision.FIX_REQUIRED:
         lines.append(f"Next prompt: {artifacts.output_path('next_cursor_prompt.md')}")
     else:
