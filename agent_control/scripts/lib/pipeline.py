@@ -11,6 +11,7 @@ from .paths import REPO_ROOT, run_file
 from .report_parser import parse_implementation_report
 from .reviewer_backend import ReviewResult, RuleBasedReviewer
 from .rule_checks import Decision
+from .test_collector import TestCollectionConfig, TestCollectionResult, collect_tests_for_run
 
 
 @dataclass
@@ -34,6 +35,12 @@ class ReviewArtifacts:
 
     def output_path(self, filename: str) -> str:
         return f"{self.run_display_path}/{filename}"
+
+
+@dataclass
+class FullRunArtifacts:
+    review: ReviewArtifacts
+    test_collection: TestCollectionResult | None = None
 
 
 def _read_optional(path: Path) -> str | None:
@@ -95,8 +102,17 @@ def run_full_review(
     *,
     refresh_git: bool = True,
     max_diff_lines: int = 500,
-) -> ReviewArtifacts:
-    """Refresh git context (optional) and execute the review pipeline."""
+    test_collection: TestCollectionConfig | None = None,
+) -> FullRunArtifacts:
+    """Optionally collect tests, refresh git context, and execute the review pipeline."""
+    test_result: TestCollectionResult | None = None
+    if test_collection is not None:
+        test_result = collect_tests_for_run(run_dir, test_collection)
+        if test_collection.dry_run:
+            print("Dry-run commands:")
+            for result in test_result.results:
+                print(f"  {result.display}")
+
     git_exit_code = 0
     git_refreshed = False
     if refresh_git:
@@ -104,13 +120,22 @@ def run_full_review(
         git_refreshed = True
 
     result = execute_review(run_dir)
-    return ReviewArtifacts(
+    review_artifacts = ReviewArtifacts(
         run_dir=run_dir,
         run_id=run_dir.name,
         result=result,
         git_exit_code=git_exit_code,
         git_refreshed=git_refreshed,
     )
+    return FullRunArtifacts(review=review_artifacts, test_collection=test_result)
+
+
+def resolve_exit_code(artifacts: FullRunArtifacts) -> int:
+    if artifacts.test_collection is not None and artifacts.test_collection.exit_code != 0:
+        return artifacts.test_collection.exit_code
+    if artifacts.review.git_refreshed and artifacts.review.git_exit_code == 2:
+        return 2
+    return 0
 
 
 def format_terminal_summary(artifacts: ReviewArtifacts) -> str:
@@ -125,4 +150,29 @@ def format_terminal_summary(artifacts: ReviewArtifacts) -> str:
         lines.append(f"Next prompt: {artifacts.output_path('next_cursor_prompt.md')}")
     else:
         lines.append("Next prompt: not generated")
+    return "\n".join(lines)
+
+
+def format_test_collection_terminal_summary(test_collection: TestCollectionResult) -> list[str]:
+    if test_collection.dry_run:
+        return [
+            "Test output: (dry-run; optional_test_output.md not updated)",
+            f"Commands planned: {test_collection.total}",
+            f"Passed: {test_collection.passed}",
+            f"Failed: {test_collection.failed}",
+        ]
+    return [
+        f"Test output: {test_collection.run_display_path}/optional_test_output.md",
+        f"Commands run: {test_collection.total}",
+        f"Passed: {test_collection.passed}",
+        f"Failed: {test_collection.failed}",
+    ]
+
+
+def format_combined_terminal_summary(artifacts: FullRunArtifacts) -> str:
+    lines: list[str] = []
+    if artifacts.test_collection is not None:
+        lines.extend(format_test_collection_terminal_summary(artifacts.test_collection))
+        lines.append("")
+    lines.append(format_terminal_summary(artifacts.review))
     return "\n".join(lines)

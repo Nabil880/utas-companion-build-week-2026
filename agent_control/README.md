@@ -16,28 +16,39 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
 3. **Paste** Cursor's compact final report into `cursor_implementation_report.md` (AGENTS.md sections 1–5).
 
-4. **Collect verification output** (optional but recommended when `apps/` changed):
+4. **Run review** (recommended daily command):
 
    ```bash
-   python agent_control/scripts/collect_test_output.py --run agent_control/runs/<run-id> --check --makemigrations-check --tests <targeted_test_label>
+   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --collect-tests --check --makemigrations-check --tests <targeted_test_label> --print-summary
    ```
 
-   Or paste Docker/test output into `optional_test_output.md` manually.
+   This collects Docker verification output, git context, and runs the Phase 0 rule review in one step.
 
-5. **Run review** (recommended daily command):
+   **Advanced / manual options:**
 
-   ```bash
-   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --print-summary
-   ```
+   - Collect tests only, then review separately:
 
-   This collects git context and runs the Phase 0 rule review in one step.
+     ```bash
+     python agent_control/scripts/collect_test_output.py --run agent_control/runs/<run-id> --check --makemigrations-check --tests <targeted_test_label>
+     python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --print-summary
+     ```
 
-   Options:
+   - Review without test collection:
+
+     ```bash
+     python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --print-summary
+     ```
+
+   Common flags:
 
    - `--print-summary` — also print `compact_summary.md` to the terminal
    - `--no-git` — skip git refresh; use existing `git_context.json` / `git_context.md`
+   - `--collect-tests` — run verification commands before review (requires `--check`, `--makemigrations-check`, and/or `--tests`)
+   - `--append-test-output` — append to existing `optional_test_output.md`
+   - `--fail-fast` — stop test collection after the first failing command
+   - `--dry-run-tests` — print planned test commands without executing Docker; review still runs
 
-   **Advanced / manual two-step flow** (same outputs):
+   **Advanced git/review-only flow:**
 
    ```bash
    python agent_control/scripts/collect_git_context.py --run agent_control/runs/<run-id>
@@ -89,7 +100,7 @@ agent_control/
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B).
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B), chained test collection + review in `run_review.py` (Phase 0C).
 
 **Not included:** OpenAI/LLM calls, Cursor CLI, Playwright, GitHub Actions, Docker auto-run, Django integration.
 

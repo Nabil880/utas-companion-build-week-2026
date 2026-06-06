@@ -11,7 +11,22 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from lib.paths import resolve_run_dir
-from lib.pipeline import format_terminal_summary, run_full_review
+from lib.pipeline import format_combined_terminal_summary, resolve_exit_code, run_full_review
+from lib.test_collector import TestCollectionConfig, has_test_commands
+
+
+def _build_test_collection_config(args: argparse.Namespace) -> TestCollectionConfig | None:
+    if not args.collect_tests:
+        return None
+    return TestCollectionConfig(
+        check=args.check,
+        makemigrations_check=args.makemigrations_check,
+        test_labels=tuple(args.tests),
+        append=args.append_test_output,
+        fail_fast=args.fail_fast,
+        dry_run=args.dry_run_tests,
+        generated_by="collect_test_output.py (via run_review.py)",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,7 +54,54 @@ def main(argv: list[str] | None = None) -> int:
         default=500,
         help="Maximum diff lines when refreshing git context (default: 500)",
     )
+    parser.add_argument(
+        "--collect-tests",
+        action="store_true",
+        help="Collect Docker/Django verification output before review",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="With --collect-tests: run docker compose exec web python manage.py check",
+    )
+    parser.add_argument(
+        "--makemigrations-check",
+        action="store_true",
+        help="With --collect-tests: run docker compose exec web python manage.py makemigrations --check",
+    )
+    parser.add_argument(
+        "--tests",
+        action="append",
+        default=[],
+        metavar="TEST_LABEL",
+        help="With --collect-tests: run manage.py test TEST_LABEL (repeatable)",
+    )
+    parser.add_argument(
+        "--append-test-output",
+        action="store_true",
+        help="With --collect-tests: append to optional_test_output.md",
+    )
+    parser.add_argument(
+        "--fail-fast",
+        action="store_true",
+        help="With --collect-tests: stop after the first non-zero test command",
+    )
+    parser.add_argument(
+        "--dry-run-tests",
+        action="store_true",
+        help="With --collect-tests: print planned test commands without executing Docker",
+    )
     args = parser.parse_args(argv)
+
+    test_collection = _build_test_collection_config(args)
+    if test_collection is not None and not has_test_commands(test_collection):
+        parser.print_help(file=sys.stderr)
+        print(
+            "\nerror: --collect-tests requires at least one of --check, "
+            "--makemigrations-check, or --tests",
+            file=sys.stderr,
+        )
+        return 1
 
     try:
         run_dir = resolve_run_dir(args.run)
@@ -51,13 +113,14 @@ def main(argv: list[str] | None = None) -> int:
         run_dir,
         refresh_git=not args.no_git,
         max_diff_lines=args.max_diff_lines,
+        test_collection=test_collection,
     )
 
-    if artifacts.git_refreshed and artifacts.git_exit_code == 2:
+    if artifacts.review.git_refreshed and artifacts.review.git_exit_code == 2:
         git_ctx_path = run_dir / "git_context.md"
         print(f"Warning: git context collection issue (see {git_ctx_path.name})", file=sys.stderr)
 
-    print(format_terminal_summary(artifacts))
+    print(format_combined_terminal_summary(artifacts))
 
     if args.print_summary:
         summary_path = run_dir / "compact_summary.md"
@@ -68,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(f"Warning: {summary_path} not found", file=sys.stderr)
 
-    return artifacts.git_exit_code if artifacts.git_refreshed else 0
+    return resolve_exit_code(artifacts)
 
 
 if __name__ == "__main__":

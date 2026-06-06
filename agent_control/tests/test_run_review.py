@@ -21,6 +21,9 @@ import run_review  # noqa: E402
 from lib.git_context import GitContext
 
 
+from lib.test_collector import CommandResult, TestCollectionConfig, TestCollectionResult
+
+
 EXAMPLE_DIR = AGENT_CONTROL_DIR / "runs" / "_example"
 
 COMPLETE_REPORT = """\
@@ -190,6 +193,187 @@ class RunReviewTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         self.assertIn("ACCEPTED", (EXAMPLE_DIR / "review_decision.md").read_text(encoding="utf-8"))
+
+
+class RunReviewCollectTestsTests(unittest.TestCase):
+    def test_collect_tests_check_calls_collector_before_review(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run_dir = Path(tmpdir)
+            git_ctx = _sample_git_ctx()
+            _write_run(run_dir, report=COMPLETE_REPORT, git_ctx=git_ctx)
+
+            test_result = TestCollectionResult(
+                results=[],
+                total=1,
+                passed=1,
+                failed=0,
+                exit_code=0,
+                dry_run=False,
+                output_written=True,
+                run_display_path="agent_control/runs/test",
+            )
+
+            with patch("lib.pipeline.refresh_git_context") as refresh, patch(
+                "lib.pipeline.collect_tests_for_run"
+            ) as collect:
+                refresh.return_value = (git_ctx, 0)
+                collect.return_value = test_result
+                exit_code = run_review.main(
+                    ["--run", str(run_dir), "--collect-tests", "--check", "--no-git"]
+                )
+
+            collect.assert_called_once()
+            config = collect.call_args[0][1]
+            self.assertTrue(config.check)
+            self.assertEqual(exit_code, 0)
+            self.assertTrue((run_dir / "review_decision.md").is_file())
+
+    def test_collect_tests_passes_multiple_test_labels(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run_dir = Path(tmpdir)
+            git_ctx = _sample_git_ctx()
+            _write_run(run_dir, report=COMPLETE_REPORT, git_ctx=git_ctx)
+
+            with patch("lib.pipeline.refresh_git_context") as refresh, patch(
+                "lib.pipeline.collect_tests_for_run"
+            ) as collect:
+                refresh.return_value = (git_ctx, 0)
+                collect.return_value = TestCollectionResult(
+                    results=[],
+                    total=2,
+                    passed=2,
+                    failed=0,
+                    exit_code=0,
+                    dry_run=False,
+                    output_written=True,
+                    run_display_path="runs/test",
+                )
+                run_review.main(
+                    [
+                        "--run",
+                        str(run_dir),
+                        "--collect-tests",
+                        "--no-git",
+                        "--tests",
+                        "tests.test_advisory_audit",
+                        "--tests",
+                        "tests.test_dashboard_home",
+                    ]
+                )
+
+            config = collect.call_args[0][1]
+            self.assertEqual(
+                config.test_labels,
+                ("tests.test_advisory_audit", "tests.test_dashboard_home"),
+            )
+
+    def test_dry_run_tests_does_not_run_docker(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run_dir = Path(tmpdir)
+            git_ctx = _sample_git_ctx()
+            _write_run(run_dir, report=COMPLETE_REPORT, git_ctx=git_ctx)
+
+            with patch("lib.pipeline.refresh_git_context") as refresh, patch(
+                "lib.pipeline.collect_tests_for_run"
+            ) as collect, patch("lib.test_collector.default_command_runner") as runner:
+                refresh.return_value = (git_ctx, 0)
+                collect.side_effect = lambda run_dir_arg, config: TestCollectionResult(
+                    results=[
+                        CommandResult(
+                            label="manage.py check",
+                            display="docker compose exec web python manage.py check",
+                            exit_code=0,
+                            output="(dry-run; command not executed)",
+                            skipped=True,
+                        )
+                    ],
+                    total=1,
+                    passed=1,
+                    failed=0,
+                    exit_code=0,
+                    dry_run=True,
+                    output_written=False,
+                    run_display_path="runs/test",
+                )
+                buffer = io.StringIO()
+                with redirect_stdout(buffer):
+                    run_review.main(
+                        [
+                            "--run",
+                            str(run_dir),
+                            "--collect-tests",
+                            "--dry-run-tests",
+                            "--check",
+                            "--no-git",
+                        ]
+                    )
+                runner.assert_not_called()
+
+            self.assertFalse((run_dir / "optional_test_output.md").exists())
+            self.assertTrue((run_dir / "review_decision.md").is_file())
+            self.assertIn("Dry-run commands:", buffer.getvalue())
+
+    def test_test_collection_failure_still_writes_review_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run_dir = Path(tmpdir)
+            git_ctx = _sample_git_ctx()
+            _write_run(run_dir, report=COMPLETE_REPORT, git_ctx=git_ctx)
+
+            with patch("lib.pipeline.refresh_git_context") as refresh, patch(
+                "lib.pipeline.collect_tests_for_run"
+            ) as collect:
+                refresh.return_value = (git_ctx, 0)
+                collect.return_value = TestCollectionResult(
+                    results=[],
+                    total=1,
+                    passed=0,
+                    failed=1,
+                    exit_code=1,
+                    dry_run=False,
+                    output_written=True,
+                    run_display_path="runs/test",
+                )
+                exit_code = run_review.main(
+                    ["--run", str(run_dir), "--collect-tests", "--check", "--no-git"]
+                )
+
+            self.assertEqual(exit_code, 1)
+            self.assertTrue((run_dir / "review_decision.md").is_file())
+            self.assertTrue((run_dir / "compact_summary.md").is_file())
+
+    def test_append_test_output_maps_to_collector_append(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run_dir = Path(tmpdir)
+            git_ctx = _sample_git_ctx()
+            _write_run(run_dir, report=COMPLETE_REPORT, git_ctx=git_ctx)
+
+            with patch("lib.pipeline.refresh_git_context") as refresh, patch(
+                "lib.pipeline.collect_tests_for_run"
+            ) as collect:
+                refresh.return_value = (git_ctx, 0)
+                collect.return_value = TestCollectionResult(
+                    results=[],
+                    total=1,
+                    passed=1,
+                    failed=0,
+                    exit_code=0,
+                    dry_run=False,
+                    output_written=True,
+                    run_display_path="runs/test",
+                )
+                run_review.main(
+                    [
+                        "--run",
+                        str(run_dir),
+                        "--collect-tests",
+                        "--check",
+                        "--append-test-output",
+                        "--no-git",
+                    ]
+                )
+
+            config = collect.call_args[0][1]
+            self.assertTrue(config.append)
 
 
 if __name__ == "__main__":

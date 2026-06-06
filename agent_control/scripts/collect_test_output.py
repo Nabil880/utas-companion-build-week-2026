@@ -11,14 +11,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from lib.paths import resolve_run_dir
-from lib.test_collector import (
-    build_planned_commands,
-    format_test_output_markdown,
-    run_display_path,
-    run_planned_commands,
-    summarize_results,
-    write_test_output,
-)
+from lib.test_collector import TestCollectionConfig, collect_tests_for_run, has_test_commands
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -64,7 +57,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    if not args.check and not args.makemigrations_check and not args.tests:
+    config = TestCollectionConfig(
+        check=args.check,
+        makemigrations_check=args.makemigrations_check,
+        test_labels=tuple(args.tests),
+        append=args.append,
+        fail_fast=args.fail_fast,
+        dry_run=args.dry_run,
+    )
+
+    if not has_test_commands(config):
         parser.print_help(file=sys.stderr)
         print(
             "\nerror: specify at least one of --check, --makemigrations-check, or --tests",
@@ -78,39 +80,30 @@ def main(argv: list[str] | None = None) -> int:
         print(exc, file=sys.stderr)
         return 1
 
-    planned = build_planned_commands(
-        check=args.check,
-        makemigrations_check=args.makemigrations_check,
-        test_labels=args.tests,
-    )
-
     if args.dry_run:
         print("Dry-run commands:")
-        for item in planned:
+        from lib.test_collector import build_planned_commands
+
+        for item in build_planned_commands(
+            check=config.check,
+            makemigrations_check=config.makemigrations_check,
+            test_labels=list(config.test_labels),
+        ):
             print(f"  {item.display}")
-        results = run_planned_commands(planned, dry_run=True)
-    else:
-        results = run_planned_commands(planned, fail_fast=args.fail_fast)
 
-    markdown = format_test_output_markdown(
-        run_display_path=run_display_path(run_dir),
-        results=results,
-        dry_run=args.dry_run,
-    )
+    result = collect_tests_for_run(run_dir, config)
 
-    if not args.dry_run:
-        write_test_output(run_dir, markdown, append=args.append)
+    if result.output_written:
         print(f"Wrote {run_dir / 'optional_test_output.md'}")
 
-    total, passed, failed = summarize_results(results, dry_run=args.dry_run)
     if args.dry_run:
-        print(f"Commands planned: {total}")
+        print(f"Commands planned: {result.total}")
         return 0
 
-    print(f"Commands run: {total}")
-    print(f"Passed: {passed}")
-    print(f"Failed: {failed}")
-    return 1 if failed else 0
+    print(f"Commands run: {result.total}")
+    print(f"Passed: {result.passed}")
+    print(f"Failed: {result.failed}")
+    return result.exit_code
 
 
 if __name__ == "__main__":

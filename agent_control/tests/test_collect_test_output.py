@@ -82,7 +82,7 @@ class CollectTestOutputCliTests(unittest.TestCase):
                     output="ok",
                 )
 
-            with patch("collect_test_output.run_planned_commands") as run_cmds:
+            with patch("lib.test_collector.run_planned_commands") as run_cmds:
                 run_cmds.return_value = [
                     CommandResult(
                         label="manage.py check",
@@ -105,7 +105,7 @@ class CollectTestOutputCliTests(unittest.TestCase):
             output_path = run_dir / "optional_test_output.md"
             output_path.write_text("# Existing\n\nkeep me", encoding="utf-8")
 
-            with patch("collect_test_output.run_planned_commands") as run_cmds:
+            with patch("lib.test_collector.run_planned_commands") as run_cmds:
                 run_cmds.return_value = [
                     CommandResult(
                         label="manage.py check",
@@ -126,7 +126,7 @@ class CollectTestOutputCliTests(unittest.TestCase):
     def test_non_zero_exit_causes_non_zero_script_exit(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             run_dir = Path(tmpdir)
-            with patch("collect_test_output.run_planned_commands") as run_cmds:
+            with patch("lib.test_collector.run_planned_commands") as run_cmds:
                 run_cmds.return_value = [
                     CommandResult(
                         label="manage.py check",
