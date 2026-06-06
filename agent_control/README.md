@@ -19,10 +19,16 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 4. **Run review** (recommended daily command):
 
    ```bash
-   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --collect-tests --check --makemigrations-check --tests <targeted_test_label> --print-summary
+   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --collect-tests --check --makemigrations-check --module advising --print-summary
    ```
 
-   This collects Docker verification output, git context, and runs the Phase 0 rule review in one step.
+   Module presets are defined in `agent_control/test_presets.json`. List them with:
+
+   ```bash
+   python agent_control/scripts/collect_test_output.py --list-presets
+   ```
+
+   This collects Docker verification output (including preset test labels), git context, and runs the Phase 0 rule review in one step.
 
    **Advanced / manual options:**
 
@@ -43,7 +49,9 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
    - `--print-summary` — also print `compact_summary.md` to the terminal
    - `--no-git` — skip git refresh; use existing `git_context.json` / `git_context.md`
-   - `--collect-tests` — run verification commands before review (requires `--check`, `--makemigrations-check`, and/or `--tests`)
+   - `--collect-tests` — run verification commands before review (requires `--check`, `--makemigrations-check`, `--tests`, and/or `--module`)
+   - `--module <preset>` — expand module test preset from `agent_control/test_presets.json` (repeatable)
+   - `--list-presets` — list configured module presets and exit
    - `--append-test-output` — append to existing `optional_test_output.md`
    - `--fail-fast` — stop test collection after the first failing command
    - `--dry-run-tests` — print planned test commands without executing Docker; review still runs
@@ -100,7 +108,7 @@ agent_control/
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B), chained test collection + review in `run_review.py` (Phase 0C).
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` Docker verification collector (Phase 0B), chained test collection + review in `run_review.py` (Phase 0C), module test presets in `test_presets.json` (Phase 0D).
 
 **Not included:** OpenAI/LLM calls, Cursor CLI, Playwright, GitHub Actions, Docker auto-run, Django integration.
 

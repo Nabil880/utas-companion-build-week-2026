@@ -12,21 +12,9 @@ sys.path.insert(0, str(SCRIPT_DIR))
 
 from lib.paths import resolve_run_dir
 from lib.pipeline import format_combined_terminal_summary, resolve_exit_code, run_full_review
-from lib.test_collector import TestCollectionConfig, has_test_commands
-
-
-def _build_test_collection_config(args: argparse.Namespace) -> TestCollectionConfig | None:
-    if not args.collect_tests:
-        return None
-    return TestCollectionConfig(
-        check=args.check,
-        makemigrations_check=args.makemigrations_check,
-        test_labels=tuple(args.tests),
-        append=args.append_test_output,
-        fail_fast=args.fail_fast,
-        dry_run=args.dry_run_tests,
-        generated_by="collect_test_output.py (via run_review.py)",
-    )
+from lib.test_cli import add_test_target_arguments, build_test_collection_config, print_presets_and_exit
+from lib.test_collector import has_test_commands
+from lib.test_presets import UnknownModulePresetError
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,7 +23,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--run",
-        required=True,
         help="Path to run folder (e.g. agent_control/runs/my-run-id)",
     )
     parser.add_argument(
@@ -76,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="TEST_LABEL",
         help="With --collect-tests: run manage.py test TEST_LABEL (repeatable)",
     )
+    add_test_target_arguments(parser)
     parser.add_argument(
         "--append-test-output",
         action="store_true",
@@ -93,15 +81,38 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    test_collection = _build_test_collection_config(args)
-    if test_collection is not None and not has_test_commands(test_collection):
-        parser.print_help(file=sys.stderr)
-        print(
-            "\nerror: --collect-tests requires at least one of --check, "
-            "--makemigrations-check, or --tests",
-            file=sys.stderr,
-        )
-        return 1
+    if args.list_presets:
+        return print_presets_and_exit()
+
+    if not args.run:
+        parser.error("--run is required unless --list-presets is used")
+
+    test_collection = None
+    if args.collect_tests:
+        if not (args.check or args.makemigrations_check or args.tests or args.module):
+            parser.print_help(file=sys.stderr)
+            print(
+                "\nerror: --collect-tests requires at least one of --check, "
+                "--makemigrations-check, --tests, or --module",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            test_collection = build_test_collection_config(
+                args,
+                generated_by="collect_test_output.py (via run_review.py)",
+            )
+        except UnknownModulePresetError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        if not has_test_commands(test_collection):
+            parser.print_help(file=sys.stderr)
+            print(
+                "\nerror: --collect-tests requires at least one of --check, "
+                "--makemigrations-check, --tests, or --module",
+                file=sys.stderr,
+            )
+            return 1
 
     try:
         run_dir = resolve_run_dir(args.run)

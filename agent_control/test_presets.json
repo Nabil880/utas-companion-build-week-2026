@@ -1,0 +1,51 @@
+{
+  "advising": {
+    "description": "Advising, projections, advisory audit, and advisor-facing workflows.",
+    "tests": [
+      "tests.test_advisory_audit",
+      "tests.test_advising_dashboard"
+    ]
+  },
+  "dashboard": {
+    "description": "Dashboard visibility, role-gated cards, and audit dashboard behavior.",
+    "tests": [
+      "tests.test_dashboard_home",
+      "tests.test_audit_display"
+    ]
+  },
+  "certificates": {
+    "description": "Certificates and Recognition workflow, permissions, and detail UI.",
+    "tests": [
+      "tests.test_certificates_detail_ui",
+      "tests.test_certificates_permissions"
+    ]
+  },
+  "cdp_builder": {
+    "description": "CDP Builder authoring, AI review display, and catalog edit rules.",
+    "tests": [
+      "tests.test_cdp_ai_review_v3_display",
+      "tests.test_cdp_catalog_edit_lock"
+    ]
+  },
+  "exam_moderation": {
+    "description": "Exam moderation workflow and secure exam paper handling.",
+    "tests": [
+      "tests.test_exam_moderation_secure_papers",
+      "tests.test_exam_moderation_services"
+    ]
+  },
+  "course_audit": {
+    "description": "Course Audit workflow and AI job permissions.",
+    "tests": [
+      "tests.test_course_audit_workflow",
+      "tests.test_course_audit_ai_permissions"
+    ]
+  },
+  "academic_operations": {
+    "description": "Academic operations tasks, templates, and central audit behavior.",
+    "tests": [
+      "tests.test_academic_operations",
+      "tests.test_academic_operations_central_audit"
+    ]
+  }
+}

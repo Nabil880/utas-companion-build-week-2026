@@ -11,7 +11,14 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from lib.paths import resolve_run_dir
-from lib.test_collector import TestCollectionConfig, collect_tests_for_run, has_test_commands
+from lib.test_cli import (
+    add_test_target_arguments,
+    build_test_collection_config,
+    print_presets_and_exit,
+    require_test_collection_activity,
+)
+from lib.test_collector import collect_tests_for_run
+from lib.test_presets import UnknownModulePresetError
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,7 +27,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--run",
-        required=True,
         help="Path to run folder (e.g. agent_control/runs/my-run-id)",
     )
     parser.add_argument(
@@ -40,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="TEST_LABEL",
         help="Run: docker compose exec web python manage.py test TEST_LABEL (repeatable)",
     )
+    add_test_target_arguments(parser)
     parser.add_argument(
         "--append",
         action="store_true",
@@ -57,21 +64,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    config = TestCollectionConfig(
-        check=args.check,
-        makemigrations_check=args.makemigrations_check,
-        test_labels=tuple(args.tests),
-        append=args.append,
-        fail_fast=args.fail_fast,
-        dry_run=args.dry_run,
-    )
+    if args.list_presets:
+        return print_presets_and_exit()
 
-    if not has_test_commands(config):
-        parser.print_help(file=sys.stderr)
-        print(
-            "\nerror: specify at least one of --check, --makemigrations-check, or --tests",
-            file=sys.stderr,
-        )
+    if not args.run:
+        parser.error("--run is required unless --list-presets is used")
+
+    validation_error = require_test_collection_activity(parser, args)
+    if validation_error is not None:
+        return validation_error
+
+    try:
+        config = build_test_collection_config(args, generated_by="collect_test_output.py")
+    except UnknownModulePresetError as exc:
+        print(exc, file=sys.stderr)
         return 1
 
     try:
