@@ -1496,6 +1496,9 @@ class AdvisingAction(models.Model):
     TYPE_UNDERTAKING = "UNDERTAKING"
     TYPE_ESCALATION = "ESCALATION"
     TYPE_GENERAL = "GENERAL"
+    TYPE_FORM_ADVISING_SESSION = "FORM_ADVISING_SESSION"
+    TYPE_FORM_PROBATION_UNDERTAKING = "FORM_PROBATION_UNDERTAKING"
+    TYPE_FORM_LEVEL_MIXING_UNDERTAKING = "FORM_LEVEL_MIXING_UNDERTAKING"
     TYPE_CHOICES = [
         (TYPE_MEETING, "Advising meeting"),
         (TYPE_WITHDRAWAL, "Course withdrawal"),
@@ -1503,7 +1506,18 @@ class AdvisingAction(models.Model):
         (TYPE_UNDERTAKING, "Undertaking"),
         (TYPE_ESCALATION, "Registrar escalation"),
         (TYPE_GENERAL, "General advisory action"),
+        (TYPE_FORM_ADVISING_SESSION, "Academic Advising Session"),
+        (TYPE_FORM_PROBATION_UNDERTAKING, "Academic Probation Student Undertaking"),
+        (TYPE_FORM_LEVEL_MIXING_UNDERTAKING, "Mixing Higher Level Courses Undertaking"),
     ]
+
+    OFFICIAL_FORM_TYPES = frozenset(
+        {
+            TYPE_FORM_ADVISING_SESSION,
+            TYPE_FORM_PROBATION_UNDERTAKING,
+            TYPE_FORM_LEVEL_MIXING_UNDERTAKING,
+        }
+    )
 
     STATUS_DRAFT = "DRAFT"
     STATUS_OPEN = "OPEN"
@@ -1513,6 +1527,7 @@ class AdvisingAction(models.Model):
     STATUS_REJECTED = "REJECTED"
     STATUS_COMPLETED = "COMPLETED"
     STATUS_CANCELLED = "CANCELLED"
+    STATUS_ADVISOR_SIGNED = "ADVISOR_SIGNED"
     STATUS_CHOICES = [
         (STATUS_DRAFT, "Draft"),
         (STATUS_OPEN, "Open"),
@@ -1522,6 +1537,7 @@ class AdvisingAction(models.Model):
         (STATUS_REJECTED, "Rejected"),
         (STATUS_COMPLETED, "Completed"),
         (STATUS_CANCELLED, "Cancelled"),
+        (STATUS_ADVISOR_SIGNED, "Advisor signed"),
     ]
 
     MODE_IN_PERSON = "IN_PERSON"
@@ -1561,7 +1577,7 @@ class AdvisingAction(models.Model):
         on_delete=models.PROTECT,
         related_name="created_advising_actions",
     )
-    action_type = models.CharField(max_length=24, choices=TYPE_CHOICES)
+    action_type = models.CharField(max_length=32, choices=TYPE_CHOICES)
     status = models.CharField(max_length=24, choices=STATUS_CHOICES, default=STATUS_DRAFT)
     title = models.CharField(max_length=255)
     summary = models.TextField(blank=True)
@@ -1594,6 +1610,24 @@ class AdvisingAction(models.Model):
     requires_rule_snapshot = models.BooleanField(default=False)
     rule_snapshot_json = models.JSONField(default=dict, blank=True)
     structured_payload_json = models.JSONField(default=dict, blank=True)
+    form_template_key = models.CharField(max_length=64, blank=True, db_index=True)
+    advisor_signature_artifact = models.ForeignKey(
+        "artifacts.Artifact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    advisor_signed_at = models.DateTimeField(null=True, blank=True)
+    student_signature_artifact = models.ForeignKey(
+        "artifacts.Artifact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    student_signed_at = models.DateTimeField(null=True, blank=True)
+    payload_frozen_at = models.DateTimeField(null=True, blank=True)
     latest_status_note = models.TextField(blank=True)
     latest_status_changed_at = models.DateTimeField(null=True, blank=True)
     latest_status_changed_by = models.ForeignKey(
@@ -1626,6 +1660,14 @@ class AdvisingAction(models.Model):
 
     def __str__(self):
         return f"{self.student.student_id} · {self.get_action_type_display()} · {self.title}"
+
+    @property
+    def is_official_form(self) -> bool:
+        return self.action_type in self.OFFICIAL_FORM_TYPES
+
+    @property
+    def is_payload_frozen(self) -> bool:
+        return self.payload_frozen_at is not None
 
 
 class AdvisingActionCourse(models.Model):
@@ -1684,9 +1726,13 @@ class AdvisingActionAttachment(models.Model):
 class AdvisingActionGeneratedDocument(models.Model):
     KIND_RECORD = "RECORD"
     KIND_SUMMARY = "SUMMARY"
+    KIND_OFFICIAL_FORM_DOCX = "OFFICIAL_FORM_DOCX"
+    KIND_OFFICIAL_FORM_DOCX_FINAL = "OFFICIAL_FORM_DOCX_FINAL"
     KIND_CHOICES = [
         (KIND_RECORD, "Record"),
         (KIND_SUMMARY, "Summary"),
+        (KIND_OFFICIAL_FORM_DOCX, "Official form DOCX"),
+        (KIND_OFFICIAL_FORM_DOCX_FINAL, "Official form DOCX (final)"),
     ]
 
     action = models.ForeignKey(
@@ -1743,12 +1789,20 @@ class AdvisingActionAuditLog(models.Model):
     ACTION_ATTACHMENT_ADDED = "ATTACHMENT_ADDED"
     ACTION_DOCUMENT_GENERATED = "DOCUMENT_GENERATED"
     ACTION_STATUS_CHANGED = "STATUS_CHANGED"
+    ACTION_ADVISOR_SIGNED = "ADVISOR_SIGNED"
+    ACTION_PUBLIC_LINK_CREATED = "PUBLIC_LINK_CREATED"
+    ACTION_PUBLIC_LINK_REVOKED = "PUBLIC_LINK_REVOKED"
+    ACTION_STUDENT_SIGNED = "STUDENT_SIGNED"
     ACTION_CHOICES = [
         (ACTION_CREATED, "Created"),
         (ACTION_UPDATED, "Updated"),
         (ACTION_ATTACHMENT_ADDED, "Attachment added"),
         (ACTION_DOCUMENT_GENERATED, "Document generated"),
         (ACTION_STATUS_CHANGED, "Status changed"),
+        (ACTION_ADVISOR_SIGNED, "Advisor signed"),
+        (ACTION_PUBLIC_LINK_CREATED, "Public link created"),
+        (ACTION_PUBLIC_LINK_REVOKED, "Public link revoked"),
+        (ACTION_STUDENT_SIGNED, "Student signed"),
     ]
 
     action = models.ForeignKey(
@@ -1772,6 +1826,37 @@ class AdvisingActionAuditLog(models.Model):
 
     def __str__(self):
         return f"{self.action_id} · {self.event_type}"
+
+
+class AdvisingActionPublicSignToken(models.Model):
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    action = models.ForeignKey(
+        AdvisingAction,
+        on_delete=models.CASCADE,
+        related_name="public_sign_tokens",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_advising_public_sign_tokens",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"public sign token for action {self.action_id}"
 
 
 class AdvisoryAuditRun(models.Model):

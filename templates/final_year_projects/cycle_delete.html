@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Delete cycle · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Delete cycle</h1>
+      <p class="muted">{{ cycle.display_name }}</p>
+      <p class="muted"><a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    <div class="card">
+      <p><strong>{{ cycle.unit }}</strong> · {{ cycle.get_branch_display }} · {{ cycle.semester }} {{ cycle.academic_year }}</p>
+      <p class="muted small" style="margin-top:0.75rem;">
+        This will permanently delete the unit cycle and <strong>{{ specialization_count }}</strong>
+        specialization record{{ specialization_count|pluralize }} linked to it.
+      </p>
+      <p class="muted small" style="margin-top:0.5rem;">
+        This action cannot be undone. Use only for empty draft or legacy backfilled cycles with no proposals or assignments.
+      </p>
+      <form method="post" class="form" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Delete cycle permanently</button>
+        <a class="btn btn--small" href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Cancel</a>
+      </form>
+    </div>
+  </div>
+{% endblock %}

@@ -4,6 +4,7 @@ from apps.accounts.models import Role
 # Roles used for audit scope and app logic; align with admin groups (Program Coordinators, Head of Units, etc.)
 DEFAULT_ROLES = [
     ("PROGRAM_COORDINATOR", "Program Coordinator"),
+    ("DEPUTY_PC", "Deputy Program Coordinator"),
     ("HOU", "Head of Unit"),
     ("HOD", "Head of Department"),
     ("REGISTRAR", "Registrar"),

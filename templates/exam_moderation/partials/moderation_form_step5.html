@@ -344,11 +344,12 @@
   {% endif %}
 
   {% if step5_pc_can_edit %}
-    <div class="form__group" style="margin-bottom:var(--space);">
-      <p class="muted small" style="margin:0 0 0.5rem 0;"><strong>Program Coordinator checklist</strong> (required)</p>
-      <div style="display:grid; gap:0.5rem;">
+    <div class="form__group" style="margin-bottom:var(--space);" id="mf5-pc-checklist-block">
+      <p class="muted small" style="margin:0 0 0.5rem 0;"><strong>Program Coordinator checklist</strong> (required — mark <strong>Yes</strong> on every item before signing)</p>
+      <div id="mf5-pc-checklist-error" class="flash__item" role="alert" hidden style="margin:0 0 var(--space) 0; border:1px solid #c96a6a; background:rgba(201,106,106,0.12);"></div>
+      <div style="display:grid; gap:0.5rem;" id="mf5-pc-checklist-rows">
         {% for row in step5_pc_checklist_rows %}
-          <div style="display:grid; gap:0.35rem; padding:0.5rem; border:1px solid var(--border); border-radius:var(--radius);">
+          <div class="mf5-pc-checklist-row" data-pc-checklist-key="{{ row.key }}" style="display:grid; gap:0.35rem; padding:0.5rem; border:1px solid var(--border); border-radius:var(--radius);">
             <div style="font-size:0.95rem;">{{ forloop.counter }}. {{ row.label }}</div>
             <div style="display:flex; gap:1rem; flex-wrap:wrap;">
               <label class="muted small" style="display:flex; gap:0.35rem; align-items:center;">
@@ -356,9 +357,7 @@
                   type="radio"
                   name="mf5_pc_ck_{{ row.key }}"
                   value="YES"
-                  form="mf5-pc-sign-form"
                   {% if row.value == "YES" %}checked{% endif %}
-                  required
                 />
                 Yes
               </label>
@@ -367,7 +366,6 @@
                   type="radio"
                   name="mf5_pc_ck_{{ row.key }}"
                   value="NO"
-                  form="mf5-pc-sign-form"
                   {% if row.value == "NO" %}checked{% endif %}
                 />
                 No
@@ -381,7 +379,11 @@
     <dialog id="mf5-pc-sign-dialog" class="tos-sign-dialog" style="padding:0;border:1px solid var(--border);border-radius:8px;max-width:min(100%, 560px);background:var(--card-bg, #1a1d24);color:var(--text);">
       <form method="post" action="{% url 'exam_moderation_pc_sign_package' request_obj.pk %}" class="form" id="mf5-pc-sign-form" enctype="multipart/form-data" style="padding:var(--space-lg);">
         {% csrf_token %}
+        {% for row in step5_pc_checklist_rows %}
+          <input type="hidden" name="mf5_pc_ck_{{ row.key }}" value="" data-pc-sign-ck="{{ row.key }}">
+        {% endfor %}
         <h3 style="margin-top:0;">Sign and approve moderation</h3>
+        <div id="mf5-pc-sign-dialog-error" class="flash__item" role="alert" hidden style="margin:0 0 var(--space) 0; border:1px solid #c96a6a; background:rgba(201,106,106,0.12);"></div>
         <div class="form__group">
           <label for="id_moderation_form_pc_remarks_sign">Program Coordinator remarks (Step 5)</label>
           <textarea name="moderation_form_pc_remarks" id="id_moderation_form_pc_remarks_sign" rows="4" class="form__input" style="width:100%; max-width:100%;" required placeholder="Enter your final remarks…">{{ step5_pc_remarks }}</textarea>
@@ -414,7 +416,68 @@
       var form = document.getElementById("mf5-pc-sign-form");
       var clearBtn = document.getElementById("mf5-pc-signature-clear");
       var fileInput = document.getElementById("mf5-pc-signature-file");
+      var checklistBlock = document.getElementById("mf5-pc-checklist-block");
+      var checklistError = document.getElementById("mf5-pc-checklist-error");
+      var dialogError = document.getElementById("mf5-pc-sign-dialog-error");
+      var checklistKeys = [{% for row in step5_pc_checklist_rows %}"{{ row.key }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
       if (!dialog || !canvas || !form || !dataInput) return;
+
+      function clearPcChecklistHighlights() {
+        document.querySelectorAll(".mf5-pc-checklist-row").forEach(function(row) {
+          row.style.borderColor = "var(--border)";
+          row.style.background = "";
+        });
+      }
+
+      function showPcChecklistError(message, highlightKeys) {
+        clearPcChecklistHighlights();
+        if (checklistError) {
+          checklistError.textContent = message;
+          checklistError.hidden = false;
+        }
+        (highlightKeys || []).forEach(function(key) {
+          var row = document.querySelector('.mf5-pc-checklist-row[data-pc-checklist-key="' + key + '"]');
+          if (row) {
+            row.style.borderColor = "#c96a6a";
+            row.style.background = "rgba(201,106,106,0.08)";
+          }
+        });
+        if (checklistBlock) {
+          checklistBlock.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      function validatePcChecklistForSignoff() {
+        var missing = [];
+        var notYes = [];
+        checklistKeys.forEach(function(key) {
+          var checked = document.querySelector('input[name="mf5_pc_ck_' + key + '"]:checked');
+          var row = document.querySelector('.mf5-pc-checklist-row[data-pc-checklist-key="' + key + '"]');
+          var label = row ? row.querySelector("div").textContent.replace(/^\d+\.\s*/, "") : key;
+          if (!checked) missing.push({ key: key, label: label });
+          else if (checked.value !== "YES") notYes.push({ key: key, label: label });
+        });
+        if (missing.length) {
+          var msg = missing.length === 1
+            ? "Before approving, mark Yes for every checklist item. Still unanswered: " + missing[0].label
+            : "Before approving, mark Yes for every checklist item. Still unanswered: " + missing.map(function(x) { return x.label; }).join("; ");
+          return { ok: false, message: msg, keys: missing.map(function(x) { return x.key; }) };
+        }
+        if (notYes.length) {
+          var msg2 = "All checklist items must be marked Yes to approve. Review: " + notYes.map(function(x) { return x.label; }).join("; ");
+          return { ok: false, message: msg2, keys: notYes.map(function(x) { return x.key; }) };
+        }
+        if (checklistError) checklistError.hidden = true;
+        clearPcChecklistHighlights();
+        return { ok: true };
+      }
+
+      document.querySelectorAll('input[name^="mf5_pc_ck_"]').forEach(function(input) {
+        input.addEventListener("change", function() {
+          if (checklistError) checklistError.hidden = true;
+          clearPcChecklistHighlights();
+        });
+      });
       var ctx = canvas.getContext("2d");
       function strokeStyle() {
         ctx.strokeStyle = "#111";
@@ -510,10 +573,47 @@
         });
       }
       form.addEventListener("submit", function(e) {
+        if (dialogError) dialogError.hidden = true;
+        var hiddenInputs = form.querySelectorAll("input[data-pc-sign-ck]");
+        hiddenInputs.forEach(function(hidden) {
+          var key = hidden.getAttribute("data-pc-sign-ck");
+          if (!key) return;
+          var checked = document.querySelector('input[name="mf5_pc_ck_' + key + '"]:checked');
+          hidden.value = checked ? checked.value : "";
+        });
+        var checklistResult = validatePcChecklistForSignoff();
+        if (!checklistResult.ok) {
+          e.preventDefault();
+          if (dialog.close) dialog.close();
+          showPcChecklistError(checklistResult.message, checklistResult.keys);
+          return;
+        }
         var hasFile = fileInput && fileInput.files && fileInput.files.length;
         if ((!dataInput.value || dataInput.value.length < 80) && !hasFile) {
           e.preventDefault();
-          window.alert("Please draw your signature or upload a signature image.");
+          var sigMsg = "Please draw your signature or upload a signature image.";
+          if (dialogError) {
+            dialogError.textContent = sigMsg;
+            dialogError.hidden = false;
+          } else {
+            window.alert(sigMsg);
+          }
+        }
+      });
+
+      document.addEventListener("DOMContentLoaded", function() {
+        var flashes = document.querySelectorAll(".flash__item");
+        for (var i = 0; i < flashes.length; i++) {
+          var text = (flashes[i].textContent || "").trim();
+          if (!text || !/checklist/i.test(text)) continue;
+          if (checklistError) {
+            checklistError.textContent = text;
+            checklistError.hidden = false;
+          }
+          if (checklistBlock) {
+            checklistBlock.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+          break;
         }
       });
     })();

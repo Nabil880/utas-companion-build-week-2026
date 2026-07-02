@@ -20,6 +20,9 @@ def get_courses_yaml_path():
 
 def _course_to_dict(course):
     """Turn a Course instance into the dict shape expected by CDP forms and autofill."""
+    from apps.catalog.course_practical_lab import course_has_practical_lab_component
+
+    lab_flag = course_has_practical_lab_component(course)
     return {
         "code": course.code,
         "title": course.title,
@@ -31,6 +34,8 @@ def _course_to_dict(course):
         "pass_mark": course.pass_mark,
         "pass_grade": course.pass_grade or "",
         "course_type": getattr(course, "course_type_text", "") or "",
+        "course_type_no": getattr(course, "course_type", None),
+        "has_practical_lab": True if lab_flag is None else lab_flag,
         "department": course.department or "",
         "unit": course.unit or "",
         "specialization": course.specialization or "",
@@ -86,6 +91,8 @@ def load_courses():
             "pass_mark": c.get("pass_mark", 67),
             "pass_grade": (c.get("pass_grade") or "").strip(),
             "course_type": (c.get("course_type") or "").strip(),
+            "course_type_no": c.get("course_type_no"),
+            "has_practical_lab": c.get("has_practical_lab", True),
             "department": (c.get("department") or "").strip(),
             "unit": (c.get("unit") or "").strip(),
             "specialization": (c.get("specialization") or "").strip(),

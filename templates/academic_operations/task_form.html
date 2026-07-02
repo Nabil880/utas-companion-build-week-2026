@@ -27,6 +27,9 @@
       {% endif %}
       <form method="post" class="form" action="">
         {% csrf_token %}
+        {% if form.creator_branch_hint %}
+          <p class="muted small" style="margin-bottom:1rem;">Branch: <strong>{{ form.creator_branch_hint }}</strong> (from your staff profile)</p>
+        {% endif %}
         {% if form.non_field_errors %}
           <ul class="form__errors">
             {% for err in form.non_field_errors %}

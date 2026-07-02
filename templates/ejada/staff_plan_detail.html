@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% load ejada_display %}
+{% block title %}{{ cycle.display_title }} · My Ejada plan{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ cycle.display_title }}</h1>
+      <p class="muted">{{ plan.staff_profile.name }} · {{ plan.role_template.title }}</p>
+      <p class="muted">{{ cycle.unit }} · {{ cycle.get_branch_display }} · {{ cycle.semester }} {{ cycle.academic_year }}</p>
+      <p class="muted">
+        {% if viewer_is_manager %}
+          <a href="{% url 'ejada:cycle_detail' cycle.pk %}">Back to cycle</a>
+        {% else %}
+          <a href="{% url 'ejada:my_plan_list' %}">My Ejada plans</a>
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+          <span class="badge badge--{% if plan.status == 'AWAITING_STAFF_CONFIRMATION' %}in_progress{% elif plan.status == 'APPROVED' %}approved{% elif plan.status == 'CONFIRMED' or plan.status == 'UNDER_REVIEW' or plan.status == 'AWAITING_HOU_APPROVAL' %}approved{% elif plan.status == 'EVIDENCE_NEEDED' %}in_progress{% elif plan.status == 'RETURNED' %}blocked{% else %}draft{% endif %}">{{ plan.get_status_display }}</span>
+          {% if cycle.status == 'APPROVED_LOCKED' or cycle.status == 'ARCHIVED' %}
+            <span class="badge badge--approved">{{ cycle.get_status_display }}</span>
+          {% endif %}
+          {% if plan.confirmed_at %}
+            <span class="muted small">Confirmed {{ plan.confirmed_at|date:"d M Y, g:i A" }}</span>
+          {% endif %}
+          {% if plan.status == 'APPROVED' and plan.approved_at %}
+            <span class="muted small">Approved {{ plan.approved_at|date:"d M Y, g:i A" }}</span>
+          {% endif %}
+        </div>
+      </div>
+      <p style="margin: var(--space) 0 0;">{{ next_action }}</p>
+      {% if plan.status == 'APPROVED' %}
+        {% if plan.hou_decision_remarks %}
+          <p class="muted small" style="margin-top:0.5rem;">Head of Unit remarks: {{ plan.hou_decision_remarks }}</p>
+        {% endif %}
+      {% elif plan.hou_return_remarks and plan.status == 'RETURNED' and not viewer_is_manager %}
+        <div class="card" style="margin-top: var(--space); border-left: 3px solid var(--color-warning, #c98a2e);">
+          <div class="list__title">Returned by Head of Unit</div>
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ plan.hou_return_remarks }}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if viewer_is_manager and awaiting_assignment_krs %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Awaiting reviewer assignment</h2></div>
+        <ul class="list">
+          {% for kr in awaiting_assignment_krs %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ kr|ejada_kr_heading }}</div>
+                <div class="muted small">{{ kr.get_status_display }} · role key {{ kr.reviewer_role_key|default:"—" }}{% if kr.code %} · {{ kr.code|ejada_internal_code }}{% endif %}</div>
+              </div>
+              <form method="post" action="{% url 'ejada:staff_plan_kr_assign_reviewer' plan.pk kr.pk %}">
+                {% csrf_token %}
+                <select name="reviewer_user_id" class="form__input" required style="margin-bottom:0.5rem; min-width:12rem;">
+                  <option value="">Select reviewer</option>
+                  {% for profile in eligible_reviewers %}
+                    <option value="{{ profile.user_id }}">{{ profile.name }}{% if profile.role %} · {{ profile.role.name }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn--secondary">Assign reviewer</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if can_confirm %}
+      <form
+        method="post"
+        action="{% url 'ejada:staff_plan_confirm' plan.pk %}"
+        x-data="{
+          required: {{ optional_confirm_required|default:0 }},
+          selected: 0,
+          weights: {{ optional_confirm_weights_json|safe }},
+          recalc() {
+            const checked = this.$el.querySelectorAll('input[name=selected_kr]:checked');
+            let total = 0;
+            checked.forEach((el) => { total += this.weights[el.value] || 0; });
+            this.selected = total;
+          },
+          get overSelected() { return this.required > 0 && this.selected > this.required; }
+        }"
+        x-init="recalc()"
+      >
+        {% csrf_token %}
+    {% endif %}
+
+    {% for block in objectives %}
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>{{ block.objective|ejada_objective_heading }}</h2>
+          <span class="pill">{{ block.objective.intended_weight }}%</span>
+        </div>
+        {% if block.is_optional_pool and can_confirm %}
+            <p class="muted small" style="margin-bottom: var(--space);">
+              Selected: <strong x-text="selected"></strong>% / Required: {{ block.objective.required_selected_weight }}%
+              <span x-show="overSelected" class="badge badge--blocked" style="margin-left:0.5rem;">Over required weight</span>
+            </p>
+        {% elif block.is_optional_pool and not can_confirm %}
+          <p class="muted small" style="margin-bottom: var(--space);">
+            Optional key results selected for {{ block.objective.required_selected_weight }}%.
+          </p>
+        {% endif %}
+
+        {% if show_evidence_workspace %}
+          {% for row in block.active_key_result_rows %}
+            {% with kr=row.kr %}
+            <div class="card" style="margin-bottom: var(--space); background: rgba(255,255,255,0.02);">
+              <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.75rem; margin-bottom: var(--space-sm);">
+                <div>
+                  <div class="list__title">{{ kr|ejada_kr_heading }}</div>
+                  {% if viewer_is_manager and kr.code %}
+                    <div class="muted small">{{ kr.code|ejada_internal_code }} · {{ kr.weight }}%</div>
+                  {% else %}
+                    <div class="muted small">{{ kr.weight }}%</div>
+                  {% endif %}
+                </div>
+                <span class="badge badge--{{ row.status_badge_class }}">{{ kr.get_status_display }}</span>
+              </div>
+
+              {% if row.evidence_items %}
+                <ul class="list" style="margin-bottom: var(--space-sm);">
+                  {% for evidence in row.evidence_items %}
+                    <li class="list__row">
+                      <div>
+                        <div class="list__title">{{ evidence.title }}</div>
+                        {% if evidence.description %}<div class="muted small">{{ evidence.description }}</div>{% endif %}
+                        {% if evidence.evidence_type == 'EXTERNAL_LINK' %}
+                          <div class="muted small"><a href="{{ evidence.external_url }}" target="_blank" rel="noopener noreferrer">{{ evidence.external_url }}</a></div>
+                        {% elif evidence.artifact %}
+                          <div class="muted small"><a href="{{ evidence.artifact.file.url }}">{{ evidence.artifact.original_name|default:"Download file" }}</a></div>
+                        {% endif %}
+                      </div>
+                      <span class="pill">{% if evidence.evidence_type == 'EXTERNAL_LINK' %}Link{% else %}File{% endif %}</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <p class="muted small" style="margin-bottom: var(--space-sm);">No evidence added yet.</p>
+              {% endif %}
+
+              {% if row.requires_staff_action and kr.return_remarks %}
+                <div class="card" style="margin-bottom: var(--space-sm); border-left: 3px solid var(--color-warning, #c98a2e);">
+                  <div class="list__title">Returned for revision</div>
+                  <p class="muted small" style="margin:0.35rem 0 0;">{{ kr.return_remarks }}</p>
+                </div>
+              {% elif kr.status == 'REVIEWED' and show_review_scores %}
+                <div class="card" style="margin-bottom: var(--space-sm);">
+                  <div class="list__title">Reviewer assessment</div>
+                  {% if row.performance_label %}
+                    <p class="muted small" style="margin:0.35rem 0 0;">{{ row.performance_label }}</p>
+                  {% endif %}
+                  {% if kr.reviewer_remarks %}
+                    <p class="muted small" style="margin:0.35rem 0 0;">{{ kr.reviewer_remarks }}</p>
+                  {% endif %}
+                </div>
+              {% elif kr.status == 'REVIEWED' and not viewer_is_manager %}
+                <p class="muted small" style="margin-bottom: var(--space-sm);">Review complete — awaiting Head of Unit approval.</p>
+              {% elif kr.status == 'AWAITING_REVIEWER_REVISION' and not viewer_is_manager %}
+                <p class="muted small" style="margin-bottom: var(--space-sm);">Under reviewer revision.</p>
+              {% elif kr.status == 'SUBMITTED' and kr.reviewer_assignment_status == 'UNASSIGNED' and viewer_is_manager %}
+                <p class="muted small" style="margin-bottom: var(--space-sm);">Awaiting reviewer assignment.</p>
+              {% elif kr.status == 'SUBMITTED' and kr.reviewer_user and not viewer_is_manager %}
+                <p class="muted small" style="margin-bottom: var(--space-sm);">Submitted — awaiting reviewer assessment.</p>
+              {% endif %}
+
+              {% if row.can_add_evidence %}
+                <details class="card" style="margin-bottom: var(--space-sm);">
+                  <summary style="cursor:pointer; font-weight:600;">Add evidence</summary>
+                  <div style="margin-top: var(--space-sm);">
+                    <form method="post" action="{% url 'ejada:staff_plan_kr_upload_evidence' plan.pk kr.pk %}" enctype="multipart/form-data" style="margin-bottom: var(--space);">
+                      {% csrf_token %}
+                      <h4 style="font-size: var(--text-base); margin: 0 0 var(--space-sm);">Upload file</h4>
+                      <label class="muted small">Title</label>
+                      <input class="form__input" type="text" name="title" required style="margin-bottom:0.5rem;">
+                      <label class="muted small">Notes</label>
+                      <textarea class="form__input" name="description" rows="2" style="margin-bottom:0.5rem;"></textarea>
+                      <label class="muted small">File</label>
+                      <input class="form__input" type="file" name="file" required style="margin-bottom:0.75rem;">
+                      <button type="submit" class="btn btn--secondary">Upload evidence</button>
+                    </form>
+                    <form method="post" action="{% url 'ejada:staff_plan_kr_add_link' plan.pk kr.pk %}">
+                      {% csrf_token %}
+                      <h4 style="font-size: var(--text-base); margin: 0 0 var(--space-sm);">External link</h4>
+                      <label class="muted small">Title</label>
+                      <input class="form__input" type="text" name="title" required style="margin-bottom:0.5rem;">
+                      <label class="muted small">URL</label>
+                      <input class="form__input" type="url" name="external_url" required style="margin-bottom:0.5rem;">
+                      <label class="muted small">Notes</label>
+                      <textarea class="form__input" name="description" rows="2" style="margin-bottom:0.75rem;"></textarea>
+                      <button type="submit" class="btn btn--secondary">Save link</button>
+                    </form>
+                  </div>
+                </details>
+                {% if row.can_submit %}
+                  <form method="post" action="{% url 'ejada:staff_plan_kr_submit' plan.pk kr.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn--primary">Submit for review</button>
+                  </form>
+                {% elif kr.evidence_mode == 'MANUAL' %}
+                  <p class="muted small">Add at least one evidence item before submitting this key result.</p>
+                {% endif %}
+              {% elif viewer_is_manager %}
+                <p class="muted small">Read-only view for Head of Unit.</p>
+              {% endif %}
+            </div>
+            {% endwith %}
+          {% endfor %}
+
+          {% if viewer_is_manager and block.not_applicable_key_result_rows %}
+            <details style="margin-top: var(--space);">
+              <summary class="muted small" style="cursor:pointer;">Other optional activities not selected ({{ block.not_applicable_key_result_rows|length }})</summary>
+              <ul class="list" style="margin-top: var(--space-sm);">
+                {% for row in block.not_applicable_key_result_rows %}
+                  <li class="list__row">
+                    <div class="muted">{{ row.kr|ejada_kr_heading }}</div>
+                    <span class="badge badge--draft">Not selected</span>
+                  </li>
+                {% endfor %}
+              </ul>
+            </details>
+          {% endif %}
+        {% else %}
+          {% if block.fixed_key_results %}
+            <h3 style="font-size: var(--text-base); margin: 0 0 var(--space-sm);">Required key results</h3>
+            <ul class="list">
+              {% for kr in block.fixed_key_results %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">{{ kr|ejada_kr_heading }}</div>
+                    {% if viewer_is_manager and kr.code %}
+                      <div class="muted small">{{ kr.code|ejada_internal_code }}</div>
+                    {% endif %}
+                  </div>
+                  <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+                    <span class="pill">{{ kr.weight }}%</span>
+                    <span class="badge badge--approved">Included</span>
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+
+          {% if block.optional_key_results %}
+            <h3 style="font-size: var(--text-base); margin: var(--space) 0 var(--space-sm);">Optional key results</h3>
+            <ul class="list">
+              {% for kr in block.optional_key_results %}
+                <li class="list__row">
+                  {% if can_confirm %}
+                    <label style="display:flex; align-items:flex-start; gap:0.75rem; width:100%; cursor:pointer;">
+                      <input type="checkbox" name="selected_kr" value="{{ kr.pk }}" style="margin-top:0.25rem;" @change="recalc()">
+                      <div style="flex:1;">
+                        <div class="list__title">{{ kr|ejada_kr_heading }}</div>
+                        <div class="muted small">{{ kr.weight }}%</div>
+                      </div>
+                      <span class="pill">{{ kr.weight }}%</span>
+                    </label>
+                  {% else %}
+                    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:0.75rem; width:100%;">
+                      <div>
+                        <div class="list__title">{{ kr|ejada_kr_heading }}</div>
+                        {% if viewer_is_manager and kr.code %}
+                          <div class="muted small">{{ kr.code|ejada_internal_code }}</div>
+                        {% endif %}
+                      </div>
+                      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+                        <span class="pill">{{ kr.weight }}%</span>
+                        {% if kr.selected_by_staff %}
+                          <span class="badge badge--approved">Selected</span>
+                        {% elif kr.status == 'NOT_APPLICABLE' %}
+                          <span class="badge badge--draft">Not selected</span>
+                        {% else %}
+                          <span class="badge badge--draft">Optional</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        {% endif %}
+
+      </section>
+    {% empty %}
+      <div class="card">
+        <p class="muted">No objectives are available on this plan.</p>
+      </div>
+    {% endfor %}
+
+    {% if can_confirm and objectives %}
+      <div class="card">
+        <button type="submit" class="btn btn--primary" x-bind:disabled="overSelected">Confirm objectives</button>
+      </div>
+      </form>
+    {% elif can_confirm %}
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}

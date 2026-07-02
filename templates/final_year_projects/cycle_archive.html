@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Archive cycle · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Archive cycle</h1>
+      <p class="muted">{{ cycle.display_name }} · {{ cycle.unit }}</p>
+      <p class="muted"><a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    <div class="card">
+      <p class="muted small">Archiving preserves specialization records, proposals, students, and audit history. Specialization records will be locked.</p>
+      <form method="post" class="form" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        {{ form.remarks.label_tag }}
+        {{ form.remarks }}
+        <button type="submit" class="btn btn--primary">Archive cycle</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

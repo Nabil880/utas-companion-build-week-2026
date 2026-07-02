@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 from apps.catalog.models import AcademicTermSequence
@@ -41,6 +42,8 @@ class AcademicOperationsPhase6Tests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         cls.term = AcademicTermSequence.objects.order_by("id").first()
         if cls.term is None:
@@ -68,6 +71,7 @@ class AcademicOperationsPhase6Tests(TestCase):
             default_start_offset_days=start_off,
             default_due_offset_days=due_off,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
             **kwargs,
         )
 
@@ -275,6 +279,7 @@ class AcademicOperationsPhase6Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_PSC,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         with self.assertRaises(ValidationError):
             services.generate_tasks_from_templates(
@@ -288,6 +293,7 @@ class AcademicOperationsPhase6Tests(TestCase):
             target_unit=UNIT_ME,
             is_active=False,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         u = User.objects.create_user(
             username="p6_unit", email="u6@e.com", password="pw"
@@ -296,7 +302,8 @@ class AcademicOperationsPhase6Tests(TestCase):
             key="OPERATIONS_COORDINATOR_UNIT", defaults={"name": "O"}
         )
         StaffProfile.objects.create(
-            user=u, name="U2", email=u.email, role=r_u, department=DEPT_EAT, unit=UNIT_ME
+            user=u, name="U2", email=u.email, role=r_u, department=DEPT_EAT, unit=UNIT_ME,
+            branch=UtasBranch.MUSCAT,
         )
         with self.assertRaises(ValidationError):
             services.generate_tasks_from_templates([t.id], u, date(2026, 1, 1))
@@ -307,6 +314,7 @@ class AcademicOperationsPhase6Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_PSC,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         u = User.objects.create_user(
             username="p6_ux", email="ux6@e.com", password="pw"
@@ -315,7 +323,8 @@ class AcademicOperationsPhase6Tests(TestCase):
             key="OPERATIONS_COORDINATOR_UNIT", defaults={"name": "O"}
         )
         StaffProfile.objects.create(
-            user=u, name="U3", email=u.email, role=r_u, department=DEPT_EAT, unit=UNIT_CE
+            user=u, name="U3", email=u.email, role=r_u, department=DEPT_EAT, unit=UNIT_CE,
+            branch=UtasBranch.MUSCAT,
         )
         with self.assertRaises(ValidationError):
             services.generate_tasks_from_templates([t.id], u, date(2026, 1, 1))

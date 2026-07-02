@@ -3,19 +3,20 @@
 {% block content %}
   <div class="page">
     <div class="page__header">
-      <h1>Final Year Projects</h1>
-      <p class="muted">Templates are scoped by <strong>unit</strong>, <strong>campus branch</strong>, and <strong>specialization</strong> so the same unit on different branches can run separate title cycles.</p>
+      <h1>Cycle setup</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+      <p class="muted">Specialization records are scoped by <strong>unit</strong>, <strong>campus branch</strong>, and <strong>specialization</strong>. Use FYP home to open unit cycles.</p>
     </div>
 
     {% if can_create %}
     <div class="card" style="margin-bottom: var(--space-lg);">
-      <a class="btn btn--primary" href="{% url 'final_year_projects:create' %}">New FYP template</a>
+      <a class="btn btn--primary" href="{% url 'final_year_projects:create' %}">New specialization record (PC)</a>
     </div>
     {% endif %}
 
     <div class="card">
       <div class="card__head">
-        <h2>Templates</h2>
+        <h2>Specialization records</h2>
       </div>
       {% if templates %}
       <ul class="list">
@@ -33,7 +34,7 @@
         {% endfor %}
       </ul>
       {% else %}
-      <p class="muted">No templates visible to you yet. Program Coordinators create templates from their profile context (unit, branch, specialization).</p>
+      <p class="muted">No specialization records visible to you yet.</p>
       {% endif %}
     </div>
   </div>

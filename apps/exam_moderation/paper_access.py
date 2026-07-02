@@ -106,6 +106,10 @@ def read_legacy_artifact_bytes(artifact) -> bytes:
 
 def read_exam_paper_plain_bytes_approved(req: ExamModerationRequest, version: int = 1) -> bytes:
     """Decrypt for MODERATION_APPROVED export paths (server storage wrap, not user access key)."""
+    from .final_export import secure_uploads_purged
+
+    if secure_uploads_purged(req):
+        raise SecurePaperAccessError("Secure uploads have been removed after final export.")
     paper = get_active_secure_paper(req, version)
     if not paper:
         art = req.exam_paper_artifact if version == 1 else req.exam_paper_version_2_artifact
@@ -190,9 +194,13 @@ def create_access_grant(
     created_by: User,
     dek: bytes,
     access_key: str | None = None,
-    create_handoff: bool = True,
+    create_handoff: bool = False,
 ) -> tuple[SecureExamPaperAccessGrant, str]:
-    """Persist grant metadata; return (grant, plaintext_key_once)."""
+    """
+    Persist legacy grant metadata; return (grant, plaintext_key_once).
+
+    Handoff creation is retired (EM-SEC-4D). ``create_handoff`` is ignored.
+    """
     key = access_key or generate_access_secret()
     salt = secrets.token_bytes(16)
     wrap_nonce, wrapped = wrap_dek(dek, key, salt, paper.pk)
@@ -207,27 +215,6 @@ def create_access_grant(
         wrapped_dek=wrapped,
         created_by=created_by,
     )
-    if (
-        create_handoff
-        and recipient
-        and role
-        in (
-            SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,
-        )
-    ):
-        from .key_handoff import create_key_handoff
-
-        req = paper.moderation_request
-        create_key_handoff(
-            req=req,
-            paper=paper,
-            grant=grant,
-            recipient=recipient,
-            role=role,
-            created_by=created_by,
-            access_key=key,
-        )
     return grant, key
 
 
@@ -240,13 +227,14 @@ def store_encrypted_exam_paper_upload(
     original_filename: str,
     content_type: str,
     uploaded_by: User,
-    reviewer_role: str,
-    reviewer: User | None,
-) -> tuple[SecureExamPaper, str]:
+) -> SecureExamPaper:
     """
-    Replace active paper for version, encrypt at rest, create reviewer access grant.
-    Returns (paper, one_time_access_key).
+    Replace active paper for version, encrypt at rest.
+    If a shared package secret exists, wrap DEK for package unlock (EM-SEC-4B).
+    Does not create legacy grants or handoffs.
     """
+    from .package_secret import get_package_secret, wrap_new_paper_with_existing_package
+
     aad_context = build_aad_context(request_id=req.pk, version=version)
     payload = encrypt_exam_file(plain_bytes, aad_context=aad_context)
 
@@ -280,14 +268,11 @@ def store_encrypted_exam_paper_upload(
     paper.storage_wrapped_dek = storage_wrapped
     paper.save(update_fields=["storage_wrap_nonce", "storage_wrapped_dek"])
 
-    _, access_key = create_access_grant(
-        paper,
-        role=reviewer_role,
-        recipient=reviewer,
-        created_by=uploaded_by,
-        dek=payload.dek,
-    )
-    return paper, access_key
+    pkg = get_package_secret(req)
+    if pkg and pkg.access_model == "SHARED_SECRET":
+        wrap_new_paper_with_existing_package(paper, pkg, payload.dek)
+
+    return paper
 
 
 def decrypt_with_grant(
@@ -348,34 +333,8 @@ def issue_pc_review_access_keys(
     created_by: User,
 ) -> list[tuple[int, str, int]]:
     """
-    Issue fresh PROGRAM_COORDINATOR grants for all active secure papers.
-    Returns (paper_id, handoff_id, version) tuples for audit (no plaintext keys).
-    """
-    revoke_access_grants_for_request(
-        req,
-        revoked_by=created_by,
-        reason="pc_review_key_issue",
-        roles=(SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,),
-    )
-    from .key_handoff import latest_handoff_for_paper_role
+    Retired (EM-SEC-4D). Program Coordinators use the shared package secret.
 
-    results: list[tuple[int, int, int]] = []
-    for paper in SecureExamPaper.objects.filter(moderation_request=req, is_active=True):
-        dek = storage_unwrap_dek(
-            bytes(paper.storage_wrap_nonce),
-            bytes(paper.storage_wrapped_dek),
-            paper.pk,
-        )
-        create_access_grant(
-            paper,
-            role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,
-            recipient=req.program_coordinator,
-            created_by=created_by,
-            dek=dek,
-        )
-        handoff = latest_handoff_for_paper_role(
-            paper, SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR
-        )
-        if handoff:
-            results.append((paper.pk, handoff.pk, paper.version))
-    return results
+    Kept as a no-op for import compatibility; does not create grants or handoffs.
+    """
+    return []

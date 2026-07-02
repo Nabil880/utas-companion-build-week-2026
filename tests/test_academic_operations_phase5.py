@@ -10,6 +10,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -53,6 +54,7 @@ class AcademicOperationsPhase5Tests(TestCase):
         cls.super = User.objects.create_user(
             username="p5_sup", email="s5@e.com", password="pw", is_superuser=True
         )
+        # Branch required after BS-3 Academic Operations branch scoping.
         StaffProfile.objects.create(
             user=cls.dept_user,
             name="D",
@@ -60,6 +62,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            branch=UtasBranch.MUSCAT,
         )
         StaffProfile.objects.create(
             user=cls.unit_user,
@@ -68,6 +71,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             role=cls.r_ops_u,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            branch=UtasBranch.MUSCAT,
         )
         StaffProfile.objects.create(
             user=cls.hou_user,
@@ -76,6 +80,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             role=cls.r_hou,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            branch=UtasBranch.MUSCAT,
         )
 
     def test_dept_can_list_own_templates(self):
@@ -84,6 +89,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         qs = services.list_manageable_templates_for_user(self.dept_user)
         self.assertIn(t, qs)
@@ -94,6 +100,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_UNIT,
             target_unit=UNIT_ME,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertFalse(
             services.user_can_manage_template(self.dept_user, t)
@@ -105,6 +112,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertFalse(
             services.user_can_manage_template(self.unit_user, t)
@@ -116,6 +124,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_UNIT,
             target_unit=UNIT_CE,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertTrue(
             services.user_can_manage_template(self.hou_user, t)
@@ -130,6 +139,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             default_due_offset_days=7,
             default_requires_acknowledgement=True,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         b = am.OperationsTaskTemplate.objects.create(
             title="B",
@@ -137,6 +147,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             target_department=DEPT_EAT,
             default_requires_acknowledgement=False,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         base = date(2026, 2, 1)
         out = services.generate_tasks_from_templates(
@@ -161,6 +172,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         t = services.generate_task_from_template(
             tmpl, self.dept_user, base_date=date(2026, 1, 1)
@@ -175,6 +187,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             target_department=DEPT_EAT,
             is_active=False,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         with self.assertRaises(ValidationError):
             services.generate_tasks_from_templates(
@@ -187,6 +200,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_PSC,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         with self.assertRaises(ValidationError):
             services.generate_tasks_from_templates(
@@ -199,6 +213,7 @@ class AcademicOperationsPhase5Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         task = services.generate_task_from_template(
             tmpl, self.dept_user, base_date=date(2026, 1, 1)

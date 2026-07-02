@@ -22,6 +22,7 @@ from .ai_review_v3_prompts import (
 from .ai_review_v3_schema import (
     BUNDLE_VERSION,
     CDPAIReviewV3ValidationError,
+    PRACTICAL_ROW_EVIDENCE_VERSION,
     align_row_evidence_reviews,
     build_review_v3_bundle,
     render_approver_review_v3_to_text,
@@ -98,25 +99,39 @@ def run_cdp_ai_review_v3_pipeline(
         expected_row_count=parsed_input["theory_row_count"],
     )
 
-    practical_parsed, m2 = _call_stage(
-        build_practical_row_evidence_messages(parsed_input=parsed_input),
-        purpose=f"{base_purpose}_practical_rows",
-        call_json=call_json,
-    )
-    if isinstance(practical_parsed.get("row_reviews"), list):
-        practical_parsed = {
-            **practical_parsed,
-            "row_reviews": align_row_evidence_reviews(
-                practical_parsed["row_reviews"],
-                expected_row_count=parsed_input["practical_row_count"],
-                input_rows=parsed_input["weekly_practical_rows"],
-                section="practical",
-            ),
-        }
-    practical_evidence = validate_practical_row_evidence_v1(
-        practical_parsed,
-        expected_row_count=parsed_input["practical_row_count"],
-    )
+    if parsed_input.get("practical_lab_applicable", True):
+        practical_parsed, m2 = _call_stage(
+            build_practical_row_evidence_messages(parsed_input=parsed_input),
+            purpose=f"{base_purpose}_practical_rows",
+            call_json=call_json,
+        )
+        if isinstance(practical_parsed.get("row_reviews"), list):
+            practical_parsed = {
+                **practical_parsed,
+                "row_reviews": align_row_evidence_reviews(
+                    practical_parsed["row_reviews"],
+                    expected_row_count=parsed_input["practical_row_count"],
+                    input_rows=parsed_input["weekly_practical_rows"],
+                    section="practical",
+                ),
+            }
+        practical_evidence = validate_practical_row_evidence_v1(
+            practical_parsed,
+            expected_row_count=parsed_input["practical_row_count"],
+        )
+    else:
+        m2 = model_used
+        practical_evidence = validate_practical_row_evidence_v1(
+            {
+                "schema_version": PRACTICAL_ROW_EVIDENCE_VERSION,
+                "overall_practical_judgement": (
+                    "Not applicable — this course type has no lab/practical component."
+                ),
+                "row_reviews": [],
+                "practical_priority_rows": [],
+            },
+            expected_row_count=0,
+        )
 
     assessment_parsed, m3 = _call_stage(
         build_assessment_alignment_messages(
@@ -137,6 +152,9 @@ def run_cdp_ai_review_v3_pipeline(
     resource_suitability = validate_resource_suitability_v1(resource_parsed)
 
     if purpose == CDPAIReviewJob.Purpose.APPROVAL_REVIEW:
+        creator_context = payload.get("creator_context")
+        if not isinstance(creator_context, dict):
+            creator_context = None
         synth_parsed, m5 = _call_stage(
             build_approver_synthesis_messages(
                 parsed_input=parsed_input,
@@ -144,6 +162,7 @@ def run_cdp_ai_review_v3_pipeline(
                 practical_evidence=practical_evidence,
                 assessment_alignment=assessment_alignment,
                 resource_suitability=resource_suitability,
+                creator_context=creator_context,
             ),
             purpose=f"{base_purpose}_approver_synthesis",
             call_json=call_json,

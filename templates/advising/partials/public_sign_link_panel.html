@@ -1,0 +1,44 @@
+{% if public_sign_link_eligible %}
+<section class="card" style="margin-top:var(--space);">
+  <div class="card__head"><h2>Student signing link</h2></div>
+  <p class="muted small">Share a secure link so the student can review and sign without logging in.</p>
+  {% if action_obj.student_signed_at %}
+    <p class="muted small">Student signed {{ action_obj.student_signed_at|date:"d M Y, g:i A" }}.</p>
+  {% else %}
+    {% if public_sign_url %}
+      <label class="muted small" for="public-sign-url">Copy signing link</label>
+      <input id="public-sign-url" class="form__input" type="text" readonly value="{{ public_sign_url }}" style="margin:.5rem 0;" onclick="this.select();" />
+      <p class="muted small">This link is shown once. Create a new link if you need to copy it again.</p>
+    {% elif active_public_sign_token %}
+      <p class="muted small">An active signing link expires {{ active_public_sign_token.expires_at|date:"d M Y, g:i A" }}. Create a new link to obtain a fresh copyable URL.</p>
+    {% endif %}
+    <div style="display:flex;flex-wrap:wrap;gap:.75rem;margin-top:var(--space);">
+      <form method="post" action="{% url 'advising_public_sign_link_create' action_obj.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">
+          {% if active_public_sign_token %}Create new signing link{% else %}Create student signing link{% endif %}
+        </button>
+      </form>
+      {% if active_public_sign_token %}
+        <form method="post" action="{% url 'advising_public_sign_link_revoke' action_obj.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--secondary">Revoke link</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% elif is_official_form and action_obj.student_signed_at %}
+<section class="card" style="margin-top:var(--space);">
+  <div class="card__head"><h2>Student signature</h2></div>
+  <p class="muted small">Student signed {{ action_obj.student_signed_at|date:"d M Y, g:i A" }}.</p>
+</section>
+{% endif %}
+
+{% if official_form_final_docx_eligible %}
+<p style="margin-top:var(--space);">
+  <a class="btn btn--primary" href="{% url 'advising_official_form_docx_final_download' action_obj.pk %}">
+    {% if official_form_final_docx_exists %}Download final DOCX{% else %}Generate final DOCX{% endif %}
+  </a>
+</p>
+{% endif %}

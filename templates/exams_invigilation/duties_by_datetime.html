@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}By date & time · {{ cycle.display_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>By date & time</h1>
+      <p class="muted">{{ cycle.display_title }}</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:home' %}">Exams & Invigilation Duties</a></p>
+    </div>
+
+    {% if groups %}
+      {% for group in groups %}
+      <div class="card dashboard-beam-card" style="margin-bottom: var(--space-lg);" x-data="{ open: false }">
+        <div class="card__head card__head--expandable" role="button" tabindex="0" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open">
+          <h2>
+            {% if group.exam_date %}{{ group.exam_date|date:"l, d M Y" }}{% else %}Date TBC{% endif %}
+            {% if group.start_time %} · {{ group.start_time|time:"g:i A" }}{% endif %}
+          </h2>
+          <span class="pill">{{ group.duties|length }}</span>
+          <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+        </div>
+        <div class="card__expandable" x-show="open" x-transition>
+          <ul class="list">
+            {% for item in group.duties %}
+            {% with duty=item.duty %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ duty.course_code }}{% if duty.course_title %} — {{ duty.course_title }}{% endif %}</div>
+                <div class="muted small">
+                  {% if duty.room_number %}Room {{ duty.room_number }}{% endif %}
+                  {% if duty.exam_index %} · Index {{ duty.exam_index }}{% endif %}
+                  {% if duty.section %} · Section {{ duty.section }}{% endif %}
+                </div>
+                <div class="muted small">
+                  {% for assignment in item.assignments %}
+                    {{ assignment.get_role_display }}: {{ assignment.staff_name_raw }}{% if not forloop.last %} · {% endif %}
+                  {% endfor %}
+                </div>
+              </div>
+            </li>
+            {% endwith %}
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="card"><p class="muted">No active invigilation duties are available for this cycle.</p></div>
+    {% endif %}
+  </div>
+{% endblock %}

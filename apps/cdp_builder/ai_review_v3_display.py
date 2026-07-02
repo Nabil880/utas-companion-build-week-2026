@@ -15,11 +15,13 @@ from .ai_review_v3_schema import (
     BUNDLE_VERSION,
     CREATOR_REVIEW_V3_VERSION,
 )
+from .ai_review_followup_schema import FOLLOW_UP_BUNDLE_VERSION, FOLLOW_UP_REVIEW_VERSION
 from .models import CDPAIReviewJob
 
 DISPLAY_FORMAT_LEGACY = "legacy_text"
 DISPLAY_FORMAT_CREATOR_V3 = "creator_v3"
 DISPLAY_FORMAT_APPROVER_V3 = "approver_v3"
+DISPLAY_FORMAT_FOLLOWUP_V1 = "followup_v1"
 
 # Stable staff-facing labels for checklist keys (creator + approver).
 _CHECKLIST_KEY_LABELS: dict[str, str] = {
@@ -312,22 +314,112 @@ def build_approver_display_payload(synthesis: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _suggestion_status_class(status: str) -> str:
+    s = (status or "").strip().lower()
+    if s == "addressed":
+        return "cdp-ai-badge cdp-ai-badge--success"
+    if s == "partially_addressed":
+        return "cdp-ai-badge cdp-ai-badge--warning"
+    if s == "no_longer_applicable":
+        return "cdp-ai-badge cdp-ai-badge--neutral"
+    return "cdp-ai-badge cdp-ai-badge--danger"
+
+
+def _suggestion_status_label(status: str) -> str:
+    s = (status or "").strip().lower()
+    labels = {
+        "addressed": "Addressed",
+        "partially_addressed": "Partially addressed",
+        "not_addressed": "Not addressed",
+        "no_longer_applicable": "No longer applicable",
+    }
+    return labels.get(s, s.replace("_", " ").title())
+
+
+def build_followup_display_payload(review: dict[str, Any]) -> dict[str, Any]:
+    addressed = []
+    for row in review.get("suggestions_addressed") or []:
+        if not isinstance(row, dict):
+            continue
+        area = str(row.get("area") or "")
+        status = str(row.get("status") or "")
+        addressed.append(
+            {
+                "area": area,
+                "area_label": synthesis_area_to_label(area),
+                "original_issue": str(row.get("original_issue") or ""),
+                "status": status,
+                "status_label": _suggestion_status_label(status),
+                "status_badge_class": _suggestion_status_class(status),
+                "evidence": str(row.get("evidence") or ""),
+                "notes": str(row.get("notes") or ""),
+            }
+        )
+    remaining = []
+    for row in review.get("remaining_suggestions") or []:
+        if not isinstance(row, dict):
+            continue
+        area = str(row.get("area") or "")
+        remaining.append(
+            {
+                "area": area,
+                "area_label": synthesis_area_to_label(area),
+                "issue": str(row.get("issue") or ""),
+                "suggested_fix": str(row.get("suggested_fix") or ""),
+            }
+        )
+    pct = int(review.get("improvement_percent") or 0)
+    return {
+        "format": DISPLAY_FORMAT_FOLLOWUP_V1,
+        "review_summary": str(review.get("review_summary") or ""),
+        "improvement_percent": pct,
+        "improvement_percent_display": f"{pct}%",
+        "improvement_badge_class": _priority_badge_class("low" if pct >= 75 else "medium" if pct >= 40 else "high"),
+        "suggestions_addressed": addressed,
+        "remaining_suggestions": remaining,
+        "has_remaining_suggestions": bool(remaining),
+        "strengths": [str(s) for s in (review.get("strengths") or []) if isinstance(s, str) and s.strip()],
+        "guidance": str(review.get("guidance") or ""),
+    }
+
+
 def structured_display_for_job(job: CDPAIReviewJob) -> dict[str, Any] | None:
     """Build UI-safe structured display dict, or None for legacy text-only rendering."""
     if job.status != CDPAIReviewJob.Status.COMPLETED:
         return None
     oj = job.output_json if isinstance(getattr(job, "output_json", None), dict) else {}
-    synthesis = _extract_synthesis(oj)
+    return structured_display_for_output_bundle(oj, purpose=job.purpose)
+
+
+def structured_display_for_output_bundle(
+    output_json: dict[str, Any],
+    *,
+    purpose: str,
+) -> dict[str, Any] | None:
+    """Build UI-safe structured display from a stored review bundle."""
+    if not isinstance(output_json, dict):
+        return None
+    if output_json.get("schema_version") == FOLLOW_UP_BUNDLE_VERSION:
+        followup = output_json.get("followup_review")
+        if isinstance(followup, dict):
+            return build_followup_display_payload(followup)
+        return None
+    synthesis = _extract_synthesis(output_json)
     if not synthesis:
         return None
     schema = str(synthesis.get("schema_version") or "")
+    if schema == FOLLOW_UP_REVIEW_VERSION:
+        return build_followup_display_payload(synthesis)
     if schema == CREATOR_REVIEW_V3_VERSION:
         return build_creator_display_payload(synthesis)
     if schema == APPROVER_REVIEW_V3_VERSION:
         return build_approver_display_payload(synthesis)
-    if schema == "cdp_ai_creator_review_v2" and job.purpose == CDPAIReviewJob.Purpose.OWNER_REVIEW:
+    if schema == "cdp_ai_creator_review_v2" and purpose in (
+        CDPAIReviewJob.Purpose.OWNER_REVIEW,
+        CDPAIReviewJob.Purpose.FOLLOW_UP_REVIEW,
+    ):
         return _creator_v2_compat_display(synthesis)
-    if schema == "cdp_ai_approver_review_v2" and job.purpose == CDPAIReviewJob.Purpose.APPROVAL_REVIEW:
+    if schema == "cdp_ai_approver_review_v2" and purpose == CDPAIReviewJob.Purpose.APPROVAL_REVIEW:
         return _approver_v2_compat_display(synthesis)
     return None
 

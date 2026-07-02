@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}New Ejada cycle · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Manual Ejada cycle setup</h1>
+      <p class="muted">Fallback for administrators when the one-click current cycle action is unavailable. Unit and campus branch default from your staff profile.</p>
+      <p class="muted small"><a href="{% url 'ejada:cycle_list' %}">Back to cycles</a></p>
+    </div>
+
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="form__errors">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form.hidden_fields %}
+          {{ field }}
+        {% endfor %}
+        {% for field in form.visible_fields %}
+          <div class="form__field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="muted small">{{ field.help_text }}</p>{% endif %}
+            {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Create cycle</button>
+          <a class="btn btn--ghost" href="{% url 'ejada:cycle_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

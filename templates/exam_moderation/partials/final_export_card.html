@@ -1,0 +1,43 @@
+{% if final_export_show_card %}
+  <div class="card" style="margin-top: var(--space);">
+    <div class="card__head">
+      <h2>Final approved package</h2>
+    </div>
+    {% if final_export_available_until %}
+      <p class="muted small">
+        Available until {{ final_export_available_until|date:"j M Y, H:i" }} (24 hours after PC approval).
+      </p>
+    {% endif %}
+    <ul class="muted small" style="margin:0.75rem 0 0; padding-left:1.25rem;">
+      <li>
+        Lecturer:
+        {% if final_export_lecturer_downloaded_at %}
+          downloaded {{ final_export_lecturer_downloaded_at|date:"j M Y, H:i" }}
+        {% else %}
+          not yet downloaded
+        {% endif %}
+      </li>
+      <li>
+        Head of Unit:
+        {% if final_export_hou_downloaded_at %}
+          downloaded {{ final_export_hou_downloaded_at|date:"j M Y, H:i" }}
+        {% else %}
+          not yet downloaded
+        {% endif %}
+      </li>
+    </ul>
+    {% if final_export_can_download %}
+      <p class="muted small" style="margin-top:0.75rem;">{{ final_export_status_message }}</p>
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--primary" href="{{ final_export_download_url }}">Download final approved exam package</a>
+      </p>
+    {% elif final_export_user_already_downloaded %}
+      <p class="muted small" style="margin-top:0.75rem;">You have already downloaded the final approved package.</p>
+      {% if final_export_status_message %}
+        <p class="muted small">{{ final_export_status_message }}</p>
+      {% endif %}
+    {% else %}
+      <p class="muted small" style="margin-top:0.75rem;">{{ final_export_status_message }}</p>
+    {% endif %}
+  </div>
+{% endif %}

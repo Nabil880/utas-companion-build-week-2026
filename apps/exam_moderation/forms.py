@@ -1,6 +1,10 @@
 from django import forms
 
 from apps.catalog.models import Course
+from apps.cdp_builder.access import (
+    approved_cdps_for_exam_moderation,
+    user_can_use_cdp_for_exam_moderation,
+)
 from apps.cdp_builder.models import CDPDocument
 from .models import ExamModerationRequest, ExamModerationCLO
 from .validators import validate_exam_paper_is_pdf
@@ -8,8 +12,9 @@ from .validators import validate_exam_paper_is_pdf
 
 class _ApprovedCdpChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj):
+        branch_prefix = f"{obj.branch} · " if obj.branch else ""
         return (
-            f"{obj.course_code} — {obj.course_title} · {obj.semester} · "
+            f"{branch_prefix}{obj.course_code} — {obj.course_title} · {obj.semester} · "
             f"{obj.academic_year} · Rev {obj.revision} · Approved"
         )
 
@@ -53,9 +58,10 @@ class ExamModerationCreateForm(forms.Form):
                 label="Approved CDP",
                 empty_label=None,
             )
-            qs = CDPDocument.objects.filter(owner=user, status="APPROVED").order_by(
-                "-updated_at"
-            )
+            if user and user.is_authenticated:
+                qs = approved_cdps_for_exam_moderation(user)
+            else:
+                qs = CDPDocument.objects.none()
             self.fields["source_approved_cdp"].queryset = qs
 
     def clean(self):
@@ -72,10 +78,15 @@ class ExamModerationCreateForm(forms.Form):
         cdp = data.get("source_approved_cdp")
         if not cdp:
             raise forms.ValidationError("Please select an approved CDP.")
-        if cdp.owner_id != self._user.id:
+        if not user_can_use_cdp_for_exam_moderation(self._user, cdp):
             raise forms.ValidationError("You can only use your own approved CDPs.")
         if cdp.status != "APPROVED":
             raise forms.ValidationError("The selected CDP must be approved.")
+        if not (cdp.branch or "").strip():
+            raise forms.ValidationError(
+                "This approved CDP does not have a branch. Please ask an administrator "
+                "to update the CDP before starting Exam Moderation."
+            )
         return data
 
 
@@ -192,7 +203,7 @@ class ExamPaperUnlockForm(forms.Form):
                 "placeholder": "Paste the access key you received",
             }
         ),
-        help_text="The access key is not stored in Companion. Enter the key shared with you through an approved channel.",
+        help_text="Enter the shared package access key the lecturer gave you through an approved channel.",
     )
 
 
@@ -210,4 +221,107 @@ class ExamPaperVersion2UploadForm(forms.Form):
             return f
         validate_exam_paper_is_pdf(f)
         return f
+
+
+class ExamFormsClassAbsentPdfUploadForm(forms.Form):
+    pdf_file = forms.FileField(label="Class Absent List PDF")
+
+    def clean_pdf_file(self):
+        f = self.cleaned_data["pdf_file"]
+        name = (getattr(f, "name", "") or "").lower()
+        if not name.endswith(".pdf"):
+            raise forms.ValidationError("Please upload a PDF file.")
+        return f
+
+
+class ExamFormsManualFieldsForm(forms.Form):
+    exam_hall = forms.CharField(label="Exam hall / room", max_length=128)
+    exam_date = forms.DateField(label="Exam date", widget=forms.DateInput(attrs={"type": "date"}))
+    exam_time = forms.CharField(label="Exam start time", max_length=64)
+    exam_duration = forms.CharField(label="Exam duration", max_length=64)
+    department = forms.CharField(label="Department", max_length=255, required=False)
+    unit = forms.CharField(label="Unit", max_length=255, required=False)
+    exam_type = forms.CharField(label="Exam type", max_length=64, required=False)
+    semester = forms.CharField(label="Semester", max_length=32, required=False)
+    academic_year = forms.CharField(label="Academic year", max_length=32, required=False)
+    level_specialization = forms.CharField(label="Level / specialization", max_length=255, required=False)
+    course_code = forms.CharField(label="Course code", max_length=32, required=False)
+    course_name = forms.CharField(label="Course name", max_length=255, required=False)
+    section_number = forms.CharField(label="Section number", max_length=32, required=False)
+    lecturer_name = forms.CharField(label="Lecturer name", max_length=255, required=False)
+    lecturer_mobile = forms.CharField(label="Lecturer mobile", max_length=64, required=False)
+    invigilator_1_staff_id = forms.CharField(required=False, widget=forms.HiddenInput)
+    invigilator_2_staff_id = forms.CharField(required=False, widget=forms.HiddenInput)
+    exam_coordinator_1_name = forms.CharField(label="Exam coordinator 1 name", max_length=255, required=False)
+    exam_coordinator_1_phone = forms.CharField(label="Exam coordinator 1 phone", max_length=64, required=False)
+    exam_coordinator_2_name = forms.CharField(label="Exam coordinator 2 name", max_length=255, required=False)
+    exam_coordinator_2_phone = forms.CharField(label="Exam coordinator 2 phone", max_length=64, required=False)
+    college_emergency_phone = forms.CharField(label="College emergency phone", max_length=64, required=False)
+    clinic_phone = forms.CharField(label="Clinic phone", max_length=64, required=False)
+
+    invigilator_field_labels = {
+        "invigilator_1_staff_id": "First invigilator",
+        "invigilator_2_staff_id": "Second invigilator",
+    }
+
+    def __init__(
+        self,
+        *args,
+        initial=None,
+        invigilator_staff_choices: list[dict] | None = None,
+        **kwargs,
+    ):
+        self._invigilator_staff_by_user_id = {
+            str(choice["id"]): choice for choice in (invigilator_staff_choices or [])
+        }
+        initial = dict(initial or {})
+        self._legacy_invigilator_names = {
+            "invigilator_1_name": (initial.get("invigilator_1_name") or "").strip(),
+            "invigilator_2_name": (initial.get("invigilator_2_name") or "").strip(),
+        }
+        super().__init__(*args, initial=initial, **kwargs)
+        for name, field in self.fields.items():
+            if name in self.invigilator_field_labels:
+                continue
+            css = field.widget.attrs.get("class", "")
+            field.widget.attrs["class"] = f"{css} form__input".strip()
+
+    def _resolve_invigilator_name(self, staff_id_field: str, name_key: str) -> str:
+        raw_id = (self.cleaned_data.get(staff_id_field) or "").strip()
+        if not raw_id:
+            return self._legacy_invigilator_names.get(name_key, "")
+        choice = self._invigilator_staff_by_user_id.get(raw_id)
+        if not choice:
+            raise forms.ValidationError("Select an invigilator from the list.")
+        return (choice.get("name") or "").strip()
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned is None:
+            return cleaned
+        for staff_id_field, name_key, _label in (
+            ("invigilator_1_staff_id", "invigilator_1_name", "First invigilator"),
+            ("invigilator_2_staff_id", "invigilator_2_name", "Second invigilator"),
+        ):
+            try:
+                cleaned[name_key] = self._resolve_invigilator_name(staff_id_field, name_key)
+            except forms.ValidationError as exc:
+                self.add_error(staff_id_field, exc)
+        return cleaned
+
+    def cleaned_manual_dict(self) -> dict[str, str]:
+        data = self.cleaned_data
+        out = {}
+        skip_keys = {"invigilator_1_staff_id", "invigilator_2_staff_id"}
+        for key in data:
+            if key in skip_keys:
+                continue
+            val = data.get(key)
+            if hasattr(val, "isoformat"):
+                out[key] = val.isoformat()
+            else:
+                out[key] = (val or "").strip() if val is not None else ""
+        out["invigilator_1_name"] = (data.get("invigilator_1_name") or "").strip()
+        out["invigilator_2_name"] = (data.get("invigilator_2_name") or "").strip()
+        return out
 

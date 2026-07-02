@@ -19,6 +19,7 @@
           <div class="card__head" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
             <h2 style="margin:0;">
               {{ section.title }}
+              {% if section.branch %}<span class="badge">{{ section.branch }}</span>{% endif %}
               {% if not section.is_active %}<span class="badge badge--blocked">Archived</span>{% endif %}
             </h2>
             <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">

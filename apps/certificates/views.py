@@ -6,12 +6,13 @@ from django.http import FileResponse, Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 
-from apps.workflows.models import AuditLog
+from apps.workflows.audit_log import create_audit_log
 
 from apps.accounts.role_policy import (
     user_may_access_certificates_module,
     user_may_create_certificate_request,
 )
+from apps.accounts.saved_signature import get_active_saved_signature
 
 from .certificate_catalog import (
     categories_for_certificate_type,
@@ -71,6 +72,7 @@ def _request_form_template_context(
         "category_entry": category_entry,
         "cert_type_slug": cert_type_slug or "",
         "locked_category_flow": True,
+        "creator_branch_hint": getattr(form, "creator_branch_hint", ""),
     }
     if is_edit and certificate_request:
         ctx["flow_heading"] = f"Edit {certificate_request.get_category_display()} certificate"
@@ -233,6 +235,7 @@ def certificate_request_create(request, cert_type_slug: str, category_slug: str)
             request.POST,
             request.FILES,
             category_value=category_val,
+            user=request.user,
         )
         if form.is_valid():
             parent = form.save(commit=False)
@@ -240,6 +243,7 @@ def certificate_request_create(request, cert_type_slug: str, category_slug: str)
             unit_s, dept_s = org_snapshot_from_user(request.user)
             parent.unit_snapshot = unit_s
             parent.department_snapshot = dept_s
+            parent.branch_snapshot = form.resolved_branch_snapshot()
             parent.status = CertificateRequest.Status.DRAFT
             parent.save()
             formset = FormSetCls(request.POST, request.FILES, instance=parent)
@@ -273,6 +277,7 @@ def certificate_request_create(request, cert_type_slug: str, category_slug: str)
 
     form = CertificateRequestScopedForm(
         category_value=category_val,
+        user=request.user,
         initial={
             "certificate_type": cert_type,
             "category": category_val,
@@ -317,12 +322,14 @@ def certificate_request_edit(request, pk: int):
             request.FILES,
             instance=cert_req,
             category_value=category_val,
+            user=request.user,
         )
         if form.is_valid():
             parent = form.save(commit=False)
             unit_s, dept_s = org_snapshot_from_user(request.user)
             parent.unit_snapshot = unit_s
             parent.department_snapshot = dept_s
+            parent.branch_snapshot = cert_req.branch_snapshot
             parent.save()
             formset = FormSetCls(request.POST, request.FILES, instance=parent)
             if formset.is_valid():
@@ -357,7 +364,11 @@ def certificate_request_edit(request, pk: int):
             ),
         )
 
-    form = CertificateRequestScopedForm(instance=cert_req, category_value=category_val)
+    form = CertificateRequestScopedForm(
+        instance=cert_req,
+        category_value=category_val,
+        user=request.user,
+    )
     formset = FormSetCls(instance=cert_req)
     return render(
         request,
@@ -386,12 +397,24 @@ def certificate_request_detail(request, pk: int):
     if not user_can_view_certificate_request(request.user, cert_req):
         return HttpResponseForbidden("You can't view this request.")
 
+    show_hou_review = user_can_hou_review_certificate(request.user, cert_req)
+    show_hod_review = user_can_hod_review_certificate(request.user, cert_req)
+    hou_active_saved_signature = (
+        get_active_saved_signature(request.user) if show_hou_review else None
+    )
+    hod_active_saved_signature = (
+        get_active_saved_signature(request.user) if show_hod_review else None
+    )
     ctx = {
         "certificate_request": cert_req,
         "can_edit": user_can_edit_certificate_request(request.user, cert_req),
         "can_submit": user_can_submit_certificate_request(request.user, cert_req),
-        "show_hou_review": user_can_hou_review_certificate(request.user, cert_req),
-        "show_hod_review": user_can_hod_review_certificate(request.user, cert_req),
+        "show_hou_review": show_hou_review,
+        "show_hod_review": show_hod_review,
+        "hou_active_saved_signature": hou_active_saved_signature,
+        "hou_has_active_saved_signature": hou_active_saved_signature is not None,
+        "hod_active_saved_signature": hod_active_saved_signature,
+        "hod_has_active_saved_signature": hod_active_saved_signature is not None,
         "can_preview_docx": user_can_certificate_preview_docx(request.user, cert_req),
         "can_final_docx": user_can_certificate_final_docx(request.user, cert_req),
         "has_preview_docx": bool(cert_req.preview_docx),
@@ -504,11 +527,11 @@ def certificate_request_hod_return(request, pk: int):
 
 
 def _audit_docx(actor, action: str, entity_id: int, **after):
-    AuditLog.objects.create(
-        actor=actor,
-        action=action,
-        entity_type="CertificateRequest",
-        entity_id=str(entity_id),
+    create_audit_log(
+        actor,
+        action,
+        "CertificateRequest",
+        entity_id,
         before=None,
         after=after or None,
     )

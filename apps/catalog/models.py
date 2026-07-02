@@ -18,6 +18,16 @@ class AcademicTermSequence(models.Model):
     term_code = models.CharField(max_length=16, choices=TERM_CHOICES)
     semester_number = models.PositiveIntegerField(unique=True)
     sort_order = models.IntegerField(blank=True, null=True)
+    start_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Optional inclusive start of this term for calendar-based current-term resolution.",
+    )
+    end_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Optional inclusive end of this term for calendar-based current-term resolution.",
+    )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

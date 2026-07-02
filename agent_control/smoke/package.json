@@ -1,0 +1,15 @@
+{
+  "name": "utas-companion-agent-control-smoke",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dev Control Tower Playwright smoke tests (host-side; not part of Django app)",
+  "scripts": {
+    "test": "playwright test",
+    "test:list": "playwright test --list"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

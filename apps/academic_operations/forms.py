@@ -4,6 +4,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from apps.accounts.role_resolution import get_effective_role_key
+from apps.accounts.utas_branches import UtasBranch
 from apps.catalog.models import AcademicTermSequence
 
 from . import models
@@ -23,6 +24,7 @@ class OperationsTaskForm(forms.ModelForm):
             "title",
             "description",
             "scope_type",
+            "target_branch",
             "target_department",
             "target_unit",
             "priority",
@@ -39,6 +41,7 @@ class OperationsTaskForm(forms.ModelForm):
                 attrs={"class": _FORM_TEXTAREA_CLASS, "rows": 4}
             ),
             "scope_type": forms.Select(attrs={"class": _FORM_SELECT_CLASS}),
+            "target_branch": forms.Select(attrs={"class": _FORM_SELECT_CLASS}),
             "target_department": forms.TextInput(
                 attrs={"class": _FORM_FIELD_CLASS, "autocomplete": "off"}
             ),
@@ -61,7 +64,23 @@ class OperationsTaskForm(forms.ModelForm):
     def __init__(self, user, *args, **kwargs):
         self._user = user
         self._is_super = bool(getattr(user, "is_superuser", False))
+        self.creator_branch_hint = ""
         super().__init__(*args, **kwargs)
+        if self._is_super:
+            self.fields["target_branch"] = forms.TypedChoiceField(
+                choices=UtasBranch.choices,
+                coerce=str,
+                required=True,
+                label="Branch",
+                widget=forms.Select(attrs={"class": _FORM_SELECT_CLASS}),
+                help_text="Select the campus branch this task belongs to.",
+            )
+        else:
+            self.fields["target_branch"].widget = forms.HiddenInput()
+            self.fields["target_branch"].required = False
+            prof = services.get_staff_profile_for_user(user)
+            if prof and (prof.branch or "").strip():
+                self.creator_branch_hint = (prof.branch or "").strip()
         if not self._is_super:
             key = get_effective_role_key(user)
             if key == "OPERATIONS_COORDINATOR_DEPARTMENT":
@@ -98,6 +117,21 @@ class OperationsTaskForm(forms.ModelForm):
                 data["scope_type"] = models.OperationsTask.SCOPE_UNIT
                 data["target_department"] = ""
                 data["target_unit"] = (prof.unit or "").strip()
+        try:
+            if self._is_super:
+                tb = (data.get("target_branch") or "").strip()
+                if not tb:
+                    self.add_error(
+                        "target_branch",
+                        "Select the branch this task belongs to.",
+                    )
+            else:
+                data["target_branch"] = services.resolve_target_branch_for_creator(
+                    self._user
+                )
+        except ValidationError as e:
+            for m in e.messages:
+                self.add_error(None, m)
         st = (data.get("scope_type") or "").strip()
         td = (data.get("target_department") or "").strip()
         tu = (data.get("target_unit") or "").strip()
@@ -138,6 +172,7 @@ class OperationsTaskTemplateForm(forms.ModelForm):
             "title",
             "description",
             "scope_type",
+            "target_branch",
             "target_department",
             "target_unit",
             "priority",
@@ -159,6 +194,7 @@ class OperationsTaskTemplateForm(forms.ModelForm):
                 attrs={"class": _FORM_TEXTAREA_CLASS, "rows": 4}
             ),
             "scope_type": forms.Select(attrs={"class": _FORM_SELECT_CLASS}),
+            "target_branch": forms.Select(attrs={"class": _FORM_SELECT_CLASS}),
             "target_department": forms.TextInput(
                 attrs={"class": _FORM_FIELD_CLASS, "autocomplete": "off"}
             ),
@@ -194,7 +230,23 @@ class OperationsTaskTemplateForm(forms.ModelForm):
     def __init__(self, user, *args, **kwargs):
         self._user = user
         self._is_super = bool(getattr(user, "is_superuser", False))
+        self.creator_branch_hint = ""
         super().__init__(*args, **kwargs)
+        if self._is_super:
+            self.fields["target_branch"] = forms.TypedChoiceField(
+                choices=UtasBranch.choices,
+                coerce=str,
+                required=True,
+                label="Branch",
+                widget=forms.Select(attrs={"class": _FORM_SELECT_CLASS}),
+                help_text="Select the campus branch this template belongs to.",
+            )
+        else:
+            self.fields["target_branch"].widget = forms.HiddenInput()
+            self.fields["target_branch"].required = False
+            prof = services.get_staff_profile_for_user(user)
+            if prof and (prof.branch or "").strip():
+                self.creator_branch_hint = (prof.branch or "").strip()
         if not self._is_super:
             key = get_effective_role_key(user)
             if key == "OPERATIONS_COORDINATOR_DEPARTMENT":
@@ -229,6 +281,21 @@ class OperationsTaskTemplateForm(forms.ModelForm):
                 data["scope_type"] = models.OperationsTask.SCOPE_UNIT
                 data["target_department"] = ""
                 data["target_unit"] = (prof.unit or "").strip()
+        try:
+            if self._is_super:
+                tb = (data.get("target_branch") or "").strip()
+                if not tb:
+                    self.add_error(
+                        "target_branch",
+                        "Select the branch this template belongs to.",
+                    )
+            else:
+                data["target_branch"] = services.resolve_target_branch_for_creator(
+                    self._user
+                )
+        except ValidationError as e:
+            for m in e.messages:
+                self.add_error(None, m)
         st = (data.get("scope_type") or "").strip()
         td = (data.get("target_department") or "").strip()
         tu = (data.get("target_unit") or "").strip()

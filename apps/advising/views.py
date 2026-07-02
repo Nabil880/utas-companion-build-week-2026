@@ -28,6 +28,17 @@ from .access import (
     students_for_user,
     user_has_broad_advising_scope,
 )
+from .advisory_form_docx import (
+    get_existing_final_official_form_docx,
+    get_existing_official_form_docx,
+    is_advisory_form_docx_eligible,
+    is_final_advisory_form_docx_eligible,
+)
+from .advisory_form_public_sign import can_create_public_sign_link, get_active_public_sign_token
+from .advisory_form_registry import form_key_for_action
+from .advisory_form_services import is_official_form_action
+from .advisory_form_views import official_forms_workspace_context
+from .cgpa_calculator import build_cgpa_calculator_context
 from .dashboard_services import build_dashboard_summary, decorate_student_dashboard, filter_students, get_filter_choices
 from .forms import (
     AdvisingActionAttachmentForm,
@@ -566,6 +577,8 @@ def advising_workspace(request, pk):
                 }
                 for item in workspace["student_actions"]
             ]
+            workspace.update(build_cgpa_calculator_context(student, post=request.POST))
+            workspace.update(official_forms_workspace_context(student=student))
             return render(request, "advising/workspace.html", workspace)
         if action == "simulate":
             simulation_form = AdvisingSimulationForm(request.POST, prefix="simulate")
@@ -660,6 +673,8 @@ def advising_workspace(request, pk):
         }
         for item in student_actions
     ]
+    workspace.update(build_cgpa_calculator_context(student, post=request.POST if request.method == "POST" else None))
+    workspace.update(official_forms_workspace_context(student=student))
     return render(
         request,
         "advising/workspace.html",
@@ -720,11 +735,26 @@ def advising_action_detail(request, action_id):
     attachment_form = AdvisingActionAttachmentForm(prefix=f"action-attachment-{action_obj.pk}")
     edit_form = AdvisingActionForm(instance=action_obj, prefix="edit-action", student=action_obj.student, user=request.user)
     ai_draft = action_obj.ai_outputs.filter(output_type="ACTION_DRAFT").order_by("-generated_at", "-id").first()
-    can_edit_action = can_manage_action(request.user, action_obj)
+    can_edit_action = can_manage_action(request.user, action_obj) and not action_obj.is_payload_frozen
+    is_official = is_official_form_action(action_obj)
+    official_form_key = form_key_for_action(action_obj) if is_official else None
+    official_form_docx_eligible = is_official and is_advisory_form_docx_eligible(action_obj)
+    official_form_docx_exists = (
+        get_existing_official_form_docx(action_obj) is not None if official_form_docx_eligible else False
+    )
+    public_sign_link_eligible = is_official and can_create_public_sign_link(user=request.user, action=action_obj)
+    active_public_sign_token = get_active_public_sign_token(action_obj) if is_official else None
+    public_sign_url = request.session.pop(f"advising_public_sign_url_{action_obj.pk}", None)
+    official_form_final_docx_eligible = is_official and is_final_advisory_form_docx_eligible(action_obj)
+    official_form_final_docx_exists = (
+        get_existing_final_official_form_docx(action_obj) is not None if official_form_final_docx_eligible else False
+    )
 
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "edit_action":
+            if is_official:
+                raise PermissionDenied("Use the official form page to edit this action.")
             if not can_manage_action(request.user, action_obj):
                 raise PermissionDenied("You do not have permission to edit this advising action.")
             edit_form = AdvisingActionForm(request.POST, instance=action_obj, prefix="edit-action", student=action_obj.student, user=request.user)
@@ -771,6 +801,15 @@ def advising_action_detail(request, action_id):
             "edit_form": edit_form,
             "ai_draft": ai_draft,
             "can_edit_action": can_edit_action,
+            "is_official_form": is_official,
+            "official_form_key": official_form_key,
+            "official_form_docx_eligible": official_form_docx_eligible,
+            "official_form_docx_exists": official_form_docx_exists,
+            "public_sign_link_eligible": public_sign_link_eligible,
+            "active_public_sign_token": active_public_sign_token,
+            "public_sign_url": public_sign_url,
+            "official_form_final_docx_eligible": official_form_final_docx_eligible,
+            "official_form_final_docx_exists": official_form_final_docx_exists,
         },
     )
 

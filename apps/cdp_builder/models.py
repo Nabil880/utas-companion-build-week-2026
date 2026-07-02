@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
 
+from apps.accounts.utas_branches import UtasBranch
+
 
 class CDPDocument(models.Model):
     STATUS_CHOICES = [
@@ -17,6 +19,13 @@ class CDPDocument(models.Model):
     course_title = models.CharField(max_length=255)
     semester = models.CharField(max_length=32)  # Fall, Spring, Summer, or creation date
     academic_year = models.CharField(max_length=32)  # e.g. 2025-26
+    branch = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        help_text="Delivery branch snapshot at CDP creation (from owner StaffProfile.branch).",
+    )
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="DRAFT")
     owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cdp_documents")
     data = models.JSONField(default=dict, blank=True)  # full CDP content; clos in data["clos"]
@@ -123,6 +132,7 @@ class CDPAIReviewJob(models.Model):
 
     class Purpose(models.TextChoices):
         OWNER_REVIEW = "OWNER_REVIEW", "Owner review"
+        FOLLOW_UP_REVIEW = "FOLLOW_UP_REVIEW", "Follow up review"
         APPROVAL_REVIEW = "APPROVAL_REVIEW", "Approval review"
 
     class Status(models.TextChoices):
@@ -188,6 +198,43 @@ class CDPAIReviewJob(models.Model):
         if self.status == self.Status.FAILED and self.correlation_id:
             parts.append(f"correlation_id={self.correlation_id!r}")
         return "CDPAIReviewJob " + " ".join(parts)
+
+
+class CDPAIReviewBaseline(models.Model):
+    """
+    Immutable snapshot of the first successful owner AI Review for a CDP (Phase 4).
+    One baseline per CDPDocument; not overwritten by later reviews or staff actions.
+    """
+
+    cdp_document = models.OneToOneField(
+        CDPDocument,
+        on_delete=models.CASCADE,
+        related_name="ai_review_baseline",
+    )
+    source_job = models.OneToOneField(
+        CDPAIReviewJob,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="created_baseline",
+    )
+    baseline_output_json = models.JSONField(default=dict, blank=True)
+    baseline_full_review_text = models.TextField(blank=True)
+    model_used = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cdp_ai_review_baselines_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"CDPAIReviewBaseline doc={self.cdp_document_id} at {self.created_at}"
 
 
 class CDPTemplate(models.Model):

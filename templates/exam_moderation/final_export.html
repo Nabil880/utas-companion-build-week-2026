@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Final approved package · {{ request_obj.course_code }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Final approved package · {{ request_obj.course_code }} — {{ request_obj.course_title }}</h1>
+      <p class="muted">
+        {{ request_obj.semester }} · {{ request_obj.academic_year }} ·
+        <span class="badge badge--{{ request_obj.status|lower }}">{{ request_obj.get_status_display }}</span>
+      </p>
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--secondary" href="{% url 'exam_moderation_history' %}">Back to history</a>
+      </p>
+    </div>
+
+    {% include "exam_moderation/partials/final_export_card.html" %}
+  </div>
+{% endblock %}

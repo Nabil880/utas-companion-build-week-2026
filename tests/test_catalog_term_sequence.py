@@ -17,37 +17,59 @@ class AcademicTermSequenceTests(TestCase):
         rows = generate_term_sequence()
         by_number = {row.semester_number: row for row in rows}
 
-        self.assertEqual(by_number[56].term_label, "2021 Fall")
-        self.assertEqual(by_number[57].term_label, "2021 Spring")
-        self.assertEqual(by_number[58].term_label, "2021 Summer")
-        self.assertEqual(by_number[59].term_label, "2022 Fall")
-        self.assertEqual(by_number[69].term_label, "2025 Spring")
-        self.assertEqual(by_number[70].term_label, "2025 Summer")
+        self.assertEqual(by_number[66].term_label, "2025 Spring")
+        self.assertEqual(by_number[67].term_label, "2025 Summer")
+        self.assertEqual(by_number[68].term_label, "2025 Fall")
+        self.assertEqual(by_number[69].term_label, "2026 Spring")
+        self.assertEqual(by_number[70].term_label, "2026 Summer")
         self.assertEqual(by_number[71].term_label, "2026 Fall")
+        self.assertEqual(by_number[72].term_label, "2027 Spring")
 
     def test_generator_moves_forward_in_utas_sequence(self):
-        rows = generate_term_sequence(anchor_year=2021, anchor_term_code="SUMMER", anchor_semester_number=58, years_back=0, years_forward=2)
-        labels = [row.term_label for row in rows if row.semester_number >= 58][:5]
+        rows = generate_term_sequence(
+            anchor_year=ANCHOR_YEAR,
+            anchor_term_code=ANCHOR_TERM_CODE,
+            anchor_semester_number=ANCHOR_SEMESTER_NUMBER,
+            years_back=0,
+            years_forward=2,
+        )
+        labels = [row.term_label for row in rows if row.semester_number >= 69][:6]
         self.assertEqual(
             labels,
-            ["2021 Summer", "2022 Fall", "2022 Spring", "2022 Summer", "2023 Fall"],
+            [
+                "2026 Spring",
+                "2026 Summer",
+                "2026 Fall",
+                "2027 Spring",
+                "2027 Summer",
+                "2027 Fall",
+            ],
         )
 
     def test_generator_moves_backward_in_utas_sequence(self):
-        rows = generate_term_sequence(anchor_year=2021, anchor_term_code="SUMMER", anchor_semester_number=58, years_back=2, years_forward=0)
+        rows = generate_term_sequence(
+            anchor_year=ANCHOR_YEAR,
+            anchor_term_code=ANCHOR_TERM_CODE,
+            anchor_semester_number=ANCHOR_SEMESTER_NUMBER,
+            years_back=2,
+            years_forward=0,
+        )
         by_number = {row.semester_number: row.term_label for row in rows}
-        self.assertEqual(by_number[52], "2019 Summer")
-        self.assertEqual(by_number[53], "2020 Fall")
-        self.assertEqual(by_number[54], "2020 Spring")
-        self.assertEqual(by_number[55], "2020 Summer")
-        self.assertEqual(by_number[56], "2021 Fall")
-        self.assertEqual(by_number[57], "2021 Spring")
+        self.assertEqual(by_number[63], "2024 Spring")
+        self.assertEqual(by_number[64], "2024 Summer")
+        self.assertEqual(by_number[65], "2024 Fall")
+        self.assertEqual(by_number[66], "2025 Spring")
+        self.assertEqual(by_number[67], "2025 Summer")
+        self.assertEqual(by_number[68], "2025 Fall")
+        self.assertEqual(by_number[69], "2026 Spring")
 
     def test_seeded_rows_exist_in_database(self):
-        self.assertTrue(AcademicTermSequence.objects.filter(semester_number=56, term_label="2021 Fall").exists())
-        self.assertTrue(AcademicTermSequence.objects.filter(semester_number=58, term_label="2021 Summer").exists())
-        self.assertTrue(AcademicTermSequence.objects.filter(semester_number=69, term_label="2025 Spring").exists())
-        self.assertTrue(AcademicTermSequence.objects.filter(semester_number=71, term_label="2026 Fall").exists())
+        self.assertTrue(
+            AcademicTermSequence.objects.filter(semester_number=69, term_label="2026 Spring").exists()
+        )
+        self.assertTrue(
+            AcademicTermSequence.objects.filter(semester_number=71, term_label="2026 Fall").exists()
+        )
 
     def test_seed_population_is_idempotent_by_semester_number(self):
         original_count = AcademicTermSequence.objects.count()
@@ -69,7 +91,7 @@ class AcademicTermSequenceTests(TestCase):
         self.assertEqual(AcademicTermSequence.objects.count(), original_count)
 
     def test_semester_number_is_unique(self):
-        existing = AcademicTermSequence.objects.get(semester_number=58)
+        existing = AcademicTermSequence.objects.get(semester_number=69)
         with self.assertRaises(IntegrityError):
             AcademicTermSequence.objects.create(
                 term_label="2099 Summer",
@@ -80,11 +102,11 @@ class AcademicTermSequenceTests(TestCase):
             )
 
     def test_term_label_is_unique(self):
-        existing = AcademicTermSequence.objects.get(term_label="2025 Spring")
+        existing = AcademicTermSequence.objects.get(term_label="2026 Spring")
         with self.assertRaises(IntegrityError):
             AcademicTermSequence.objects.create(
                 term_label=existing.term_label,
-                year=2025,
+                year=2026,
                 term_code=AcademicTermSequence.TERM_SPRING,
                 semester_number=999,
                 sort_order=999,
@@ -93,8 +115,8 @@ class AcademicTermSequenceTests(TestCase):
     def test_year_and_term_code_pair_is_unique(self):
         with self.assertRaises(IntegrityError):
             AcademicTermSequence.objects.create(
-                term_label="2025 Spring Duplicate",
-                year=2025,
+                term_label="2026 Spring Duplicate",
+                year=2026,
                 term_code=AcademicTermSequence.TERM_SPRING,
                 semester_number=1001,
                 sort_order=1001,

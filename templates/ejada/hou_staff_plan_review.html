@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% load ejada_display %}
+{% block title %}HoU review · {{ plan.staff_profile.name }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Head of Unit review</h1>
+      <p class="muted">{{ plan.staff_profile.name }} · {{ plan.role_template.title }}</p>
+      <p class="muted">{{ cycle.display_title }} · {{ cycle.unit }} · {{ cycle.get_branch_display }}</p>
+      <p class="muted">
+        <a href="{% url 'ejada:cycle_detail' cycle.pk %}">Back to cycle</a>
+        ·
+        <a href="{% url 'ejada:staff_plan_detail' plan.pk %}">Staff workspace</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+          <span class="badge badge--{% if plan.status == 'AWAITING_HOU_APPROVAL' %}in_progress{% elif plan.status == 'RETURNED' %}blocked{% else %}approved{% endif %}">{{ plan.get_status_display }}</span>
+          <span class="pill">{{ readiness_label }}</span>
+        </div>
+        {% if readiness.ready %}
+          <span class="muted small">Performance index preview: <strong>{{ plan_index_display }}</strong> (0–2 scale)</span>
+        {% endif %}
+      </div>
+      {% if not readiness.ready %}
+        <p class="muted small" style="margin-top: var(--space);">
+          {% if readiness.unsubmitted_count %}<span>{{ readiness.unsubmitted_count }} key result{{ readiness.unsubmitted_count|pluralize }} not yet submitted.</span>{% endif %}
+          {% if readiness.pending_review_count %}<span>{{ readiness.pending_review_count }} key result{{ readiness.pending_review_count|pluralize }} pending reviewer assessment.</span>{% endif %}
+          {% if readiness.returned_count %}<span>{{ readiness.returned_count }} returned key result{{ readiness.returned_count|pluralize }} need staff action.</span>{% endif %}
+        </p>
+      {% else %}
+        <p class="muted small" style="margin-top: var(--space);">
+          All selected key results are reviewed. Record your final decision below when ready.
+        </p>
+      {% endif %}
+    </div>
+
+    {% if plan.status == 'APPROVED' %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Approved plan snapshot</h2></div>
+        {% if plan.final_index_preview is not None %}
+          <p class="muted small">Performance index preview at approval: <strong>{{ plan.final_index_preview }}</strong> (0–2 scale; not an official final rating)</p>
+        {% endif %}
+        {% if plan.approved_at %}
+          <p class="muted small">Approved {{ plan.approved_at|date:"d M Y, g:i A" }}</p>
+        {% endif %}
+        {% if plan.hou_decision_remarks %}
+          <p style="margin-top: var(--space-sm);">{{ plan.hou_decision_remarks }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if objective_rows %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Performance index preview by objective</h2></div>
+        <ul class="list">
+          {% for row in objective_rows %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ row.objective|ejada_objective_heading }}</div>
+                <div class="muted small">{{ row.reviewed_count }} of {{ row.included_count }} key results reviewed · weight {{ row.objective.intended_weight }}%</div>
+              </div>
+              <span class="pill">{{ row.index_display }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="muted small" style="margin-top: var(--space);">
+          Plan performance index preview: <strong>{{ plan_index_display }}</strong> (weighted 0–2 index; not an official final rating).
+        </p>
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head"><h2>Reviewed key results</h2></div>
+      {% if reviewed_kr_rows %}
+        <ul class="list">
+          {% for row in reviewed_kr_rows %}
+            <li class="list__row" style="align-items:flex-start;">
+              <div style="flex:1;">
+                <div class="list__title">{{ row.kr|ejada_kr_heading }}</div>
+                <div class="muted small">{{ row.kr.code|ejada_internal_code }} · {{ row.kr.weight }}% · {{ row.evidence_count }} evidence item{{ row.evidence_count|pluralize }}</div>
+                {% if row.kr.status == 'AWAITING_REVIEWER_REVISION' and row.kr.hou_returned_to_reviewer_remarks %}
+                  <div class="card" style="margin-top:0.35rem; border-left: 3px solid var(--color-warning, #c98a2e);">
+                    <div class="list__title">Returned to reviewer</div>
+                    <p class="muted small" style="margin:0.35rem 0 0;">{{ row.kr.hou_returned_to_reviewer_remarks }}</p>
+                  </div>
+                {% elif row.kr.reviewer_remarks %}
+                  <div class="muted small" style="margin-top:0.35rem;">{{ row.kr.reviewer_remarks }}</div>
+                {% endif %}
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.35rem;">
+                {% if row.kr.status == 'AWAITING_REVIEWER_REVISION' %}
+                  <span class="badge badge--in_progress">Awaiting reviewer revision</span>
+                {% else %}
+                  <span class="badge badge--approved">{{ row.performance_label }}</span>
+                {% endif %}
+                {% if row.reviewer_name %}<span class="muted small">{{ row.reviewer_name }}</span>{% endif %}
+              </div>
+            </li>
+            {% if can_decide and row.can_return_to_reviewer %}
+              <li class="list__row" style="align-items:flex-start; border-top:0; padding-top:0;">
+                <form method="post" style="width:100%; margin-left: var(--space);">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="return_to_reviewer">
+                  <input type="hidden" name="kr_id" value="{{ row.kr.pk }}">
+                  <label class="muted small">Return to reviewer remarks (required)</label>
+                  <textarea class="form__input" name="return_remarks" rows="2" required style="margin:0.35rem 0 var(--space);"></textarea>
+                  <button type="submit" class="btn btn--secondary">Return to reviewer</button>
+                </form>
+              </li>
+            {% endif %}
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No reviewed key results yet.</p>
+      {% endif %}
+    </div>
+
+    {% if can_decide and readiness.ready %}
+      <div class="card" style="margin-top: var(--space-lg);">
+        <div class="card__head"><h2>Head of Unit decision</h2></div>
+        <form method="post" style="margin-bottom: var(--space-lg);">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="approve">
+          <label class="muted small">Approval remarks (optional)</label>
+          <textarea class="form__input" name="decision_remarks" rows="3" style="margin-bottom: var(--space);"></textarea>
+          <button type="submit" class="btn btn--primary">Approve staff plan</button>
+        </form>
+        <hr style="margin: var(--space-lg) 0; border:0; border-top:1px solid rgba(255,255,255,0.08);">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="return_to_staff">
+          <label class="muted small">Return remarks (required)</label>
+          <textarea class="form__input" name="return_remarks" rows="3" required style="margin-bottom: var(--space);"></textarea>
+          <button type="submit" class="btn btn--secondary">Return for action</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

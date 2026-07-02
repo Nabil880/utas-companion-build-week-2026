@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}My Level Project Workspaces · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>My Level Project Workspaces</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+    </div>
+
+    <div class="card">
+      <p class="muted">Project workspaces for your assigned level will be available in a later update. Use <a href="{% url 'final_year_projects:level_proposals' %}">My Level Proposals</a> for proposal status in the meantime.</p>
+    </div>
+  </div>
+{% endblock %}

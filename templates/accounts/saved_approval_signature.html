@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My approval signature · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>My approval signature</h1>
+      <p class="muted">
+        Save your signature once for future Head of Unit and Head of Department approvals.
+      </p>
+    </div>
+
+    {% if active_signature %}
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <h2 class="h3">Current signature</h2>
+        <div style="margin: var(--space) 0; padding: var(--space); border: 1px solid var(--border); border-radius: var(--radius); background: #fff; max-width: 28rem;">
+          <img
+            src="{{ active_signature.signature_image.url }}"
+            alt="Your saved approval signature"
+            style="display: block; max-width: 100%; max-height: 8rem; object-fit: contain;"
+          />
+        </div>
+        <p class="muted small" style="margin: 0;">
+          Source: {{ active_signature.get_source_type_display }}
+          · Last updated: {{ active_signature.updated_at|date:"Y-m-d H:i" }}
+          {% if active_signature.last_used_at %}
+            · Last used: {{ active_signature.last_used_at|date:"Y-m-d H:i" }}
+          {% endif %}
+        </p>
+      </section>
+
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <h2 class="h3">Replace signature</h2>
+        <p class="muted small">Upload a new image or draw a replacement. The previous signature is kept for historical records.</p>
+        {% include "partials/signature_capture_form.html" with form_id="replace-sig-form" canvas_id="replace-sig-canvas" clear_id="replace-sig-clear" data_input_id="replace-sig-data" file_input_id="replace-sig-file" action_value="replace" submit_label="Replace signature" %}
+      </section>
+
+      <section class="card">
+        <h2 class="h3">Deactivate signature</h2>
+        <p class="muted small">Remove your active saved signature. You can add a new one at any time.</p>
+        <form method="post" class="form" style="margin-top: var(--space);">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="deactivate" />
+          <button type="submit" class="btn btn--ghost">Deactivate signature</button>
+        </form>
+      </section>
+    {% else %}
+      <section class="card">
+        <p class="muted" style="margin-top: 0;">
+          Add your saved approval signature to use it in future HoU/HoD approvals.
+        </p>
+        {% include "partials/signature_capture_form.html" with form_id="save-sig-form" canvas_id="save-sig-canvas" clear_id="save-sig-clear" data_input_id="save-sig-data" file_input_id="save-sig-file" action_value="save" submit_label="Save approval signature" %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 from apps.catalog.models import AcademicTermSequence
@@ -36,20 +37,21 @@ class TemplateBatchDuplicateProtectionTests(TestCase):
             department=DEPT_EAT,
             unit=UNIT_CE,
         )
+        # Use high IDs so setUpTestData does not collide with catalog migration seed rows.
         cls.term1 = AcademicTermSequence.objects.create(
             term_label="AY2026 Term 1",
             year=2099,
             term_code=AcademicTermSequence.TERM_SPRING,
-            semester_number=101,
-            sort_order=101,
+            semester_number=9001,
+            sort_order=9001,
             is_active=True,
         )
         cls.term2 = AcademicTermSequence.objects.create(
             term_label="AY2026 Term 2",
             year=2100,
             term_code=AcademicTermSequence.TERM_FALL,
-            semester_number=102,
-            sort_order=102,
+            semester_number=9002,
+            sort_order=9002,
             is_active=True,
         )
         cls.tmpl = am.OperationsTaskTemplate.objects.create(
@@ -58,6 +60,7 @@ class TemplateBatchDuplicateProtectionTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             target_unit="",
+            target_branch=UtasBranch.MUSCAT,
             priority=am.OperationsTask.PRIORITY_MEDIUM,
             default_requires_acknowledgement=False,
             is_active=True,

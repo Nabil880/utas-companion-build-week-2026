@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Final Year Projects · UTAS Companion{% endblock %}
+{% block content %}
+  <style>
+    .fyp-cycle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+    @media (max-width: 900px) {
+      .fyp-cycle-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .fyp-cycle-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-cycle-card {
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-height: 0;
+    }
+    .fyp-cycle-card h3 {
+      margin: 0;
+      font-size: 1.05rem;
+      line-height: 1.3;
+    }
+    .fyp-cycle-card__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: auto;
+      padding-top: 0.35rem;
+    }
+  </style>
+  <div class="page">
+    <div class="page__header" style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+      <div>
+        <h1>Final Year Projects</h1>
+        <p class="muted">Open an FYP cycle for your unit and branch.</p>
+      </div>
+      {% if can_create_cycle %}
+        <a class="btn btn--primary" href="{% url 'final_year_projects:cycle_create' %}">Create New Cycle</a>
+      {% endif %}
+    </div>
+
+    {% if pending_task_count %}
+      <p style="margin-bottom: var(--space-md);">
+        <a class="btn btn--small" href="{% url 'final_year_projects:pending_tasks' %}">Pending FYP Tasks ({{ pending_task_count }})</a>
+      </p>
+    {% endif %}
+
+    {% if can_browse_previous_projects %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Previous Completed FYP Projects</h2></div>
+      <p class="muted small" style="margin:0 0 var(--space-md);">Browse completed FYP projects from recent semesters.</p>
+      <a class="btn" href="{{ previous_projects_url }}">Open previous projects bank</a>
+    </div>
+    {% endif %}
+
+    {% if cycle_rows %}
+      <div class="fyp-cycle-grid">
+        {% for row in cycle_rows %}
+          <div class="card fyp-cycle-card">
+            <h3>{{ row.cycle.display_name }}</h3>
+            <p class="muted small" style="margin:0;">{{ row.cycle.unit }} · {{ row.cycle.get_branch_display }}</p>
+            <p class="muted small" style="margin:0;">{{ row.specialization_count }} specialization{{ row.specialization_count|pluralize }}</p>
+            {% if row.show_status %}
+            <p style="margin:0;"><span class="badge badge--{{ row.status_badge }}">{{ row.status_label }}</span></p>
+            {% endif %}
+            <div class="fyp-cycle-card__actions">
+              <a class="btn btn--small {% if not row.read_only %}btn--primary{% endif %}" href="{{ row.open_url }}">Open Cycle</a>
+              {% if row.can_delete %}
+                <a class="btn btn--small" href="{% url 'final_year_projects:cycle_delete' row.cycle.pk %}">Delete</a>
+              {% elif row.can_archive %}
+                <a class="btn btn--small" href="{% url 'final_year_projects:cycle_archive' row.cycle.pk %}">Archive</a>
+              {% endif %}
+              {% if row.can_purge %}
+                <a class="btn btn--small btn--danger" href="{% url 'final_year_projects:cycle_purge' row.cycle.pk %}">Purge test cycle</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">
+        <p class="muted">
+          {% if empty_message %}
+            {{ empty_message }}
+          {% else %}
+            No FYP cycles are available for your account yet.
+          {% endif %}
+        </p>
+        {% if can_create_cycle %}
+          <p style="margin-top: var(--space-md);">
+            <a class="btn btn--primary" href="{% url 'final_year_projects:cycle_create' %}">Create New Cycle</a>
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

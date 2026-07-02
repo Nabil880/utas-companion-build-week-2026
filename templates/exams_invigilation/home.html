@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Exams & Invigilation Duties · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Exams & Invigilation Duties</h1>
+      <p class="muted">View final exam invigilation schedules and your assigned duties for published cycles.</p>
+    </div>
+
+    <div class="grid">
+      {% if has_my_duties %}
+      <div class="card">
+        <div class="card__head"><h2>My Invigilation Duties</h2></div>
+        <p class="muted">See your upcoming invigilation duties sorted by date and time.</p>
+        <a class="btn btn--primary" href="{% url 'exams_invigilation:my_duties' %}">Open My Invigilation Duties</a>
+      </div>
+      {% endif %}
+
+      {% if can_manage_cycles %}
+      <div class="card">
+        <div class="card__head"><h2>Manage cycles</h2></div>
+        <p class="muted">Create a cycle, upload the official PDF, review extraction, and publish duties.</p>
+        <a class="btn btn--primary" href="{% url 'exams_invigilation:cycle_list' %}">Manage invigilation cycles</a>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Saved staff-name corrections</h2></div>
+        <p class="muted">Review, disable, or re-enable saved PDF-name mappings used across invigilation cycles.</p>
+        <a class="btn" href="{% url 'exams_invigilation:staff_alias_list' %}">Manage saved staff-name corrections</a>
+      </div>
+      {% endif %}
+
+      {% if can_manage_contact_settings %}
+      <div class="card">
+        <div class="card__head"><h2>Exam contact settings</h2></div>
+        <p class="muted">Maintain clinic, emergency, and exam office contact numbers for exam forms.</p>
+        <a class="btn btn--primary" href="{% url 'exams_invigilation:exam_contact_settings_list' %}">Manage exam contact settings</a>
+      </div>
+      {% endif %}
+
+      <div class="card">
+        <div class="card__head"><h2>Published cycles</h2></div>
+        {% if published_cycles %}
+          <ul class="list">
+            {% for cycle in published_cycles %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ cycle.display_title }}</div>
+                <div class="muted small">{{ cycle.unit }} · {{ cycle.get_branch_display }}</div>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <a class="btn" href="{% url 'exams_invigilation:duties_by_datetime' cycle.pk %}">By date & time</a>
+                <a class="btn" href="{% url 'exams_invigilation:duties_by_staff' cycle.pk %}">By staff</a>
+                <a class="btn" href="{% url 'exams_invigilation:duties_by_course' cycle.pk %}">By course</a>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">No published invigilation cycles are available for your unit yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

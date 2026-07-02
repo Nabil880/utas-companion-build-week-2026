@@ -18,10 +18,16 @@
       </a>
     </p>
 
-    <div class="card" style="margin-top: var(--space-lg);">
-      <div class="card__head">
-        <h2>Scheme</h2>
-      </div>
+    <details class="card" style="margin-top: var(--space-lg);">
+      <summary style="cursor:pointer; list-style:none;">
+        <div class="card__head" style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+          <div style="display:flex; align-items:center; gap:0.65rem; min-width:0;">
+            <span aria-hidden="true" style="font-size:1rem; color:var(--muted, #6b7280);">▸</span>
+            <h2 style="margin:0;">Marking scheme</h2>
+          </div>
+          <span class="muted small" style="white-space:nowrap;">Expand / collapse</span>
+        </div>
+      </summary>
       {% if not lab_cfg.lab_enabled %}
         <p class="muted">Lab is disabled for this course type. There are no lab marks to enter.</p>
       {% else %}
@@ -65,13 +71,19 @@
           </div>
         </div>
       {% endif %}
-    </div>
+    </details>
 
     {% if lab_cfg.lab_enabled %}
     <div class="card" style="margin-top: var(--space-lg);">
       <div class="card__head">
         <h2 style="margin:0; white-space:nowrap;">Lab marks entry</h2>
       </div>
+      <p class="muted small" style="margin:0 0 var(--space-md) 0;">
+        {% if lab_cfg.activity.enabled %}Activity marks: Out of {{ lab_cfg.activity.weight }} · {% endif %}
+        {% if lab_cfg.mid.enabled %}Lab mid assessment: Out of {{ lab_cfg.mid.weight }} · {% endif %}
+        {% if lab_cfg.final.enabled %}Lab final assessment: Out of {{ lab_cfg.final.weight }} · {% endif %}
+        Lab total: {{ lab_cfg.lab_total_weight }}%
+      </p>
       {% if active_lab_entry_request %}
         <div class="card card--accent2" style="margin:0 0 var(--space-lg) 0; padding:0.9rem 1rem;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
@@ -98,10 +110,14 @@
           </div>
         </div>
       {% endif %}
+      {% if section_scoped %}
+        <p class="muted small" style="margin:0 0 var(--space-md) 0;">You can enter marks for your assigned section(s).{% if section_status_note %} {{ section_status_note }}{% endif %}</p>
+      {% endif %}
       <form method="post" id="lab-marks-form">
         {% csrf_token %}
         {% if lab_cfg.activity.enabled %}
           <input type="hidden" name="activity_count" id="id_activity_count" value="{{ lab_cfg.activity.count }}">
+          {% if can_send_lab_entry_request %}
           <div class="card card--accent" style="margin:0 0 var(--space-lg) 0; padding:0.9rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #dbeafe 12%);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
               <div>
@@ -116,6 +132,7 @@
               </div>
             </div>
           </div>
+          {% endif %}
         {% endif %}
         <div style="display:flex; flex-direction:column; gap: var(--space-lg);">
           {% for row in rows %}
@@ -136,7 +153,12 @@
                 {% for cell in row.activity_cells %}
                   <div data-activity-col="{{ cell.activity_no }}" class="card" style="margin:0; padding:0.75rem; min-width: 140px; flex: 1 1 140px;{% if cell.activity_no > lab_cfg.activity.count %} display:none;{% endif %}">
                     <label for="{{ cell.input_name }}" class="muted small" style="display:block; text-transform:uppercase; letter-spacing:0.04em;">Act {{ cell.activity_no }}</label>
+                    <div class="muted small" style="margin-top:0.15rem;">Out of {{ lab_cfg.activity.weight }}</div>
+                    {% if cell.editable %}
                     <input id="{{ cell.input_name }}" type="text" name="{{ cell.input_name }}" class="form__input{% if cell.mark_warning %} final-results-mark--attention{% endif %}" style="width:100%; margin-top:0.4rem;" value="{{ cell.value }}" placeholder="—" />
+                    {% else %}
+                    <span class="muted" style="display:block; margin-top:0.4rem;">{{ cell.value|default:"—" }}</span>
+                    {% endif %}
                     {% if cell.error %}<div class="muted small" style="color:#b91c1c; margin-top:0.35rem;">{{ cell.error }}</div>{% endif %}
                   </div>
                 {% endfor %}
@@ -146,7 +168,12 @@
                     <label for="{{ cell.input_name }}" class="muted small" style="display:block; text-transform:uppercase; letter-spacing:0.04em;">
                       {% if cell.kind == "mid" %}Lab Mid{% elif cell.kind == "final" %}Final assessment{% else %}Assessment{% endif %}
                     </label>
+                    <div class="muted small" style="margin-top:0.15rem;">Out of {% if cell.kind == "mid" %}{{ lab_cfg.mid.weight }}{% elif cell.kind == "final" %}{{ lab_cfg.final.weight }}{% endif %}</div>
+                    {% if cell.editable %}
                     <input id="{{ cell.input_name }}" type="text" name="{{ cell.input_name }}" class="form__input{% if cell.mark_warning %} final-results-mark--attention{% endif %}" style="width:100%; margin-top:0.4rem;" value="{{ cell.value }}" placeholder="—" />
+                    {% else %}
+                    <span class="muted" style="display:block; margin-top:0.4rem;">{{ cell.value|default:"—" }}</span>
+                    {% endif %}
                     {% if cell.error %}<div class="muted small" style="color:#b91c1c; margin-top:0.35rem;">{{ cell.error }}</div>{% endif %}
                   </div>
                 {% endfor %}

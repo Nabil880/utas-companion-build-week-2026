@@ -15,6 +15,11 @@
       {% if category_entry.helper_text %}
         <p class="muted small" style="margin-top: 0.5rem;">{{ category_entry.helper_text }}</p>
       {% endif %}
+      {% if creator_branch_hint and not is_edit %}
+        <p class="muted small" style="margin-top: 0.5rem;">Branch: <strong>{{ creator_branch_hint }}</strong> (from your staff profile)</p>
+      {% elif is_edit and certificate_request.branch_snapshot %}
+        <p class="muted small" style="margin-top: 0.5rem;">Branch: <strong>{{ certificate_request.get_branch_snapshot_display }}</strong></p>
+      {% endif %}
       {% if not locked_category_flow %}
         <p class="muted">Provide details and at least one recipient before submitting for Head of Unit review.</p>
       {% endif %}

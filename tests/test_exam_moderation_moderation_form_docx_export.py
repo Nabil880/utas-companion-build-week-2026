@@ -14,7 +14,9 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from apps.artifacts.models import Artifact
+from apps.exam_moderation.moderation_form_docx import build_moderation_form_docx_context
 from apps.exam_moderation.models import ExamModerationRequest
+from apps.exam_moderation.tos_docx import build_tos_docx_context
 
 User = get_user_model()
 
@@ -150,13 +152,14 @@ class ModerationFormDocxExportTests(TestCase):
             r = self.client.get(self._url(req.pk))
         self.assertEqual(r.status_code, 404)
 
-    def test_list_page_shows_button_for_owner_completed(self):
+    def test_list_page_shows_completed_request_for_owner(self):
         req = _completed_request(self.owner, self.pc, self.moderator)
         self.client.login(username="mf_owner", password="pw-mf-o")
         r = self.client.get(reverse("exam_moderation_list"))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Download Moderation Form (DOCX)")
-        self.assertContains(r, self._url(req.pk))
+        self.assertContains(r, "EXP101")
+        self.assertContains(r, "Moderation approved")
+        self.assertContains(r, reverse("exam_moderation_edit", args=[req.pk]))
 
     def test_review_page_shows_button_for_pc_completed(self):
         req = _completed_request(self.owner, self.pc, self.moderator)
@@ -165,3 +168,27 @@ class ModerationFormDocxExportTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Download Moderation Form (DOCX)")
         self.assertContains(r, self._url(req.pk))
+
+    def test_moderation_form_context_includes_footer_fields(self):
+        req = _completed_request(self.owner, self.pc, self.moderator)
+        text, _images = build_moderation_form_docx_context(req)
+        for key in (
+            "footer_document_code",
+            "footer_full_text",
+            "footer_report_code",
+            "footer_course_code",
+        ):
+            self.assertIn(key, text)
+            self.assertTrue(text[key])
+        self.assertEqual(text["footer_report_code"], "EMF")
+        self.assertEqual(text["footer_course_code"], "EXP101")
+
+    def test_tos_context_includes_footer_fields(self):
+        req = _completed_request(self.owner, self.pc, self.moderator)
+        req.tos_snapshot = {"rows": [], "cognitiveSummary": {}}
+        req.save(update_fields=["tos_snapshot"])
+        text, _images = build_tos_docx_context(req)
+        self.assertEqual(text["footer_report_code"], "TOS")
+        self.assertEqual(text["footer_course_code"], "EXP101")
+        self.assertIn("footer_document_code", text)
+        self.assertIn("footer_full_text", text)

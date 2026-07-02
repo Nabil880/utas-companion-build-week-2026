@@ -1,0 +1,9 @@
+{
+  "dashboard": {
+    "description": "Login page and baseline dashboard smoke.",
+    "tests": [
+      "tests/00-login.spec.ts",
+      "tests/10-dashboard.spec.ts"
+    ]
+  }
+}

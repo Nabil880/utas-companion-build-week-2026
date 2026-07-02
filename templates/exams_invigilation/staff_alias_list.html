@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Saved staff-name corrections · Exams & Invigilation Duties{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Saved staff-name corrections</h1>
+      <p class="muted">Saved PDF-name → staff profile mappings used across invigilation cycles in your unit and branch.</p>
+      <p class="muted small">These corrections help the system recognize staff names that appear differently in official PDFs.</p>
+      <p class="muted">
+        <a href="{% url 'exams_invigilation:home' %}">Module home</a>
+        · <a href="{% url 'exams_invigilation:cycle_list' %}">Manage cycles</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+        <span class="muted small">Filter:</span>
+        <a class="btn{% if not status_filter %} btn--primary{% endif %}" href="{% url 'exams_invigilation:staff_alias_list' %}">All</a>
+        <a class="btn{% if status_filter == 'ACTIVE' %} btn--primary{% endif %}" href="{% url 'exams_invigilation:staff_alias_list' %}?status=ACTIVE">Active</a>
+        <a class="btn{% if status_filter == 'DISABLED' %} btn--primary{% endif %}" href="{% url 'exams_invigilation:staff_alias_list' %}?status=DISABLED">Disabled</a>
+        <a class="btn{% if status_filter == 'CONFLICTED' %} btn--primary{% endif %}" href="{% url 'exams_invigilation:staff_alias_list' %}?status=CONFLICTED">Conflicted</a>
+      </div>
+    </div>
+
+    <div class="card">
+      {% if aliases %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Raw name</th>
+              <th>Normalized</th>
+              <th>Staff profile</th>
+              <th>Scope</th>
+              <th>Source</th>
+              <th>Status</th>
+              <th>Last used</th>
+              <th>Created by</th>
+              <th>Source cycle</th>
+              <th>Notes</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for alias in aliases %}
+            <tr>
+              <td>{{ alias.raw_name }}</td>
+              <td class="small muted">{{ alias.normalized_name }}</td>
+              <td>{{ alias.staff_profile.name }}</td>
+              <td class="small">{{ alias.unit|default:"—" }} · {{ alias.branch|default:"—" }}</td>
+              <td class="small">{{ alias.get_source_display }}</td>
+              <td>
+                <span class="badge {% if alias.status == 'ACTIVE' %}badge--approved{% elif alias.status == 'CONFLICTED' %}badge--todo{% else %}badge--draft{% endif %}">
+                  {{ alias.get_status_display }}
+                </span>
+              </td>
+              <td class="small">{% if alias.last_used_at %}{{ alias.last_used_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+              <td class="small">{% if alias.created_by %}{{ alias.created_by.get_full_name|default:alias.created_by.username }}{% else %}—{% endif %}</td>
+              <td class="small">
+                {% if alias.source_cycle %}
+                  <a href="{% url 'exams_invigilation:cycle_detail' alias.source_cycle.pk %}">{{ alias.source_cycle.display_title }}</a>
+                {% else %}—{% endif %}
+              </td>
+              <td class="small">{{ alias.notes|default:"—"|truncatechars:80 }}</td>
+              <td>
+                {% if alias.status == 'ACTIVE' %}
+                <form method="post" action="{% url 'exams_invigilation:staff_alias_disable' alias.pk %}" style="margin-bottom:0.35rem;">
+                  {% csrf_token %}
+                  <input type="text" name="notes" class="form__input" placeholder="Optional note">
+                  <button type="submit" class="btn" style="margin-top:0.25rem;">Disable</button>
+                </form>
+                {% elif alias.status == 'CONFLICTED' %}
+                <form method="post" action="{% url 'exams_invigilation:staff_alias_resolve_conflicted' alias.pk %}" style="margin-bottom:0.35rem;">
+                  {% csrf_token %}
+                  <input type="text" name="notes" class="form__input" placeholder="Review note (optional)">
+                  <button type="submit" class="btn" style="margin-top:0.25rem;">Mark reviewed / disable</button>
+                </form>
+                {% elif alias.status == 'DISABLED' %}
+                <form method="post" action="{% url 'exams_invigilation:staff_alias_enable' alias.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn--primary">Re-enable</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{% url 'exams_invigilation:staff_alias_update_notes' alias.pk %}" style="margin-top:0.35rem;">
+                  {% csrf_token %}
+                  <input type="text" name="notes" class="form__input" value="{{ alias.notes }}" placeholder="Notes">
+                  <button type="submit" class="btn" style="margin-top:0.25rem;">Save notes</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No saved staff-name corrections found for your scope{% if status_filter %} with status {{ status_filter }}{% endif %}.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

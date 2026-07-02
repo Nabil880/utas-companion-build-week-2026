@@ -15,16 +15,24 @@ from apps.final_results.calculations import (
 )
 from apps.final_results.reporting import build_merged_report_context
 from apps.final_results.services import ensure_assessment_scheme
+from apps.final_results.student_marks_list_docx import (
+    build_student_marks_list_docx_dataset,
+    render_student_marks_list_docx,
+    student_marks_list_docx_filename,
+)
 
 
 THEORY_MARKS_ENTRY_EXPORT_KIND = "theory_marks_entry"
 MERGED_REPORT_EXPORT_KIND = "merged_report"
+STUDENT_MARKS_LIST_EXPORT_KIND = "student_marks_list"
 
 EXPORT_FORMAT_CSV = "csv"
 EXPORT_FORMAT_HTML = "html"
+EXPORT_FORMAT_DOCX = "docx"
 
 ARTIFACT_TYPE_THEORY_MARKS_ENTRY_CSV = "FINAL_RESULTS_THEORY_MARKS_ENTRY_CSV"
 ARTIFACT_TYPE_MERGED_REPORT_HTML = "FINAL_RESULTS_MERGED_REPORT_HTML"
+ARTIFACT_TYPE_STUDENT_MARKS_LIST_DOCX = "FINAL_RESULTS_STUDENT_MARKS_LIST_DOCX"
 
 
 @dataclass(frozen=True)
@@ -158,4 +166,16 @@ def build_merged_report_export(offering) -> FinalResultsExport:
         content_type="text/html; charset=utf-8",
         artifact_type=ARTIFACT_TYPE_MERGED_REPORT_HTML,
         body=html.encode("utf-8"),
+    )
+
+
+def build_student_marks_list_export(offering) -> FinalResultsExport:
+    dataset = build_student_marks_list_docx_dataset(offering)
+    body = render_student_marks_list_docx(dataset)
+    return FinalResultsExport(
+        kind=STUDENT_MARKS_LIST_EXPORT_KIND,
+        filename=student_marks_list_docx_filename(offering),
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        artifact_type=ARTIFACT_TYPE_STUDENT_MARKS_LIST_DOCX,
+        body=body,
     )

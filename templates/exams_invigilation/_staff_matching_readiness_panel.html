@@ -1,0 +1,57 @@
+{% if publish_readiness %}
+<div class="card" style="margin-bottom: var(--space-lg);">
+  <div class="card__head"><h2>Staff name matching</h2></div>
+  <p class="muted small" style="margin-bottom: var(--space-sm);">
+    <strong>{{ publish_readiness.operational_readiness_label }}</strong>
+  </p>
+  <ul class="muted small" style="margin-bottom: var(--space-sm); padding-left:1.25rem;">
+    <li>Staff recognized: {{ publish_readiness.staff_recognized_count }}</li>
+    <li>New or unresolved staff: {{ publish_readiness.new_or_unresolved_count }}</li>
+    <li>Fragment rows suppressed: {{ publish_readiness.fragments_suppressed_count }}</li>
+    {% if publish_readiness.parsed_duties_needing_profile_count %}
+    <li>Parsed duties needing staff profile: {{ publish_readiness.parsed_duties_needing_profile_count }}</li>
+    {% endif %}
+    <li>Conflicted corrections: {{ publish_readiness.conflicted_corrections_count }}</li>
+    {% if publish_readiness.blocking_issue_count %}
+    <li>Parser blocking issues: {{ publish_readiness.blocking_issue_count }}</li>
+    {% endif %}
+  </ul>
+  <p class="muted small" style="margin-bottom: var(--space-sm);">
+    Saved staff-name corrections are applied automatically after extraction.
+    These corrections help the system recognize staff names that appear differently in official PDFs.
+  </p>
+  {% if show_apply_aliases %}
+  <details style="margin-top: var(--space-sm);">
+    <summary class="small muted" style="cursor:pointer;">Repair / admin actions</summary>
+    <form method="post" action="{% url 'exams_invigilation:staff_matching_apply_aliases' cycle.pk %}" style="margin-top: var(--space-sm);">
+      {% csrf_token %}
+      <button type="submit" class="btn">Re-apply saved staff-name corrections</button>
+      <p class="muted small" style="margin-top:0.35rem; margin-bottom:0;">
+        Use only if saved corrections were added after extraction and need to be replayed.
+      </p>
+    </form>
+  </details>
+  {% endif %}
+  <details style="margin-top: var(--space-sm);">
+    <summary class="small muted" style="cursor:pointer;">Technical details</summary>
+    <ul class="muted small" style="columns: 2; column-gap: var(--space-lg); margin-top: var(--space-sm); margin-bottom:0;">
+      <li>Unique raw staff names: {{ publish_readiness.unique_raw_names_count }}</li>
+      <li>Auto matched (parse-time): {{ publish_readiness.auto_matched_count }}</li>
+      <li>Saved-mapping matched assignments: {{ publish_readiness.alias_matched_count }}</li>
+      <li>Manual confirmed: {{ publish_readiness.confirmed_manual_count }}</li>
+      <li>Bulk confirmed: {{ publish_readiness.bulk_confirmed_count }}</li>
+      <li>Unmatched assignments: {{ publish_readiness.unmatched_count }}</li>
+      <li>Ambiguous names: {{ publish_readiness.ambiguous_count }}</li>
+      <li>Saved corrections available (scope): {{ publish_readiness.aliases_available_count }}</li>
+      <li>Saved corrections applied to cycle: {{ publish_readiness.aliases_applied_to_cycle_count }}</li>
+      <li>High-confidence bulk-ready: {{ publish_readiness.bulk_ready_count }}</li>
+      <li>Remaining unresolved names: {{ publish_readiness.remaining_unresolved_count }}</li>
+      <li>Left unresolved (by choice): {{ publish_readiness.left_unresolved_count }}</li>
+      <li>Parser blocking issues: {{ publish_readiness.blocking_issue_count }}</li>
+    </ul>
+  </details>
+  {% if publish_readiness.publish_warning %}
+  <p class="muted small" style="margin-top: var(--space-sm); margin-bottom:0;">{{ publish_readiness.publish_warning }}</p>
+  {% endif %}
+</div>
+{% endif %}

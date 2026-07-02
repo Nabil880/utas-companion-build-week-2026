@@ -16,9 +16,6 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="create_committee">
 
-        <label for="committee-name">Committee name</label>
-        <input class="form__input" id="committee-name" type="text" name="committee_name" required>
-
         {% if manager_scope.mode == "ALL" %}
           {{ committee_org|json_script:"committee-org-data" }}
           <script>
@@ -27,6 +24,7 @@
                 const el = document.getElementById("committee-org-data");
                 const org = el ? JSON.parse(el.textContent) : { unitsByBranch: {}, deptsByBranch: {}, allDepartments: [] };
                 return {
+                  creationMode: "definition",
                   scopeLevel: "",
                   branch: "",
                   unit: "",
@@ -66,6 +64,33 @@
           </script>
 
           <div x-data="committeeAddForm()">
+          <fieldset style="border:0;padding:0;margin:0 0 var(--space);">
+            <legend class="muted small">Creation mode</legend>
+            <label class="form__check">
+              <input type="radio" name="creation_mode" value="definition" x-model="creationMode">
+              From catalog
+            </label>
+            <label class="form__check">
+              <input type="radio" name="creation_mode" value="custom" x-model="creationMode">
+              Custom committee name
+            </label>
+          </fieldset>
+
+          <div x-show="creationMode === 'definition'">
+            <label for="committee-definition">Committee (catalog)</label>
+            <select class="form__select" id="committee-definition" name="committee_definition_id" :required="creationMode === 'definition'">
+              <option value="">— Select —</option>
+              {% for definition in committee_definitions %}
+                <option value="{{ definition.id }}">{{ definition.display_name }} · {{ definition.get_definition_kind_display }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div x-show="creationMode === 'custom'" x-cloak>
+            <label for="committee-name">Custom committee name</label>
+            <input class="form__input" id="committee-name" type="text" name="committee_name" :required="creationMode === 'custom'">
+          </div>
+
           <label for="committee-scope">Scope level</label>
           <select
             class="form__select"
@@ -130,10 +155,20 @@
             </p>
           </div>
           </div>
-        {% elif manager_scope.mode == "UNIT" %}
-          <p class="muted">New committees you create here are unit-level for {{ manager_scope.unit }}{% if manager_scope.branch %} · {{ manager_scope.branch }}{% endif %}.</p>
-        {% elif manager_scope.mode == "DEPARTMENT" %}
-          <p class="muted">New committees you create here are department-level for {{ manager_scope.department }}{% if manager_scope.branch %} · {{ manager_scope.branch }}{% endif %}.</p>
+        {% else %}
+          <label for="committee-definition">Committee (catalog)</label>
+          <select class="form__select" id="committee-definition" name="committee_definition_id" required>
+            <option value="">— Select —</option>
+            {% for definition in committee_definitions %}
+              <option value="{{ definition.id }}">{{ definition.display_name }}{% if definition.definition_kind != "COMMITTEE" %} · {{ definition.get_definition_kind_display }}{% endif %}</option>
+            {% endfor %}
+          </select>
+
+          {% if manager_scope.mode == "UNIT" %}
+            <p class="muted">New committees you create here are unit-level for {{ manager_scope.unit }}{% if manager_scope.branch %} · {{ manager_scope.branch }}{% endif %}.</p>
+          {% elif manager_scope.mode == "DEPARTMENT" %}
+            <p class="muted">New committees you create here are department-level for {{ manager_scope.department }}{% if manager_scope.branch %} · {{ manager_scope.branch }}{% endif %}.</p>
+          {% endif %}
         {% endif %}
 
         <button type="submit" class="btn btn--primary">Add committee</button>
@@ -145,12 +180,20 @@
         <section class="card card--accent">
           <div class="card__head">
             <h2>{{ committee.name }}</h2>
+            {% if committee.definition %}
+              <span class="badge badge--approved" title="{{ committee.definition.key }}">{{ committee.definition.display_name }}</span>
+            {% else %}
+              <span class="badge badge--draft">Legacy / custom</span>
+            {% endif %}
           </div>
           <p class="muted small" style="margin-top:0;">
             {{ committee.get_scope_level_display }}
             {% if committee.branch %} · {{ committee.branch }}{% endif %}
             {% if committee.unit %} · {{ committee.unit }}{% endif %}
             {% if committee.department %} · {{ committee.department }}{% endif %}
+            {% if committee.definition %}
+              · {{ committee.definition.key }}
+            {% endif %}
           </p>
 
           {% if committee.memberships.all %}

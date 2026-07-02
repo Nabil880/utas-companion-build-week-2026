@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Assessment Task Plans · {{ cycle.display_name }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Assessment Task Plans</h1>
+      <p class="muted">{{ cycle.display_name }} · {{ cycle.unit }} · {{ cycle.get_branch_display }}</p>
+      <p class="muted"><a href="{{ home_url }}">{{ cycle.display_name }}</a> · <a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+    </div>
+
+    <div class="card">
+      {% if rows %}
+        <ul class="list">
+          {% for row in rows %}
+            <li class="list__row" style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+              <div>
+                <div class="list__title">{{ row.template.specialization }}</div>
+                <div class="muted small">Status: {{ row.status_label }}</div>
+              </div>
+              <a class="btn btn--primary" href="{{ row.url }}">Open assessment task plan</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No specialization assessment task plans are visible in your scope.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

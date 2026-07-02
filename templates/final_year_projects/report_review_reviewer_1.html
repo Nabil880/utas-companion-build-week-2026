@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+        · <a href="{{ detail_url }}">Report review</a>
+      </p>
+    </div>
+
+    {% if ai_result and ai_result.status == "COMPLETED" %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>AI advisory guidance</h2></div>
+      <p class="muted small" style="margin:0;">{{ ai_result.summary }}</p>
+      {% if ai_result.chapter_section_feedback %}
+      <p style="margin:0.75rem 0 0;"><strong>Chapter section</strong></p>
+      <p class="muted small" style="margin:0;">{{ ai_result.chapter_section_feedback }}</p>
+      {% endif %}
+      {% if ai_result.spelling_feedback %}
+      <p style="margin:0.75rem 0 0;"><strong>Spelling</strong></p>
+      <p class="muted small" style="margin:0;">{{ ai_result.spelling_feedback }}</p>
+      {% endif %}
+      {% if ai_result.structure_formatting_feedback %}
+      <p style="margin:0.75rem 0 0;"><strong>Structure and formatting</strong></p>
+      <p class="muted small" style="margin:0;">{{ ai_result.structure_formatting_feedback }}</p>
+      {% endif %}
+      {% if ai_result.citations_references_feedback %}
+      <p style="margin:0.75rem 0 0;"><strong>Citations and references</strong></p>
+      <p class="muted small" style="margin:0;">{{ ai_result.citations_references_feedback }}</p>
+      {% endif %}
+      {% if ai_result.suggested_reviewer_comments %}
+      <p style="margin:0.75rem 0 0;"><strong>Suggested reviewer comments (advisory)</strong></p>
+      <p class="muted small" style="margin:0;">{{ ai_result.suggested_reviewer_comments }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if criteria %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Chapter section criteria</h2></div>
+      <ol class="list" style="margin:0; padding-left: 1.25rem;">
+        {% for item in criteria %}
+        <li class="muted small" style="margin-bottom:0.35rem;"><strong>{{ item.title }}</strong>{% if item.description %} — {{ item.description }}{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if mark_rows %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th><th>Student Name</th>
+              <th>Chapter Section / 8</th><th>Spelling / 2</th>
+              <th>Structure &amp; Formatting / 3</th><th>Citations &amp; References / 2</th>
+              <th>Total / 15</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in mark_rows %}
+            <tr>
+              <td>{{ row.student_id_snapshot }}</td>
+              <td>{{ row.student_name_snapshot }}</td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="8" name="student_{{ row.proposal_student_id }}_chapter_section_mark" value="{{ row.reviewer_1_chapter_section_mark|default_if_none:row.ai_suggested_chapter_section_mark|default_if_none:'' }}" />
+                {% if row.ai_suggested_chapter_section_mark is not None %}<div class="muted small">AI: {{ row.ai_suggested_chapter_section_mark }}</div>{% endif %}
+              </td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="2" name="student_{{ row.proposal_student_id }}_spelling_mark" value="{{ row.reviewer_1_spelling_mark|default_if_none:row.ai_suggested_spelling_mark|default_if_none:'' }}" />
+                {% if row.ai_suggested_spelling_mark is not None %}<div class="muted small">AI: {{ row.ai_suggested_spelling_mark }}</div>{% endif %}
+              </td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="3" name="student_{{ row.proposal_student_id }}_structure_formatting_mark" value="{{ row.reviewer_1_structure_formatting_mark|default_if_none:row.ai_suggested_structure_formatting_mark|default_if_none:'' }}" />
+                {% if row.ai_suggested_structure_formatting_mark is not None %}<div class="muted small">AI: {{ row.ai_suggested_structure_formatting_mark }}</div>{% endif %}
+              </td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="2" name="student_{{ row.proposal_student_id }}_citations_references_mark" value="{{ row.reviewer_1_citations_references_mark|default_if_none:row.ai_suggested_citations_references_mark|default_if_none:'' }}" />
+                {% if row.ai_suggested_citations_references_mark is not None %}<div class="muted small">AI: {{ row.ai_suggested_citations_references_mark }}</div>{% endif %}
+              </td>
+              <td>{{ row.reviewer_1_total_mark|default:row.ai_suggested_total_mark|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="muted small">Assign students to this project before entering Reviewer 1 marks.</p>
+        {% endif %}
+
+        <div style="margin-top: var(--space-md);">
+          <label for="reviewer_1_comments">Reviewer 1 comments</label>
+          <textarea class="form__input" id="reviewer_1_comments" name="reviewer_1_comments" rows="3">{{ report_review.reviewer_1_comments }}</textarea>
+        </div>
+
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">Save draft</button>
+          <a class="btn" href="{{ detail_url }}">Cancel</a>
+        </div>
+      </form>
+
+      {% if mark_rows %}
+      <form method="post" action="{{ reviewer_1_submit_url }}" style="margin-top: var(--space-lg);">
+        {% csrf_token %}
+        <p class="muted small">Save your draft first, then submit with typed signature.</p>
+        {{ signature_form.signature_name.label_tag }}
+        {{ signature_form.signature_name }}
+        <label style="display:block; margin-top:0.5rem;">{{ signature_form.signature_confirm }} {{ signature_form.signature_confirm.label }}</label>
+        <button type="submit" class="btn" style="margin-top: var(--space-md);">Submit Reviewer 1 review</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

@@ -7,12 +7,15 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.certificates.models import (
     CertificateActionLog,
     CertificateRecipient,
     CertificateRequest,
 )
 from apps.workflows.models import AuditLog
+
+from tests.certificates_test_helpers import ensure_saved_signature
 
 User = get_user_model()
 
@@ -87,11 +90,15 @@ class CertificatesPhase2WorkflowTests(TestCase):
             department="Science & Technology",
         )
 
+        ensure_saved_signature(cls.user_hou)
+        ensure_saved_signature(cls.user_hod)
+
     def _base_req(self, **kwargs):
         defaults = dict(
             created_by=self.user_hr,
             unit_snapshot=U,
             department_snapshot=DEPT,
+            branch_snapshot=UtasBranch.MUSCAT,
             certificate_type=CertificateRequest.CertificateType.APPRECIATION,
             category=CertificateRequest.Category.GUEST_SPEAKER,
             event_name="Event",

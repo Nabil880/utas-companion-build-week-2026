@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ cycle.display_title }} · Exams & Invigilation Duties{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ cycle.display_title }}</h1>
+      <p class="muted">{{ scope_subtitle }}</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:cycle_list' %}">All cycles</a></p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; justify-content:space-between;">
+        <span class="badge badge--draft">{{ cycle.get_status_display }}</span>
+        {% if cycle.is_published %}
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <a class="btn" href="{% url 'exams_invigilation:duties_by_datetime' cycle.pk %}">By date & time</a>
+            <a class="btn" href="{% url 'exams_invigilation:duties_by_staff' cycle.pk %}">By staff</a>
+            <a class="btn" href="{% url 'exams_invigilation:duties_by_course' cycle.pk %}">By course</a>
+          </div>
+        {% endif %}
+      </div>
+      {% if cycle.published_at %}
+        <p class="muted small" style="margin-top:0.75rem; margin-bottom:0;">
+          Published {{ cycle.published_at|date:"d M Y, g:i A" }}
+          {% if cycle.published_by %} by {{ cycle.published_by.get_full_name|default:cycle.published_by.username }}{% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    {% if can_manage %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Official PDF</h2></div>
+      {% if cycle.source_pdf %}
+        <p class="muted small">Uploaded file: {{ cycle.source_pdf_original_name|default:cycle.source_pdf.name }}</p>
+        {% if cycle.source_pdf_uploaded_at %}
+          <p class="muted small">Uploaded {{ cycle.source_pdf_uploaded_at|date:"d M Y, g:i A" }}</p>
+        {% endif %}
+      {% else %}
+        <p class="muted">Upload the official final exam invigilation-duty PDF for this cycle.</p>
+      {% endif %}
+      {% if can_upload and upload_form %}
+      <form method="post" action="{% url 'exams_invigilation:cycle_upload_pdf' cycle.pk %}" enctype="multipart/form-data" class="form" style="margin-top: var(--space);">
+        {% csrf_token %}
+        {{ upload_form.source_pdf }}
+        <button type="submit" class="btn btn--primary" style="margin-top: var(--space-sm);">Upload PDF</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Extraction and publish</h2></div>
+      {% if publish_readiness %}
+      <p class="muted small" style="margin-bottom: var(--space-sm);">
+        <strong>{{ publish_readiness.operational_readiness_label }}</strong>
+        · {{ publish_readiness.staff_recognized_count }} recognized
+        · {{ publish_readiness.new_or_unresolved_count }} unresolved
+        · {{ publish_readiness.fragments_suppressed_count }} fragments suppressed
+      </p>
+      {% if publish_readiness.publish_warning and can_publish %}
+      <p class="muted small" style="margin-bottom: var(--space-sm);">{{ publish_readiness.publish_warning }}</p>
+      {% endif %}
+      {% endif %}
+      {% if latest_run %}
+        <p class="muted small">
+          Latest extraction: run {{ latest_run.run_number }} · {{ latest_run.get_status_display }}
+          · {{ latest_run.row_count }} rows · {{ latest_run.blocking_issue_count }} blocking issues
+        </p>
+        <a class="btn" href="{% url 'exams_invigilation:extraction_review' cycle.pk %}">Review extraction</a>
+        <a class="btn" href="{% url 'exams_invigilation:staff_matching_review' cycle.pk %}">Staff matching review</a>
+        <a class="btn" href="{% url 'exams_invigilation:staff_alias_list' %}">Saved staff-name corrections</a>
+        {% if latest_run %}
+        <a class="btn" href="{% url 'exams_invigilation:cycle_staff_name_correction_report' cycle.pk %}">Download staff-name correction report</a>
+        {% endif %}
+      {% else %}
+        <p class="muted">Run extraction after uploading the official PDF.</p>
+      {% endif %}
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top: var(--space);">
+        {% if can_extract %}
+        <form method="post" action="{% url 'exams_invigilation:cycle_run_extraction' cycle.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--primary">Run extraction</button>
+        </form>
+        {% endif %}
+        {% if can_confirm %}
+        <form method="post" action="{% url 'exams_invigilation:cycle_confirm_extraction' cycle.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn">Confirm extraction</button>
+        </form>
+        {% endif %}
+        {% if can_publish %}
+        <form method="post" action="{% url 'exams_invigilation:cycle_publish' cycle.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--primary">Publish cycle</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if cycle.extraction_confirmed_at %}
+        <p class="muted small" style="margin-top: var(--space-sm); margin-bottom:0;">
+          Extraction confirmed {{ cycle.extraction_confirmed_at|date:"d M Y, g:i A" }}
+        </p>
+      {% endif %}
+      {% if can_discard %}
+      <p style="margin-top: var(--space-md); margin-bottom:0;">
+        <a class="btn" href="{% url 'exams_invigilation:cycle_discard_confirm' cycle.pk %}">Discard extracted data</a>
+      </p>
+      {% endif %}
+    </div>
+
+    {% if template_report %}
+    <div class="card">
+      <div class="card__head"><h2>Swap/replacement templates</h2></div>
+      <p class="muted small">Template readiness for future swap and replacement forms. Document generation is not enabled in this phase.</p>
+      <ul class="muted small" style="margin:0; padding-left:1.25rem;">
+        {% for filename, found in template_report.files_found.items %}
+          <li>{{ filename }} — {% if found %}found{% else %}missing{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head"><h2>Cycle management</h2></div>
+      <p class="muted small" style="margin-bottom: var(--space-sm);">
+        This deletes this cycle and its extracted duties only.
+        Saved staff-name corrections and staff profiles will remain available for future cycles.
+      </p>
+      <a class="btn" href="{% url 'exams_invigilation:cycle_delete_confirm' cycle.pk %}">Delete cycle</a>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

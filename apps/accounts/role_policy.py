@@ -6,8 +6,9 @@ Visibility vs metadata:
 - StaffProfile presence answers "is this user a known staff record with org metadata (unit, specialization)?"
 
 Policy (Phase 3):
-- Audit dashboard and Django Admin menu (link): require BOTH a StaffProfile row AND an effective role
-  in the allowed set. UserRole-only users without StaffProfile are denied — they lack org context.
+- Audit dashboard: superusers always; others require StaffProfile + effective role PC / HoU / HoD / ADMIN.
+- Django Admin menu link: superusers always; others require StaffProfile + effective role PC / HoU / HoD / CHIEF_T.
+  UserRole-only users without StaffProfile are denied — they lack org context.
 - Audit log / course scoping (see audit_scope.get_allowed_course_codes_for_user): require StaffProfile;
   scope uses effective role + profile fields. No StaffProfile => empty course set.
 """
@@ -52,10 +53,12 @@ def user_may_view_audit_dashboard(user: AbstractBaseUser | None) -> bool:
 def user_may_see_admin_menu_link(user: AbstractBaseUser | None) -> bool:
     """
     Who may see the Admin link in the top menu (opens Django admin in new tab).
-    Requires StaffProfile + effective role PC, HoU, HoD, or CHIEF_T.
+    Superusers: yes. Others: StaffProfile + effective role PC, HoU, HoD, or CHIEF_T.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return False
+    if user.is_superuser:
+        return True
     if not has_staff_profile(user):
         return False
     return user_effective_role_in(

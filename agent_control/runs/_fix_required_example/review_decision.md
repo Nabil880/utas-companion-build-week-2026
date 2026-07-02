@@ -4,7 +4,7 @@
 **Decision:** `FIX REQUIRED`
 **Reviewer mode:** Rule-based only
 **Reviewer:** `RuleBasedReviewer`
-**Generated:** 2026-06-06 17:52 UTC
+**Generated:** 2026-06-06 18:20 UTC
 
 **Advisory review only.** This decision is **not** an auto-merge authority. Human judgment remains required.
 

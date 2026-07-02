@@ -7,7 +7,10 @@
         <h1 style="margin: 0;">{{ certificate_request.reference_number|default:"Certificate request" }}</h1>
         <span class="badge badge--{{ certificate_request.status|lower }}">{{ certificate_request.get_status_display }}</span>
       </div>
-      <p class="muted" style="margin-bottom: 0.75rem;">Unit (snapshot): {{ certificate_request.unit_snapshot|default:"—" }} · Department (snapshot): {{ certificate_request.department_snapshot|default:"—" }}</p>
+      <p class="muted" style="margin-bottom: 0.75rem;">
+        {% if certificate_request.branch_snapshot %}Branch: {{ certificate_request.get_branch_snapshot_display }} · {% endif %}
+        Unit (snapshot): {{ certificate_request.unit_snapshot|default:"—" }} · Department (snapshot): {{ certificate_request.department_snapshot|default:"—" }}
+      </p>
 
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: var(--space-md);">
         <a class="btn" href="{% url 'certificates:list' %}">Back to list</a>
@@ -47,7 +50,27 @@
         <p class="muted small">Approve to forward to the Head of Department, or return to the requester with remarks.</p>
         <form method="post" action="{% url 'certificates:hou_approve' certificate_request.pk %}" style="margin-bottom: var(--space-md);">
           {% csrf_token %}
-          <button class="btn btn--primary" type="submit">Approve (forward to Head of Department)</button>
+          {% if hou_has_active_saved_signature %}
+            <p class="muted small" style="margin:0 0 var(--space-md) 0;">
+              Your saved approval signature will be used for this approval.
+            </p>
+            {% if hou_active_saved_signature and hou_active_saved_signature.signature_image %}
+              <div style="margin:0 0 var(--space-md) 0; padding:var(--space); border:1px solid var(--border); border-radius:var(--radius); background:#fff; max-width:16rem;">
+                <img
+                  src="{{ hou_active_saved_signature.signature_image.url }}"
+                  alt="Saved approval signature preview"
+                  style="display:block; max-width:100%; max-height:4rem; object-fit:contain;"
+                />
+              </div>
+            {% endif %}
+            <button class="btn btn--primary" type="submit">Approve (forward to Head of Department)</button>
+          {% else %}
+            <p class="muted small" style="margin:0 0 var(--space-md) 0;">
+              Add your saved approval signature before approving certificates.
+              <a href="{% url 'saved_approval_signature' %}">My approval signature</a>
+            </p>
+            <button class="btn btn--primary" type="submit" disabled>Approve (forward to Head of Department)</button>
+          {% endif %}
         </form>
         <form method="post" action="{% url 'certificates:hou_return' certificate_request.pk %}" class="form">
           {% csrf_token %}
@@ -66,7 +89,27 @@
         <p class="muted small">Approve to complete the request, or return to the requester with remarks.</p>
         <form method="post" action="{% url 'certificates:hod_approve' certificate_request.pk %}" style="margin-bottom: var(--space-md);">
           {% csrf_token %}
-          <button class="btn btn--primary" type="submit">Approve (complete)</button>
+          {% if hod_has_active_saved_signature %}
+            <p class="muted small" style="margin:0 0 var(--space-md) 0;">
+              Your saved approval signature will be used for this approval.
+            </p>
+            {% if hod_active_saved_signature and hod_active_saved_signature.signature_image %}
+              <div style="margin:0 0 var(--space-md) 0; padding:var(--space); border:1px solid var(--border); border-radius:var(--radius); background:#fff; max-width:16rem;">
+                <img
+                  src="{{ hod_active_saved_signature.signature_image.url }}"
+                  alt="Saved approval signature preview"
+                  style="display:block; max-width:100%; max-height:4rem; object-fit:contain;"
+                />
+              </div>
+            {% endif %}
+            <button class="btn btn--primary" type="submit">Approve (complete)</button>
+          {% else %}
+            <p class="muted small" style="margin:0 0 var(--space-md) 0;">
+              Add your saved approval signature before approving certificates.
+              <a href="{% url 'saved_approval_signature' %}">My approval signature</a>
+            </p>
+            <button class="btn btn--primary" type="submit" disabled>Approve (complete)</button>
+          {% endif %}
         </form>
         <form method="post" action="{% url 'certificates:hod_return' certificate_request.pk %}" class="form">
           {% csrf_token %}

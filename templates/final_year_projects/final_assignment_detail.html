@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted"><a href="{{ workspace_url }}">Project workspace</a> · {{ assignment.workspace.title }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small" style="margin:0;">Panel: <strong>{{ assignment.panel.name }}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Schedule: <strong>{{ assignment.scheduled_date|date:"Y-m-d" }} {{ assignment.start_time|time:"H:i" }}</strong>{% if assignment.venue %} · {{ assignment.venue }}{% endif %}</p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Status: <strong>{{ assignment.get_status_display }}</strong></p>
+      {% if plan_pending_note %}<p class="muted small" style="margin:0.75rem 0 0;">{{ plan_pending_note }}</p>{% endif %}
+    </div>
+
+    {% if can_schedule %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Update schedule</h2></div>
+      <form method="post" action="{% url 'final_year_projects:final_assignment_schedule' assignment.pk %}" class="form">
+        {% csrf_token %}
+        <div><label for="id_scheduled_date">Scheduled date</label>{{ schedule_form.scheduled_date }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_start_time">Start time</label>{{ schedule_form.start_time }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_end_time">End time (optional)</label>{{ schedule_form.end_time }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_venue">Venue (optional)</label>{{ schedule_form.venue }}</div>
+        <div style="margin-top: var(--space-md);"><button type="submit" class="btn">Update schedule</button></div>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if can_external %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>External panel member</h2></div>
+      {% if external_member %}
+      <p class="muted small" style="margin:0;">Name: <strong>{{ external_member.name }}</strong>{% if external_member.affiliation %} · {{ external_member.affiliation }}{% endif %}</p>
+      {% if external_link %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Secure link (copy and share manually):</p>
+      <p style="word-break:break-all;"><code>{{ external_link }}</code></p>
+      {% endif %}
+      <div style="margin-top: var(--space-md);">
+        <form method="post" action="{% url 'final_year_projects:final_regenerate_external_link' external_member.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn">Regenerate link</button>
+        </form>
+        <form method="post" action="{% url 'final_year_projects:final_revoke_external_link' external_member.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn">Revoke link</button>
+        </form>
+      </div>
+      {% else %}
+      <form method="post" action="{% url 'final_year_projects:final_add_external_member' assignment.pk %}" class="form">
+        {% csrf_token %}
+        <div><label for="id_name">External member name</label>{{ external_form.name }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_affiliation">Affiliation (optional)</label>{{ external_form.affiliation }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_email">Email (optional)</label>{{ external_form.email }}</div>
+        <div style="margin-top: var(--space-md);"><button type="submit" class="btn">Add external member and generate link</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Panel submissions</h2></div>
+      <p class="muted small">Submitted: <strong>{{ summary.submitted_count }}</strong> / <strong>{{ summary.total_count }}</strong></p>
+      <table class="table">
+        <thead><tr><th>Assessor</th><th>Role</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for submission in summary.submissions %}
+          <tr>
+            <td>{% if submission.external_member_id %}{{ submission.external_member.name }}{% else %}{{ submission.assessor_name_snapshot|default:submission.assessor_user.get_full_name }}{% endif %}</td>
+            <td>{% if submission.external_member_id %}External panel{% else %}{{ submission.panel_member.get_role_display }}{% endif %}</td>
+            <td>{{ submission.get_status_display }}</td>
+            <td>{% if submission.panel_member_id %}<a class="btn" href="{% url 'final_year_projects:final_submission_edit' submission.pk %}">Open</a>{% else %}<span class="muted small">Secure link only</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if can_issue %}
+      <form method="post" action="{{ issue_tasks_url }}" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Issue marking tasks</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if averaged_rows %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Averaged marks preview</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th><th>Student Name</th>
+            <th>Technical / 8</th><th>Q&amp;A / 10</th><th>Communication / 3</th>
+            <th>Time / 1</th><th>Objective / 3</th><th>Poster / 5</th><th>Total / 30</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in averaged_rows %}
+          <tr>
+            <td>{{ row.student_id_snapshot }}</td><td>{{ row.student_name_snapshot }}</td>
+            <td>{{ row.technical_skills_mark }}</td><td>{{ row.questions_answers_mark }}</td>
+            <td>{{ row.communication_skills_mark }}</td><td>{{ row.time_management_mark }}</td>
+            <td>{{ row.objective_achievement_mark }}</td><td>{{ row.poster_mark }}</td><td>{{ row.total_mark }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if merged_comments %}
+      <p style="margin:0.75rem 0 0;"><strong>Merged panel comments</strong></p>
+      <p class="muted small" style="white-space:pre-wrap;">{{ merged_comments }}</p>
+      {% endif %}
+      {% if signature_map %}
+      <p style="margin:0.75rem 0 0;"><strong>Signature mapping preview</strong></p>
+      <ul class="muted small">
+        <li>Panel 1 — {{ signature_map.panel_1_name|default:"—" }}</li>
+        <li>Panel 2 — {{ signature_map.panel_2_name|default:"—" }}</li>
+        <li>External Panel — {{ signature_map.external_panel_name|default:"—" }}</li>
+      </ul>
+      {% endif %}
+      {% if signatures %}
+      <p style="margin:0.75rem 0 0;"><strong>Submitted signatures</strong></p>
+      <ul class="muted small">
+        {% for sig in signatures %}
+        <li>{{ sig.role_label }} — {{ sig.name }}{% if sig.signed_at %} · {{ sig.signed_at|date:"Y-m-d H:i" }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if can_finalize %}
+    <div class="card">
+      <form method="post" action="{{ finalize_url }}">
+        {% csrf_token %}
+        <p class="muted small">Finalize when all internal and external panel submissions are complete and the assessment task plan is approved.</p>
+        <button type="submit" class="btn btn--primary">Finalize final presentation marks</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

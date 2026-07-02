@@ -13,6 +13,7 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.certificates.certificate_docx import TEMPLATE_FILES
 from apps.certificates.certificate_template_readiness import (
     USER_FACING_TEMPLATE_UNAVAILABLE,
@@ -77,6 +78,7 @@ class CertificatesPhase3cReadinessTests(TestCase):
             created_by=self.user_hr,
             unit_snapshot=U,
             department_snapshot=DEPT,
+            branch_snapshot=UtasBranch.MUSCAT,
             status=CertificateRequest.Status.SUBMITTED_TO_HOU,
             certificate_type=CertificateRequest.CertificateType.APPRECIATION,
             category=CertificateRequest.Category.GUEST_SPEAKER,

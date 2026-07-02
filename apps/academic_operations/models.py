@@ -8,6 +8,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from apps.accounts.utas_branches import UtasBranch
+
 
 def _local_today() -> date:
     return timezone.localdate()
@@ -59,6 +61,14 @@ class OperationsTask(models.Model):
         max_length=255,
         blank=True,
         help_text="Required for unit-scoped tasks; canonical unit name.",
+    )
+    target_branch = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Operational isolation boundary; must match recipient StaffProfile.branch.",
     )
     priority = models.CharField(
         max_length=16, choices=PRIORITY_CHOICES, default=PRIORITY_MEDIUM
@@ -133,6 +143,17 @@ class OperationsTask(models.Model):
                         "target_department": "Must be empty for unit-scoped tasks; scope is the unit only."
                     }
                 )
+        self._validate_target_branch_for_scope()
+
+    def _validate_target_branch_for_scope(self) -> None:
+        if self.scope_type not in (self.SCOPE_DEPARTMENT, self.SCOPE_UNIT):
+            return
+        if self.pk is not None and not (self.target_branch or "").strip():
+            return
+        if not (self.target_branch or "").strip():
+            raise ValidationError(
+                {"target_branch": "Branch is required for department- and unit-scoped tasks."}
+            )
 
     def is_overdue(self, *, today: date | None = None) -> bool:
         """Overdue is derived, not a stored status."""
@@ -170,6 +191,14 @@ class OperationsTaskTemplate(models.Model):
         max_length=255,
         blank=True,
         help_text="Unit scope: canonical name; must be empty for department-scoped template.",
+    )
+    target_branch = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Operational isolation boundary; must match recipient StaffProfile.branch.",
     )
     priority = models.CharField(
         max_length=16,
@@ -273,6 +302,18 @@ class OperationsTaskTemplate(models.Model):
             raise ValidationError(
                 {"recommended_week_number": "When set, week number must be at least 1."}
             )
+        if self.scope_type in (
+            OperationsTask.SCOPE_DEPARTMENT,
+            OperationsTask.SCOPE_UNIT,
+        ):
+            if self.pk is not None and not (self.target_branch or "").strip():
+                return
+            if not (self.target_branch or "").strip():
+                raise ValidationError(
+                    {
+                        "target_branch": "Branch is required for department- and unit-scoped templates."
+                    }
+                )
 
 
 class OperationsTaskRead(models.Model):

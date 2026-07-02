@@ -109,8 +109,52 @@ class AuditScopeGateTests(TestCase):
         codes = get_allowed_course_codes_for_user(user)
         self.assertIn("CE-UNIT-FB", codes)
 
-    def test_staffprofile_userrole_admin_gets_full_course_scope(self):
-        Course.objects.create(code="ADM-P3-1", title="All", active=True)
+    def test_staffprofile_pc_same_specialization_other_branch_denied(self):
+        """PC branch isolation: same specialization on another campus is not in scope."""
+        Course.objects.create(
+            code="CE-P3-M",
+            title="Muscat CE",
+            specialization="Computer Engineering",
+            branch=UtasBranch.MUSCAT,
+            active=True,
+        )
+        Course.objects.create(
+            code="CE-P3-N",
+            title="Nizwa CE",
+            specialization="Computer Engineering",
+            branch=UtasBranch.NIZWA,
+            active=True,
+        )
+        user = User.objects.create_user(
+            username="pc_branch_scope",
+            email="pc_branch_scope@example.com",
+            password="audit-pass-phase1",
+        )
+        StaffProfile.objects.create(
+            user=user,
+            name="PC Muscat",
+            email=user.email,
+            specialization="Computer Engineering",
+            branch=UtasBranch.MUSCAT,
+            role=self.role_pc,
+        )
+        codes = get_allowed_course_codes_for_user(user)
+        self.assertIn("CE-P3-M", codes)
+        self.assertNotIn("CE-P3-N", codes)
+
+    def test_staffprofile_userrole_admin_gets_branch_scoped_course_scope(self):
+        Course.objects.create(
+            code="ADM-P3-1",
+            title="Muscat",
+            active=True,
+            branch=UtasBranch.MUSCAT,
+        )
+        Course.objects.create(
+            code="ADM-P3-2",
+            title="Sohar",
+            active=True,
+            branch=UtasBranch.SOHAR,
+        )
         user = User.objects.create_user(
             username="adm_ur",
             email="adm_ur@example.com",
@@ -121,11 +165,13 @@ class AuditScopeGateTests(TestCase):
             name="Admin UR",
             email=user.email,
             unit="X",
+            branch=UtasBranch.MUSCAT,
             role=None,
         )
         UserRole.objects.create(user=user, role=self.role_admin)
         codes = get_allowed_course_codes_for_user(user)
         self.assertIn("ADM-P3-1", codes)
+        self.assertNotIn("ADM-P3-2", codes)
 
     def test_userrole_only_gets_empty_audit_scope_even_with_courses(self):
         Course.objects.create(code="ORPHAN", title="Orphan", active=True)
@@ -138,7 +184,12 @@ class AuditScopeGateTests(TestCase):
         self.assertEqual(get_allowed_course_codes_for_user(user), set())
 
     def test_certificate_audit_log_visible_to_matching_hou_without_course_scope(self):
-        """Certificate AuditLog rows are org-scoped (not course-coded); HoU still sees same-unit requests."""
+        """Certificate AuditLog rows are org-scoped (not course-coded); branch+unit HoU sees them (BS-2/BS-5).
+
+        Branch-first isolation still applies: the request and audit row carry an explicit
+        branch_snapshot/scope_branch, the viewing HoU shares that branch and unit, and there is
+        no scope_course_code. A same-unit HoU in a different branch must not see the row.
+        """
         from apps.certificates.models import CertificateRequest
         from apps.workflows.models import AuditLog
 
@@ -146,6 +197,7 @@ class AuditScopeGateTests(TestCase):
         role_hr, _ = Role.objects.get_or_create(key="HR", defaults={"name": "HR"})
         U = "Computer Engineering"
         DEPT = "Engineering & Technology"
+        BRANCH = UtasBranch.MUSCAT
 
         hr_user = User.objects.create_user("aud_cert_hr", "ach@x.com", "pass12345")
         StaffProfile.objects.create(
@@ -155,6 +207,7 @@ class AuditScopeGateTests(TestCase):
             role=role_hr,
             unit=U,
             department=DEPT,
+            branch=BRANCH,
         )
         hou_user = User.objects.create_user("aud_cert_hou", "achou@x.com", "pass12345")
         StaffProfile.objects.create(
@@ -164,12 +217,24 @@ class AuditScopeGateTests(TestCase):
             role=role_hou,
             unit=U,
             department=DEPT,
+            branch=BRANCH,
+        )
+        other_branch_hou = User.objects.create_user("aud_cert_hou_nz", "achounz@x.com", "pass12345")
+        StaffProfile.objects.create(
+            user=other_branch_hou,
+            name="HoU Nizwa",
+            email=other_branch_hou.email,
+            role=role_hou,
+            unit=U,
+            department=DEPT,
+            branch=UtasBranch.NIZWA,
         )
 
         req = CertificateRequest.objects.create(
             created_by=hr_user,
             unit_snapshot=U,
             department_snapshot=DEPT,
+            branch_snapshot=BRANCH,
             status=CertificateRequest.Status.SUBMITTED_TO_HOU,
             certificate_type=CertificateRequest.CertificateType.APPRECIATION,
             category=CertificateRequest.Category.GUEST_SPEAKER,
@@ -180,10 +245,16 @@ class AuditScopeGateTests(TestCase):
             action="CERTIFICATE_REQUEST_SUBMITTED",
             entity_type="CertificateRequest",
             entity_id=str(req.pk),
+            scope_branch=BRANCH,
+            scope_unit=U,
+            scope_department=DEPT,
         )
 
         logs = get_audit_logs_for_user(hou_user, limit=50)
         self.assertTrue(any(l.action == "CERTIFICATE_REQUEST_SUBMITTED" for l in logs))
+
+        other_logs = get_audit_logs_for_user(other_branch_hou, limit=50)
+        self.assertFalse(any(l.action == "CERTIFICATE_REQUEST_SUBMITTED" for l in other_logs))
 
 
 class AuditScopeFinalResultsTests(TestCase):

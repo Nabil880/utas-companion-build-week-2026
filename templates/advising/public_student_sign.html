@@ -1,0 +1,56 @@
+{% extends "advising/public_base.html" %}
+{% block title %}Sign Advising Form · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page" style="max-width:720px;margin:0 auto;">
+    {% if invalid_link %}
+      <section class="card">
+        <div class="card__head"><h1>Signing link unavailable</h1></div>
+        <p>{{ invalid_message }}</p>
+        <p class="muted small">If you believe this is an error, contact your academic advisor.</p>
+      </section>
+    {% elif signed_success %}
+      <section class="card">
+        <div class="card__head"><h1>Form signed successfully</h1></div>
+        <p>You may close this page.</p>
+        <p class="muted small">{{ summary.form_label }} · {{ summary.student_name }} · {{ summary.student_id }}</p>
+      </section>
+    {% elif already_signed %}
+      <section class="card">
+        <div class="card__head"><h1>Already signed</h1></div>
+        <p>This form was signed{% if signed_at %} on {{ signed_at|date:"d M Y, g:i A" }}{% endif %}.</p>
+        <p class="muted small">You may close this page.</p>
+      </section>
+    {% else %}
+      <section class="card">
+        <div class="card__head"><h1>{{ summary.form_label }}</h1></div>
+        <p class="muted">Review the form below. Fields are read-only. Sign to confirm your agreement.</p>
+        <dl style="margin:var(--space) 0;">
+          <dt class="muted small">Student</dt>
+          <dd>{{ summary.student_name }} · {{ summary.student_id }}</dd>
+          <dt class="muted small" style="margin-top:var(--space);">Advisor</dt>
+          <dd>{{ summary.advisor_name }}</dd>
+          {% if advisor_signed_at %}
+            <dt class="muted small" style="margin-top:var(--space);">Advisor signed</dt>
+            <dd>{{ advisor_signed_at|date:"d M Y, g:i A" }}</dd>
+          {% endif %}
+        </dl>
+        {% if summary.rows %}
+          <div class="card" style="margin-top:var(--space);">
+            <div class="muted small">Form summary</div>
+            <ul style="margin:.5rem 0 0;">
+              {% for row in summary.rows %}
+                <li><strong>{{ row.label }}</strong>: {{ row.value }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="card" style="margin-top:var(--space-lg);">
+        <div class="card__head"><h2>Your signature</h2></div>
+        {% include "course_audit/partials/signature_canvas_form.html" with form_id="public-student-sign-form" canvas_id="public-student-sig-canvas" clear_id="public-student-sig-clear" data_input_id="public-student-sig-data" file_input_id="public-student-sig-file" action_value="sign" submit_label="Sign and submit" %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

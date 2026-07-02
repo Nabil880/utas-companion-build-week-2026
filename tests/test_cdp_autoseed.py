@@ -59,6 +59,7 @@ class CDPAutoseedGetTests(TestCase):
             semester="Fall",
             academic_year="2025-26",
             status="DRAFT",
+            branch=UtasBranch.SOHAR,
             data=default_cdp_data(),
         )
         self.client.login(username="cdp_seed_u", password="pw-seed-cdp")
@@ -73,10 +74,11 @@ class CDPAutoseedGetTests(TestCase):
         self.assertEqual(fac[0].get("office_extension"), "5555")
         self.assertEqual(fac[0].get("staff"), "Seed Faculty Name")
         pb = payload.get("prepared_by") or []
-        self.assertEqual(len(pb), 1)
-        self.assertEqual(str(pb[0].get("staff_user_id")), str(self.user.id))
-        self.assertEqual(pb[0].get("staff_name"), "Seed Faculty Name")
-        self.assertEqual(pb[0].get("branch"), UtasBranch.SOHAR)
+        # Owner signs separately on the edit page; prepared_by lists additional signers only.
+        self.assertEqual(len(pb), 0)
+        html = r.content.decode()
+        self.assertIn("Seed Faculty Name", html)
+        self.assertIn(f"Branch: {UtasBranch.SOHAR}", html)
 
     def test_existing_faculty_not_overwritten_on_get(self):
         doc = CDPDocument.objects.create(

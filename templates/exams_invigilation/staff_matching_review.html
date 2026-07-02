@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}Staff matching review · {{ cycle.display_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Staff matching review</h1>
+      <p class="muted">{{ cycle.display_title }}</p>
+      <p class="muted">
+        <a href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">Back to cycle</a>
+        · <a href="{% url 'exams_invigilation:extraction_review' cycle.pk %}">Extraction review</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Staff name matching setup</h2></div>
+      <ul class="muted small" style="margin:0; padding-left:1.25rem;">
+        <li>Confirming matches and saving corrections helps future cycles recognize the same PDF spellings automatically after extraction.</li>
+        <li>Saved corrections remain available even if you discard extracted data from a calibration cycle.</li>
+        <li>Unmatched names can still be published by raw name, but those staff may not see duties under My Invigilation Duties until matched.</li>
+      </ul>
+      <p class="muted small" style="margin-top: var(--space-sm); margin-bottom:0;">
+        <a href="{% url 'exams_invigilation:staff_alias_list' %}">Manage saved staff-name corrections</a>
+      </p>
+    </div>
+
+    {% if apply_aliases_result %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Re-apply saved corrections — result</h2></div>
+      <ul class="muted small">
+        <li>Names scanned: {{ apply_aliases_result.names_scanned }}</li>
+        <li>Corrections applied: {{ apply_aliases_result.aliases_applied }}</li>
+        <li>Assignments updated: {{ apply_aliases_result.assignment_updates }}</li>
+        <li>Chart rows updated: {{ apply_aliases_result.chart_updates }}</li>
+        <li>Match rows updated: {{ apply_aliases_result.match_updates }}</li>
+        <li>Ambiguous/conflicted skipped: {{ apply_aliases_result.conflicted_skipped }}</li>
+        <li>Skipped (manual cycle decision): {{ apply_aliases_result.skipped_decision_count }}</li>
+        <li>Unmatched assignments remaining: {{ apply_aliases_result.unresolved_remaining }}</li>
+      </ul>
+      {% if apply_aliases_result.names_updated %}
+      <p class="muted small" style="margin-bottom:0;">
+        Sample names updated:
+        {{ apply_aliases_result.names_updated|join:", " }}
+        {% if apply_aliases_result.names_updated_truncated %}…{% endif %}
+      </p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% include "exams_invigilation/_staff_matching_readiness_panel.html" with show_apply_aliases=True %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>High-confidence matches ready for bulk confirmation</h2></div>
+      <p class="muted small" style="margin-bottom: var(--space-md);">
+        Only names with exactly one candidate at or above {{ bulk_threshold|floatformat:2 }} confidence are listed.
+        Review selections before confirming — nothing is applied automatically.
+      </p>
+      {% if bulk_preview %}
+      <form method="post" action="{% url 'exams_invigilation:staff_matching_bulk_confirm' cycle.pk %}">
+        {% csrf_token %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="bulk-select-all" checked aria-label="Select all"></th>
+                <th>Save correction</th>
+                <th>Raw name</th>
+                <th>Suggested profile</th>
+                <th>Confidence</th>
+                <th>Method</th>
+                <th>Official duties</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in bulk_preview %}
+              <tr>
+                <td>
+                  <input type="checkbox" name="normalized_names" value="{{ row.normalized_name }}" checked class="bulk-row-checkbox">
+                </td>
+                <td>
+                  <input type="checkbox" name="save_alias_names" value="{{ row.normalized_name }}" checked class="bulk-alias-checkbox">
+                </td>
+                <td>{{ row.raw_name }}</td>
+                <td>{{ row.staff_profile_name }}</td>
+                <td>
+                  <span class="badge badge--approved">{{ row.confidence_label }}</span>
+                  <span class="muted small">({{ row.score|floatformat:2 }})</span>
+                </td>
+                <td class="small">{{ row.reason }}</td>
+                <td>{{ row.assignment_count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <label class="small" style="display:block; margin-top: var(--space-sm);">
+          <input type="checkbox" name="save_aliases" checked> Save selected matches as saved staff-name corrections for future cycles
+        </label>
+        <button type="submit" class="btn btn--primary" style="margin-top: var(--space);">Confirm selected high-confidence matches</button>
+      </form>
+      {% else %}
+      <p class="muted">No high-confidence one-to-one matches are available for bulk confirmation right now.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Invigilator names</h2></div>
+      {% if review_rows %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Source</th>
+              <th>Mobile</th>
+              <th>Auto status</th>
+              <th>Review</th>
+              <th>Official duties</th>
+              <th>Duty codes</th>
+              <th>Linked schedule duties</th>
+              <th>Chart-only / standby</th>
+              <th>Suggested profiles</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in review_rows %}
+            <tr>
+              <td>
+                {{ row.parser_display_name|default:row.raw_name }}
+                {% if row.parser_evidence_raw %}
+                  <div class="muted small">Parser evidence: {{ row.parser_evidence_raw }}</div>
+                {% endif %}
+                {% if row.equivalent_raw_variants %}
+                  <div class="muted small">
+                    Equivalent raw-name variant{% if row.equivalent_raw_variants|length > 1 %}s{% endif %}:
+                    {{ row.equivalent_raw_variants|join:", " }}
+                  </div>
+                {% endif %}
+                {% if row.staff_profile_name %}
+                  <div class="muted small">→ {{ row.staff_profile_name }}</div>
+                {% endif %}
+              </td>
+              <td class="small">{{ row.sources|join:", " }}</td>
+              <td>{{ row.mobile_number|default:"—" }}</td>
+              <td>
+                {% if row.requires_manual_review %}
+                <span class="badge badge--draft">{{ row.auto_match_status|default:"—" }}</span>
+                {% else %}
+                <span class="muted small">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="badge {% if not row.requires_manual_review %}badge--approved{% elif row.review_display_label == 'Ambiguous — needs review' %}badge--todo{% else %}badge--draft{% endif %}">
+                  {{ row.review_display_label }}
+                </span>
+                {% if row.remarks and row.requires_manual_review %}
+                  <div class="muted small">{{ row.remarks }}</div>
+                {% endif %}
+              </td>
+              <td>{{ row.official_duty_count }}</td>
+              <td class="small">{{ row.duty_codes|join:", "|default:"—" }}</td>
+              <td>{{ row.linked_schedule_duty_count }}</td>
+              <td>{{ row.chart_only_standby_count }}</td>
+              <td class="small">
+                {% if row.requires_manual_review and row.suggested_candidates %}
+                  <ul style="margin:0; padding-left:1.1rem;">
+                  {% for candidate in row.suggested_candidates %}
+                    <li>
+                      {{ candidate.name }}
+                      <span class="badge badge--draft">{{ candidate.confidence_label }}</span>
+                      <span class="muted">({{ candidate.score_percent }}%)</span>
+                      {% if candidate.is_only_high_confidence %}
+                        <span class="badge badge--approved">Bulk-eligible</span>
+                      {% endif %}
+                      <div class="muted">{{ candidate.reason }}</div>
+                    </li>
+                  {% endfor %}
+                  </ul>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                {% if row.requires_manual_review %}
+                <form method="post" action="{% url 'exams_invigilation:staff_matching_confirm' cycle.pk %}" style="margin-bottom:0.75rem;">
+                  {% csrf_token %}
+                  <input type="hidden" name="normalized_name" value="{{ row.normalized_name }}">
+                  <select name="staff_profile_id" class="form__input" required>
+                    <option value="">Choose profile…</option>
+                    {% if row.suggested_candidates %}
+                    <optgroup label="Suggested profiles">
+                      {% for candidate in row.suggested_candidates %}
+                        <option value="{{ candidate.profile_id }}">{{ candidate.name }} ({{ candidate.confidence_label }}, {{ candidate.score_percent }}%)</option>
+                      {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                    {% if profile_search_normalized == row.normalized_name and profile_search_results %}
+                    <optgroup label="Search results">
+                      {% for candidate in profile_search_results %}
+                        <option value="{{ candidate.profile_id }}">{{ candidate.name }} — {{ candidate.email|default:candidate.unit }} ({{ candidate.confidence_label }})</option>
+                      {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                  </select>
+                  {% if profile_search_normalized == row.normalized_name and profile_search_results %}
+                  <input type="hidden" name="via_profile_search" value="1">
+                  {% endif %}
+                  <input type="text" name="remarks" class="form__input" placeholder="Optional note" style="margin-top:0.25rem;">
+                  <label class="small" style="display:block; margin-top:0.25rem;">
+                    <input type="checkbox" name="save_for_future" checked> Save this match as a saved staff-name correction for future cycles
+                  </label>
+                  <button type="submit" class="btn btn--primary" style="margin-top:0.25rem;">Confirm match</button>
+                </form>
+
+                <form method="get" action="{% url 'exams_invigilation:staff_matching_review' cycle.pk %}" style="margin-bottom:0.75rem;">
+                  <label class="small" style="display:block; margin-bottom:0.25rem;">Search staff profile</label>
+                  <input type="hidden" name="profile_search_normalized" value="{{ row.normalized_name }}">
+                  <input type="text" name="profile_search_q" class="form__input" value="{% if profile_search_normalized == row.normalized_name %}{{ profile_search_q }}{% endif %}" placeholder="Name, email, or username">
+                  <button type="submit" class="btn" style="margin-top:0.25rem;">Search</button>
+                </form>
+                {% if profile_search_normalized == row.normalized_name and profile_search_results %}
+                <ul class="small muted" style="margin:0 0 0.75rem; padding-left:1.1rem;">
+                  {% for candidate in profile_search_results %}
+                    <li>{{ candidate.name }} · {{ candidate.unit }} · {{ candidate.reason }} ({{ candidate.score_percent }}%)</li>
+                  {% endfor %}
+                </ul>
+                {% elif profile_search_normalized == row.normalized_name and profile_search_q %}
+                <p class="muted small" style="margin-bottom:0.75rem;">No in-scope staff profiles matched that search.</p>
+                {% endif %}
+
+                {% if row.review_status != 'LEFT_UNRESOLVED' %}
+                <form method="post" action="{% url 'exams_invigilation:staff_matching_unresolved' cycle.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="normalized_name" value="{{ row.normalized_name }}">
+                  <input type="text" name="remarks" class="form__input" placeholder="Remark (required)" required>
+                  <button type="submit" class="btn" style="margin-top:0.25rem;">Leave unresolved</button>
+                </form>
+                {% endif %}
+                {% else %}
+                <details class="small">
+                  <summary class="muted">Repair matching</summary>
+                  <p class="muted" style="margin:0.5rem 0 0;">Use only if this saved correction or match needs correction.</p>
+                  <p class="muted" style="margin:0.25rem 0 0;">
+                    <a href="{% url 'exams_invigilation:staff_alias_list' %}">Manage saved staff-name corrections</a>
+                  </p>
+                </details>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No staff names require review for this cycle yet. Run extraction first.</p>
+      {% endif %}
+    </div>
+
+    {% if suppressed_fragment_rows %}
+    <div class="card">
+      <div class="card__head"><h2>Suppressed parser fragments</h2></div>
+      <p class="muted small">These single-token or parser-quarantined names are preserved as evidence but are not normal matching tasks.</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Raw name</th>
+              <th>Review</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in suppressed_fragment_rows %}
+            <tr>
+              <td>{{ row.raw_name }}</td>
+              <td><span class="badge badge--todo">{{ row.review_display_label }}</span></td>
+              <td class="small muted">{{ row.remarks|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% if bulk_preview %}
+  <script>
+    (function () {
+      var selectAll = document.getElementById("bulk-select-all");
+      if (!selectAll) return;
+      selectAll.addEventListener("change", function () {
+        document.querySelectorAll(".bulk-row-checkbox").forEach(function (cb) {
+          cb.checked = selectAll.checked;
+        });
+      });
+    })();
+  </script>
+  {% endif %}
+{% endblock %}

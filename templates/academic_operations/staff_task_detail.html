@@ -12,6 +12,9 @@
     <div class="card" style="max-width: 720px;">
       <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.75rem;align-items:center;">
         <span class="ops-pill">{{ task.get_scope_type_display }}</span>
+        {% if task.target_branch %}
+          <span class="ops-pill">{{ task.target_branch }}</span>
+        {% endif %}
         <span class="ops-pill">{{ target_label }}</span>
         <span class="ops-pill">{{ task.get_priority_display }}</span>
         <span class="ops-pill">{{ task.get_status_display }}</span>

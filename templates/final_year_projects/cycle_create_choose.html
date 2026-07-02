@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Create New Cycle · Final Year Projects{% endblock %}
+{% block content %}
+  <style>
+    .fyp-term-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    @media (max-width: 700px) {
+      .fyp-term-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-term-card {
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      min-height: 0;
+    }
+    .fyp-term-card h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .fyp-term-card__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>Create New Cycle</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+      <p class="muted small">Choose the institutional current or next semester. Specializations for your unit and branch are provisioned automatically.</p>
+      {% if is_superuser %}
+      <p class="muted small"><a href="{% url 'final_year_projects:cycle_create' %}?manual=1">Manual cycle setup (superuser)</a></p>
+      {% endif %}
+    </div>
+
+    <div class="fyp-term-grid">
+      {% for card in option_cards %}
+        <div class="card fyp-term-card">
+          <h2>{{ card.heading }}</h2>
+          <p style="margin:0; font-size:1.05rem; font-weight:600;">{{ card.option.display_name|default:card.option.term_label }}</p>
+          {% if card.option.semester_number %}
+          <p class="muted small" style="margin:0;">Semester {{ card.option.semester_number }}</p>
+          {% endif %}
+          <p class="muted small" style="margin:0;">{{ card.unit }} · {{ card.branch_display }}</p>
+          <p class="muted small" style="margin:0;">{{ card.specialization_count }} specialization{{ card.specialization_count|pluralize }} will be provisioned</p>
+          {% if not card.option.available %}
+          <p class="muted small" style="margin:0;">{{ card.option.unavailable_message }}</p>
+          {% endif %}
+          <div class="fyp-term-card__actions">
+            {% if card.existing_cycle %}
+              <a class="btn btn--small btn--primary" href="{{ card.open_url }}">Open existing cycle</a>
+            {% elif card.can_create %}
+              <form method="post" style="margin:0;">
+                {% csrf_token %}
+                <input type="hidden" name="choice" value="{{ card.slot }}">
+                <button type="submit" class="btn btn--small btn--primary">Create cycle</button>
+              </form>
+            {% else %}
+              <button type="button" class="btn btn--small" disabled>Create cycle</button>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

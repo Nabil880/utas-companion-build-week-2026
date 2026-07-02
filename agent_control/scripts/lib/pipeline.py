@@ -20,6 +20,12 @@ from .report_parser import parse_implementation_report
 from .reviewer_backend import CompositeReviewResult, CompositeReviewer
 from .rule_checks import Decision
 from .run_metadata import RunInvocationMetadata, build_run_metadata, write_run_metadata
+from .smoke_collector import (
+    SmokeCollectionConfig,
+    SmokeCollectionResult,
+    collect_smoke_for_run,
+    format_smoke_terminal_summary,
+)
 from .test_collector import TestCollectionConfig, TestCollectionResult, collect_tests_for_run
 
 
@@ -50,6 +56,7 @@ class ReviewArtifacts:
 class FullRunArtifacts:
     review: ReviewArtifacts
     test_collection: TestCollectionResult | None = None
+    smoke_collection: SmokeCollectionResult | None = None
 
 
 def _read_optional(path: Path) -> str | None:
@@ -113,11 +120,19 @@ def run_full_review(
     refresh_git: bool = True,
     max_diff_lines: int = 500,
     test_collection: TestCollectionConfig | None = None,
+    smoke_collection: SmokeCollectionConfig | None = None,
     use_llm: bool = False,
     chat_json_caller: ChatJsonCaller | None = None,
     invocation: RunInvocationMetadata | None = None,
 ) -> FullRunArtifacts:
-    """Optionally collect tests, refresh git context, and execute the review pipeline."""
+    """Optionally collect smoke/tests, refresh git context, and execute the review pipeline."""
+    smoke_result: SmokeCollectionResult | None = None
+    if smoke_collection is not None:
+        smoke_result = collect_smoke_for_run(run_dir, smoke_collection)
+        if smoke_collection.dry_run:
+            print("Dry-run smoke command:")
+            print(f"  {smoke_result.command_display}")
+
     test_result: TestCollectionResult | None = None
     if test_collection is not None:
         test_result = collect_tests_for_run(run_dir, test_collection)
@@ -134,7 +149,11 @@ def run_full_review(
 
     composite = execute_review(run_dir, use_llm=use_llm, chat_json_caller=chat_json_caller)
     if invocation is not None:
-        write_run_metadata(run_dir, build_run_metadata(invocation, composite))
+        smoke_exit_code = smoke_result.exit_code if smoke_result is not None else None
+        write_run_metadata(
+            run_dir,
+            build_run_metadata(invocation, composite, smoke_exit_code=smoke_exit_code),
+        )
     review_artifacts = ReviewArtifacts(
         run_dir=run_dir,
         run_id=run_dir.name,
@@ -142,10 +161,16 @@ def run_full_review(
         git_exit_code=git_exit_code,
         git_refreshed=git_refreshed,
     )
-    return FullRunArtifacts(review=review_artifacts, test_collection=test_result)
+    return FullRunArtifacts(
+        review=review_artifacts,
+        test_collection=test_result,
+        smoke_collection=smoke_result,
+    )
 
 
 def resolve_exit_code(artifacts: FullRunArtifacts) -> int:
+    if artifacts.smoke_collection is not None and artifacts.smoke_collection.exit_code != 0:
+        return artifacts.smoke_collection.exit_code
     if artifacts.test_collection is not None and artifacts.test_collection.exit_code != 0:
         return artifacts.test_collection.exit_code
     if artifacts.review.git_refreshed and artifacts.review.git_exit_code == 2:
@@ -191,6 +216,9 @@ def format_test_collection_terminal_summary(test_collection: TestCollectionResul
 
 def format_combined_terminal_summary(artifacts: FullRunArtifacts) -> str:
     lines: list[str] = []
+    if artifacts.smoke_collection is not None:
+        lines.extend(format_smoke_terminal_summary(artifacts.smoke_collection))
+        lines.append("")
     if artifacts.test_collection is not None:
         lines.extend(format_test_collection_terminal_summary(artifacts.test_collection))
         lines.append("")

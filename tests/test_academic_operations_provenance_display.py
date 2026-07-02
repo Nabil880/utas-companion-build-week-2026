@@ -9,6 +9,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -152,12 +153,15 @@ class ProvenanceViewTests(TestCase):
             role=cls.role,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         cls.tmpl = am.OperationsTaskTemplate.objects.create(
             title="My Template",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=cls.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         cls.task_rich = am.OperationsTask.objects.create(
             title="Rich",
@@ -174,12 +178,14 @@ class ProvenanceViewTests(TestCase):
                 "base_date_resolved": "2026-02-15",
             },
             created_by=cls.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         cls.task_plain = am.OperationsTask.objects.create(
             title="Plain",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=cls.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
 
     def test_task_detail_shows_provenance(self):

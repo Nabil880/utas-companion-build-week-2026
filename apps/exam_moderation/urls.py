@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from .exam_forms_views import exam_moderation_exam_forms
 
 
 urlpatterns = [
@@ -28,12 +29,32 @@ urlpatterns = [
         name="exam_moderation_tos_docx_export",
     ),
     path(
+        "<int:pk>/final-export/",
+        views.exam_moderation_final_export_page,
+        name="exam_moderation_final_export_page",
+    ),
+    path(
+        "<int:pk>/export/final-package/download/",
+        views.exam_moderation_final_package_download,
+        name="exam_moderation_final_package_download",
+    ),
+    path(
         "<int:pk>/export/exam-paper-signed-pdf/",
         views.exam_moderation_exam_paper_signed_pdf_export,
         name="exam_moderation_exam_paper_signed_pdf_export",
     ),
+    path(
+        "<int:pk>/export/exam-forms/",
+        exam_moderation_exam_forms,
+        name="exam_moderation_exam_forms",
+    ),
     path("<int:pk>/sign-tos/", views.exam_moderation_sign_tos, name="exam_moderation_sign_tos"),
     path("<int:pk>/review/", views.exam_moderation_review, name="exam_moderation_review"),
+    path(
+        "<int:pk>/review/assign-deputy-pc/",
+        views.exam_moderation_assign_deputy_pc,
+        name="exam_moderation_assign_deputy_pc",
+    ),
     path(
         "<int:pk>/review/sign-tos-pc/",
         views.exam_moderation_pc_sign_tos,
@@ -83,6 +104,11 @@ urlpatterns = [
         "<int:pk>/moderate/return/",
         views.exam_moderation_moderator_return_to_lecturer,
         name="exam_moderation_moderator_return_to_lecturer",
+    ),
+    path(
+        "<int:pk>/package/unlock/",
+        views.exam_moderation_package_unlock,
+        name="exam_moderation_package_unlock",
     ),
     path(
         "<int:pk>/files/<str:file_kind>/unlock/",

@@ -11,6 +11,42 @@
 
     <div class="grid" style="grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr);gap:var(--space-lg);">
       <div class="grid">
+        {% if is_official_form %}
+        <section class="card">
+          <div class="card__head"><h2>Official Form</h2></div>
+          <p class="muted">Structured UTAS advising form · {{ action_obj.get_status_display }}</p>
+          {% if action_obj.advisor_signed_at %}
+            <p class="muted small">Advisor signed {{ action_obj.advisor_signed_at|date:"d M Y, g:i A" }}</p>
+          {% endif %}
+          {% if official_form_docx_eligible %}
+            <p style="margin-top:var(--space);">
+              <a class="btn btn--secondary" href="{% url 'advising_official_form_docx_download' action_obj.pk %}">
+                {% if official_form_docx_exists %}Download advisor DOCX{% else %}Generate advisor DOCX{% endif %}
+              </a>
+            </p>
+          {% endif %}
+          {% include "advising/partials/public_sign_link_panel.html" %}
+          {% if official_form_key %}
+            <p style="margin-top:var(--space);">
+              <a class="btn btn--primary" href="{% url 'advising_official_form_edit' action_obj.student.pk official_form_key action_obj.pk %}">
+                {% if action_obj.status == "DRAFT" %}Continue form{% else %}View signed form{% endif %}
+              </a>
+            </p>
+          {% endif %}
+          {% if action_obj.structured_payload_json %}
+            <div class="card" style="margin-top:var(--space);">
+              <div class="muted small">Form summary</div>
+              <ul style="margin:.5rem 0 0;">
+                {% for key, value in action_obj.structured_payload_json.items %}
+                  {% if key != "schema_version" and value %}
+                    <li><strong>{{ key|title }}</strong>: {% if value == True %}Yes{% elif value == False %}{% else %}{{ value }}{% endif %}</li>
+                  {% endif %}
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        </section>
+        {% else %}
         <section class="card">
           <div class="card__head"><h2>Action Detail</h2></div>
           {% if can_edit_action %}
@@ -28,6 +64,7 @@
             <p class="muted">You have read-only access to this advising action.</p>
           {% endif %}
         </section>
+        {% endif %}
 
         <section class="card">
           <div class="card__head"><h2>Status History</h2></div>
@@ -78,6 +115,7 @@
           {% endfor %}
         </section>
 
+        {% if not is_official_form %}
         <section class="card">
           <div class="card__head"><h2>AI Draft Assistance</h2></div>
           <p class="muted">AI-assisted drafting only. Staff remain responsible for the final wording and decision path.</p>
@@ -107,10 +145,11 @@
             <p class="muted">No AI drafting assistance has been generated yet for this action.</p>
           {% endif %}
         </section>
+        {% endif %}
 
         <section class="card">
           <div class="card__head"><h2>Generated Records</h2></div>
-          {% if can_edit_action %}
+          {% if can_edit_action and not is_official_form %}
             <form method="post" style="margin-bottom:var(--space);">
               {% csrf_token %}
               <input type="hidden" name="action" value="generate_action_document">

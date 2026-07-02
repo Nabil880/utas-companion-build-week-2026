@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from apps.accounts.models import Committee, CommitteeMembership, Role, StaffProfile
 from apps.accounts.role_policy import can_manage_department_resources
+from apps.accounts.utas_branches import UtasBranch
 from apps.dashboard.audit_scope import get_audit_logs_for_user
 from apps.department_resources.models import (
     DepartmentResourceDocument,
@@ -130,6 +131,7 @@ class DepartmentResourcesTests(TestCase):
         cls.section = DepartmentResourceSection.objects.create(
             title="Forms",
             description="Official forms",
+            branch=UtasBranch.MUSCAT,
             sort_order=1,
             is_active=True,
             created_by=cls.hod_user,
@@ -369,6 +371,7 @@ class DepartmentResourcesTests(TestCase):
         sec = DepartmentResourceSection.objects.create(
             title="To Archive",
             description="x",
+            branch=UtasBranch.MUSCAT,
             sort_order=99,
             is_active=True,
             created_by=self.hod_user,

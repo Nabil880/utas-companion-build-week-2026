@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Delete cycle · {{ cycle.display_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Delete cycle</h1>
+      <p class="muted">{{ cycle.display_title }}</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    <div class="card">
+      <p style="margin-bottom: var(--space-md);">
+        This deletes this cycle and its extracted duties only.
+        Saved staff-name corrections and staff profiles will remain available for future cycles.
+      </p>
+      {% if requires_strong_confirm %}
+      <p class="muted small" style="margin-bottom: var(--space-md);">
+        This cycle is published. Staff will no longer see duties from this schedule after deletion.
+      </p>
+      {% endif %}
+      <form method="post" action="{% url 'exams_invigilation:cycle_delete' cycle.pk %}">
+        {% csrf_token %}
+        {% if requires_strong_confirm %}
+        <label class="small" style="display:block; margin-bottom: var(--space-sm);">
+          <input type="checkbox" name="confirm_published" value="yes" required>
+          I understand published duties will be removed for staff.
+        </label>
+        {% endif %}
+        <label class="small muted" style="display:block; margin-bottom: var(--space-md);">
+          Reason (optional)
+          <input type="text" name="reason" class="form__input" placeholder="e.g. schedule replaced after holiday change" style="margin-top:0.35rem;">
+        </label>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="submit" class="btn btn--primary">Delete cycle</button>
+          <a class="btn" href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

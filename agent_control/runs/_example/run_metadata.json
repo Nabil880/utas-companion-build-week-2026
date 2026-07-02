@@ -12,5 +12,11 @@
   "dry_run_tests": false,
   "append_test_output": false,
   "fail_fast": false,
-  "final_decision": "ACCEPTED"
+  "final_decision": "ACCEPTED",
+  "collect_smoke": false,
+  "smoke_preset": "",
+  "smoke_role": "",
+  "smoke_base_url": "",
+  "dry_run_smoke": false,
+  "smoke_exit_code": null
 }

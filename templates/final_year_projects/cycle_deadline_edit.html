@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">{{ cycle.display_name }} · {{ cycle.unit }}</p>
+      <p class="muted"><a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {{ form.deadline.label_tag }}
+        {{ form.deadline }}
+        {% if form.deadline.errors %}
+          <p class="form__error">{{ form.deadline.errors|join:", " }}</p>
+        {% endif %}
+        <p style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">{{ submit_label }}</button>
+          <a class="btn btn--small" href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Cancel</a>
+        </p>
+      </form>
+    </div>
+  </div>
+{% endblock %}

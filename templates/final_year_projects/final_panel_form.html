@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted"><a href="{{ setup_url }}">Final presentation setup</a></p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_panel" />
+        <div><label for="id_name">Panel name</label>{{ form.name }}</div>
+        <div style="margin-top: var(--space-md);"><label>Level</label><p class="muted small">{{ form.level.value }}</p></div>
+        <div style="margin-top: var(--space-md);"><button type="submit" class="btn btn--primary">{{ submit_label }}</button></div>
+      </form>
+    </div>
+
+    {% if panel %}
+    <div class="card">
+      <div class="card__head"><h2>Panel members</h2></div>
+      {% if members %}
+      <table class="table">
+        <thead><tr><th>Staff</th><th>Role</th><th>Order</th><th></th></tr></thead>
+        <tbody>
+          {% for member in members %}
+          <tr>
+            <td>{{ member.user.get_full_name|default:member.user.username }}</td>
+            <td>{{ member.get_role_display }}</td>
+            <td>{{ member.display_order }}</td>
+            <td>
+              <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove_member" />
+                <input type="hidden" name="member_pk" value="{{ member.pk }}" />
+                <button type="submit" class="btn">Remove</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      <form method="post" class="form" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_member" />
+        <div><label for="user_id">Staff member</label>
+          <select class="form__input" id="user_id" name="user_id">
+            {% for uid, label in staff_choices %}
+            <option value="{{ uid }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="margin-top: var(--space-md);"><label for="role">Role</label>
+          <select class="form__input" id="role" name="role">
+            <option value="HEAD">Panel head</option>
+            <option value="MEMBER">Panel member</option>
+          </select>
+        </div>
+        <div style="margin-top: var(--space-md);"><label for="display_order">Display order</label>
+          <input class="form__input" type="number" min="1" id="display_order" name="display_order" value="1" />
+        </div>
+        <div style="margin-top: var(--space-md);"><button type="submit" class="btn">Add member</button></div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

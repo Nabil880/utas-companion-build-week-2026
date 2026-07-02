@@ -68,8 +68,16 @@ def normalize_references(refs: dict | None, payload: dict[str, Any]) -> dict[str
 def parse_cdp_input_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Structured view of CDPAIReviewJob.input_payload_json for v3 stages."""
     p = payload or {}
+    practical_applicable = p.get("practical_lab_applicable")
+    if practical_applicable is None:
+        practical_applicable = True
     theory = normalize_weekly_rows(p.get("weekly_theory"))
-    practical = normalize_weekly_rows(p.get("weekly_practical"))
+    if practical_applicable:
+        practical = normalize_weekly_rows(p.get("weekly_practical"))
+        assessment_plan_practical = normalize_assessment_rows(p.get("assessments_practical"))
+    else:
+        practical = []
+        assessment_plan_practical = []
     return {
         "course_code": _s(p.get("course_code")),
         "course_title": _s(p.get("course_title")),
@@ -79,8 +87,9 @@ def parse_cdp_input_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "weekly_theory_rows": theory,
         "weekly_practical_rows": practical,
         "assessment_plan_theory": normalize_assessment_rows(p.get("assessments_theory")),
-        "assessment_plan_practical": normalize_assessment_rows(p.get("assessments_practical")),
+        "assessment_plan_practical": assessment_plan_practical,
         "references": normalize_references(p.get("references"), p),
         "theory_row_count": len(theory),
         "practical_row_count": len(practical),
+        "practical_lab_applicable": bool(practical_applicable),
     }

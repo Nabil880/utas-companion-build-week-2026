@@ -1,0 +1,3 @@
+{% if request_obj.status == "MODERATION_APPROVED" %}
+  <a class="btn btn--secondary" href="{% url 'exam_moderation_exam_forms' request_obj.pk %}">Exam forms (envelope, attendance, door list)</a>
+{% endif %}

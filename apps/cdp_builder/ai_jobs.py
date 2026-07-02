@@ -30,6 +30,50 @@ CDP_APPROVAL_AI_QUEUED_USER_MESSAGE = (
 )
 CDP_APPROVAL_AI_RUNNING_USER_MESSAGE = "Approval AI review is being processed…"
 
+OWNER_AI_REVIEW_PURPOSES = (
+    CDPAIReviewJob.Purpose.OWNER_REVIEW,
+    CDPAIReviewJob.Purpose.FOLLOW_UP_REVIEW,
+)
+
+CREATOR_AI_TRIGGER_MANUAL = "manual"
+CREATOR_AI_TRIGGER_SUBMIT_AUTO = "submit_auto"
+
+MANUAL_CREATOR_AI_RUN_LIMIT = 3
+MANUAL_CREATOR_AI_RUN_LIMIT_MESSAGE = (
+    "AI Review has already been run 3 times for this CDP. "
+    "Please use the current feedback to finalize your CDP."
+)
+
+MANUAL_CREATOR_AI_COUNT_STATUSES = (
+    CDPAIReviewJob.Status.QUEUED,
+    CDPAIReviewJob.Status.RUNNING,
+    CDPAIReviewJob.Status.COMPLETED,
+)
+
+
+def count_manual_creator_ai_runs(*, cdp_document: CDPDocument) -> int:
+    """
+    Manual creator AI runs that consume the per-CDP limit (Phase 6A).
+
+    Counts OWNER_REVIEW and FOLLOW_UP_REVIEW jobs in QUEUED, RUNNING, or COMPLETED
+    with trigger manual or legacy (no trigger key). Excludes submit_auto, FAILED,
+    CANCELLED, and APPROVAL_REVIEW.
+    """
+    jobs = CDPAIReviewJob.objects.filter(
+        cdp_document=cdp_document,
+        purpose__in=OWNER_AI_REVIEW_PURPOSES,
+        status__in=MANUAL_CREATOR_AI_COUNT_STATUSES,
+    ).only("input_payload_json")
+    count = 0
+    for job in jobs:
+        payload = job.input_payload_json if isinstance(job.input_payload_json, dict) else {}
+        trigger = payload.get("trigger")
+        if trigger == CREATOR_AI_TRIGGER_SUBMIT_AUTO:
+            continue
+        if trigger is None or trigger == CREATOR_AI_TRIGGER_MANUAL:
+            count += 1
+    return count
+
 
 def is_cdp_ai_job_stale(job: CDPAIReviewJob, *, minutes: int = 10) -> bool:
     """
@@ -82,15 +126,57 @@ def _cdp_ai_job_status_label(job: CDPAIReviewJob) -> str:
 
 
 def get_active_owner_ai_review_job(*, cdp_document: CDPDocument, requested_by) -> CDPAIReviewJob | None:
-    """Latest QUEUED or RUNNING owner AI job for this document and user."""
+    """Latest QUEUED or RUNNING owner/follow-up AI job for this document and user."""
     return (
         CDPAIReviewJob.objects.filter(
             cdp_document=cdp_document,
             requested_by=requested_by,
-            purpose=CDPAIReviewJob.Purpose.OWNER_REVIEW,
+            purpose__in=OWNER_AI_REVIEW_PURPOSES,
             status__in=(CDPAIReviewJob.Status.QUEUED, CDPAIReviewJob.Status.RUNNING),
         )
         .order_by("-created_at")
+        .first()
+    )
+
+
+def get_active_creator_ai_job_for_document(cdp_document: CDPDocument) -> CDPAIReviewJob | None:
+    """Latest QUEUED or RUNNING creator AI job for this CDP (any requester)."""
+    return (
+        CDPAIReviewJob.objects.filter(
+            cdp_document=cdp_document,
+            purpose__in=OWNER_AI_REVIEW_PURPOSES,
+            status__in=(CDPAIReviewJob.Status.QUEUED, CDPAIReviewJob.Status.RUNNING),
+        )
+        .order_by("-created_at")
+        .first()
+    )
+
+
+def latest_completed_creator_ai_job_for_document(cdp_document: CDPDocument) -> CDPAIReviewJob | None:
+    """Most recent completed owner or follow-up creator AI job for this CDP (document-scoped)."""
+    return (
+        CDPAIReviewJob.objects.filter(
+            cdp_document=cdp_document,
+            purpose__in=OWNER_AI_REVIEW_PURPOSES,
+            status=CDPAIReviewJob.Status.COMPLETED,
+        )
+        .order_by("-completed_at", "-created_at")
+        .first()
+    )
+
+
+def latest_completed_owner_ai_result_job(
+    *, cdp_document: CDPDocument, requested_by
+) -> CDPAIReviewJob | None:
+    """Most recent completed owner or follow-up AI job for display."""
+    return (
+        CDPAIReviewJob.objects.filter(
+            cdp_document=cdp_document,
+            requested_by=requested_by,
+            purpose__in=OWNER_AI_REVIEW_PURPOSES,
+            status=CDPAIReviewJob.Status.COMPLETED,
+        )
+        .order_by("-completed_at", "-created_at")
         .first()
     )
 
@@ -461,6 +547,9 @@ def mark_cdp_ai_job_failed_schema_validation(
 def _output_schema_version_from_job_json(oj: dict[str, Any]) -> str:
     if not oj:
         return ""
+    if oj.get("schema_version") == "cdp_ai_followup_bundle_v1":
+        followup = oj.get("followup_review") if isinstance(oj.get("followup_review"), dict) else {}
+        return str(followup.get("schema_version") or oj.get("schema_version") or "")
     if oj.get("schema_version") == "cdp_ai_review_v3_bundle":
         stages = oj.get("stages") if isinstance(oj.get("stages"), dict) else {}
         synthesis = stages.get("synthesis") if isinstance(stages.get("synthesis"), dict) else {}

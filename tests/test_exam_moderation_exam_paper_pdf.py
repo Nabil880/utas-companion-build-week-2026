@@ -14,7 +14,8 @@ from apps.accounts.models import StaffProfile
 from apps.accounts.utas_branches import UtasBranch
 from apps.artifacts.models import Artifact
 from apps.exam_moderation.forms import ExamPaperUploadForm
-from apps.exam_moderation.models import ExamModerationCLO, ExamModerationMappingRow, ExamModerationRequest
+from apps.exam_moderation.models import ExamModerationCLO, ExamModerationMappingRow, ExamModerationRequest, SecureExamPaper
+from apps.exam_moderation.paper_access import has_exam_paper_v1
 from apps.exam_moderation.services import CloInput, MappingRowInput, build_tos_preview
 from apps.exam_moderation.validators import validate_exam_paper_is_pdf
 
@@ -210,9 +211,14 @@ class ExamModerationExamPaperUploadViewTests(TestCase):
         r = self.client.post(reverse("exam_moderation_edit", args=[req.pk]), data)
         self.assertEqual(r.status_code, 200)
         req.refresh_from_db()
-        self.assertIsNotNone(req.exam_paper_artifact_id)
-        art = Artifact.objects.get(pk=req.exam_paper_artifact_id)
-        self.assertEqual(art.artifact_type, "EXAM_PAPER")
+        self.assertTrue(has_exam_paper_v1(req))
+        paper = SecureExamPaper.objects.filter(
+            moderation_request=req,
+            version=SecureExamPaper.VERSION_EXAM_1,
+            is_active=True,
+        ).first()
+        self.assertIsNotNone(paper)
+        self.assertIsNone(req.exam_paper_artifact_id)
 
     def test_post_non_pdf_rejected(self):
         req = self._draft_with_tos()
@@ -222,5 +228,6 @@ class ExamModerationExamPaperUploadViewTests(TestCase):
         r = self.client.post(reverse("exam_moderation_edit", args=[req.pk]), data)
         self.assertEqual(r.status_code, 200)
         req.refresh_from_db()
+        self.assertFalse(has_exam_paper_v1(req))
         self.assertIsNone(req.exam_paper_artifact_id)
         self.assertContains(r, "valid PDF")

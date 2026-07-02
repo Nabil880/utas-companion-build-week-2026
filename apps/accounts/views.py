@@ -32,8 +32,14 @@ from apps.auth_security.services import (
     record_login_success,
 )
 
-from .models import Committee, CommitteeMembership, StaffProfile
+from .models import Committee, CommitteeDefinition, CommitteeMembership, StaffProfile
 from .role_policy import user_may_manage_committees
+from .committee_definitions import (
+    create_or_reuse_committee_from_definition,
+    definitions_for_manager_scope,
+)
+from .committee_branch_scope import branches_equivalent, normalize_branch_value
+from .utas_branches import branch_from_config_value
 from .role_resolution import get_effective_role_key
 from .utas_branches import UtasBranch
 
@@ -164,23 +170,34 @@ def _committee_manager_scope(user):
 def _scope_filter_for_manager(scope):
     if not scope or scope.get("mode") == "ALL":
         return {}
+    branch = (scope.get("branch") or "").strip()
     if scope["mode"] == "UNIT":
-        return {
+        filt = {
             "scope_level": "UNIT",
-            "branch": scope.get("branch", ""),
             "unit": scope.get("unit", ""),
         }
+        if branch:
+            filt["branch__iexact"] = branch
+        else:
+            filt["branch"] = ""
+        return filt
     if scope["mode"] == "DEPARTMENT":
-        return {
+        filt = {
             "scope_level": "DEPARTMENT",
-            "branch": scope.get("branch", ""),
             "department": scope.get("department", ""),
         }
+        if branch:
+            filt["branch__iexact"] = branch
+        else:
+            filt["branch"] = ""
+        return filt
     return {}
 
 
 def _manageable_committees_for_user(user, scope):
-    qs = Committee.objects.filter(active=True).prefetch_related("memberships__staff_profile__user")
+    qs = Committee.objects.filter(active=True).select_related("definition").prefetch_related(
+        "memberships__staff_profile__user"
+    )
     if scope and scope.get("mode") != "ALL":
         qs = qs.filter(**_scope_filter_for_manager(scope))
     return qs.order_by("name", "branch", "unit", "department")
@@ -190,10 +207,21 @@ def _eligible_staff_profiles_for_scope(scope):
     qs = StaffProfile.objects.select_related("user").order_by("name")
     if not scope or scope.get("mode") == "ALL":
         return qs
+    branch = (scope.get("branch") or "").strip()
     if scope["mode"] == "UNIT":
-        return qs.filter(branch=scope.get("branch", ""), unit=scope.get("unit", ""))
+        filt = {"unit": scope.get("unit", "")}
+        if branch:
+            filt["branch__iexact"] = branch
+        else:
+            filt["branch"] = ""
+        return qs.filter(**filt)
     if scope["mode"] == "DEPARTMENT":
-        return qs.filter(branch=scope.get("branch", ""), department=scope.get("department", ""))
+        filt = {"department": scope.get("department", "")}
+        if branch:
+            filt["branch__iexact"] = branch
+        else:
+            filt["branch"] = ""
+        return qs.filter(**filt)
     return qs.none()
 
 
@@ -259,22 +287,37 @@ def _validate_committee_org_post(scope_level, branch, unit, department, org_ctx)
     allowed_branches = set(org_ctx["staff_branch_choices"])
     allowed_units = set(org_ctx["staff_unit_choices"])
     allowed_depts = set(org_ctx["staff_department_choices"])
-    if branch and branch not in allowed_branches:
+    canonical_branch = branch_from_config_value(branch) or branch
+    if branch and branch not in allowed_branches and canonical_branch not in allowed_branches:
         return "Invalid branch selection."
     if unit and unit not in allowed_units:
         return "Invalid unit selection."
     if department and department not in allowed_depts:
         return "Invalid department selection."
 
+    def profiles_for_branch_unit():
+        for profile in StaffProfile.objects.filter(unit=unit):
+            profile_branch = branch_from_config_value(profile.branch) or profile.branch
+            if (profile_branch or "").casefold() == (canonical_branch or "").casefold():
+                return True
+        return False
+
+    def profiles_for_branch_department():
+        for profile in StaffProfile.objects.filter(department=department):
+            profile_branch = branch_from_config_value(profile.branch) or profile.branch
+            if (profile_branch or "").casefold() == (canonical_branch or "").casefold():
+                return True
+        return False
+
     if scope_level == "UNIT":
         if not branch or not unit:
             return "Select branch and unit for a unit-scoped committee."
-        if not StaffProfile.objects.filter(branch=branch, unit=unit).exists():
+        if not profiles_for_branch_unit():
             return "No staff profile matches the selected branch and unit."
     elif scope_level == "DEPARTMENT":
         if not branch or not department:
             return "Select branch and department for a department-scoped committee."
-        if not StaffProfile.objects.filter(branch=branch, department=department).exists():
+        if not profiles_for_branch_department():
             return "No staff profile matches the selected branch and department."
     elif scope_level == "BRANCH":
         if not branch:
@@ -283,7 +326,7 @@ def _validate_committee_org_post(scope_level, branch, unit, department, org_ctx)
         if not department:
             return "Select a department for a college-scoped committee."
         if branch:
-            if not StaffProfile.objects.filter(branch=branch, department=department).exists():
+            if not profiles_for_branch_department():
                 return "No staff profile matches the selected branch and department."
         else:
             if not StaffProfile.objects.filter(department=department).exists():
@@ -300,13 +343,13 @@ def _user_may_manage_committee(user, committee, scope):
     if scope.get("mode") == "UNIT":
         return (
             committee.scope_level == "UNIT"
-            and (committee.branch or "") == scope.get("branch", "")
+            and branches_equivalent(committee.branch, scope.get("branch", ""))
             and (committee.unit or "") == scope.get("unit", "")
         )
     if scope.get("mode") == "DEPARTMENT":
         return (
             committee.scope_level == "DEPARTMENT"
-            and (committee.branch or "") == scope.get("branch", "")
+            and branches_equivalent(committee.branch, scope.get("branch", ""))
             and (committee.department or "") == scope.get("department", "")
         )
     return False
@@ -326,17 +369,48 @@ def committee_management_view(request):
         committee = Committee.objects.filter(pk=committee_id).first() if committee_id else None
 
         if action == "create_committee":
+            creation_mode = (request.POST.get("creation_mode") or "definition").strip().lower()
+            definition_id = (request.POST.get("committee_definition_id") or "").strip()
             name = (request.POST.get("committee_name") or "").strip()
             scope_level = (request.POST.get("scope_level") or "").strip().upper()
             branch = (request.POST.get("branch") or "").strip()
             unit = (request.POST.get("unit") or "").strip()
             department = (request.POST.get("department") or "").strip()
 
-            if not name:
-                messages.error(request, "Enter a committee name.")
-                return redirect("committee_management")
-
             if scope.get("mode") == "ALL":
+                if creation_mode == "custom":
+                    if not name:
+                        messages.error(request, "Enter a custom committee name.")
+                        return redirect("committee_management")
+                    if scope_level not in {"UNIT", "DEPARTMENT", "COLLEGE", "BRANCH"}:
+                        messages.error(request, "Select a valid committee scope.")
+                        return redirect("committee_management")
+                    branch, unit, department = _normalize_committee_scope_fields(
+                        scope_level, branch, unit, department
+                    )
+                    org_ctx = _committee_org_dropdown_context()
+                    val = _validate_committee_org_post(scope_level, branch, unit, department, org_ctx)
+                    if val:
+                        messages.error(request, val)
+                        return redirect("committee_management")
+                    canonical_branch = normalize_branch_value(branch)
+                    _, created = Committee.objects.get_or_create(
+                        name=name,
+                        scope_level=scope_level,
+                        branch=canonical_branch,
+                        unit=unit,
+                        department=department,
+                        defaults={"active": True, "created_by": request.user},
+                    )
+                    if created:
+                        messages.success(request, f"{name} was added.")
+                    else:
+                        messages.info(request, f"{name} already exists in that scope.")
+                    return redirect("committee_management")
+
+                if not definition_id:
+                    messages.error(request, "Select a committee from the catalog.")
+                    return redirect("committee_management")
                 if scope_level not in {"UNIT", "DEPARTMENT", "COLLEGE", "BRANCH"}:
                     messages.error(request, "Select a valid committee scope.")
                     return redirect("committee_management")
@@ -353,21 +427,49 @@ def committee_management_view(request):
                 branch = scope.get("branch", "")
                 unit = scope.get("unit", "")
                 department = ""
+                if not definition_id:
+                    messages.error(request, "Select a committee from the catalog.")
+                    return redirect("committee_management")
             elif scope.get("mode") == "DEPARTMENT":
                 scope_level = "DEPARTMENT"
                 branch = scope.get("branch", "")
                 department = scope.get("department", "")
                 unit = ""
+                if not definition_id:
+                    messages.error(request, "Select a committee from the catalog.")
+                    return redirect("committee_management")
+            else:
+                messages.error(request, "Unknown manager scope.")
+                return redirect("committee_management")
 
-            Committee.objects.get_or_create(
-                name=name,
+            definition = CommitteeDefinition.objects.filter(pk=definition_id, active=True).first()
+            if not definition:
+                messages.error(request, "Select a valid committee from the catalog.")
+                return redirect("committee_management")
+
+            allowed_definitions = {str(item.pk) for item in definitions_for_manager_scope(scope)}
+            if scope.get("mode") != "ALL" and definition_id not in allowed_definitions:
+                messages.error(request, "That committee is not available for your scope.")
+                return redirect("committee_management")
+
+            canonical_branch = normalize_branch_value(branch)
+            committee, created, linked_legacy = create_or_reuse_committee_from_definition(
+                definition=definition,
                 scope_level=scope_level,
-                branch=branch,
+                branch=canonical_branch,
                 unit=unit,
                 department=department,
-                defaults={"active": True, "created_by": request.user},
+                created_by=request.user,
             )
-            messages.success(request, f"{name} was added.")
+            if created:
+                messages.success(request, f"{committee.name} was added from the catalog.")
+            elif linked_legacy:
+                messages.success(
+                    request,
+                    f"Existing committee “{committee.name}” was linked to the catalog entry.",
+                )
+            else:
+                messages.info(request, f"{committee.name} already exists in your scope.")
             return redirect("committee_management")
 
         if action == "assign" and committee:
@@ -425,6 +527,7 @@ def committee_management_view(request):
             "committee_scope_choices": Committee.SCOPE_LEVEL_CHOICES,
             "manager_scope": scope,
             "staff_branch_choices": org_ctx["staff_branch_choices"],
+            "committee_definitions": definitions_for_manager_scope(scope),
             "committee_org": {
                 "unitsByBranch": org_ctx["units_by_branch"],
                 "deptsByBranch": org_ctx["departments_by_branch"],

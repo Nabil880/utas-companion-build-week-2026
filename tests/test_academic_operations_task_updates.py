@@ -10,6 +10,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -62,6 +63,8 @@ class TaskUpdateServiceTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         StaffProfile.objects.create(
             user=cls.lecturer,
@@ -70,12 +73,15 @@ class TaskUpdateServiceTests(TestCase):
             role=cls.r_lect,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         cls.task = am.OperationsTask.objects.create(
             title="T",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=cls.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
 
     def test_visible_user_can_list_updates(self):
@@ -146,6 +152,8 @@ class TaskUpdateViewTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         StaffProfile.objects.create(
             user=cls.lecturer,
@@ -154,6 +162,8 @@ class TaskUpdateViewTests(TestCase):
             role=cls.r_lect,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         cls.task = am.OperationsTask.objects.create(
             title="View T",
@@ -161,6 +171,7 @@ class TaskUpdateViewTests(TestCase):
             target_department=DEPT_EAT,
             requires_acknowledgement=True,
             created_by=cls.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
         services.append_system_task_update(cls.task, "Task created.")
 
@@ -253,6 +264,8 @@ class TaskUpdateCoordinatorFlowTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
 
     def test_create_edit_deactivate_system_lines(self):
@@ -305,12 +318,15 @@ class TaskUpdateTemplateGenerationTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         cls.tmpl = am.OperationsTaskTemplate.objects.create(
             title="Tpl X",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=cls.mgr,
+            target_branch=UtasBranch.MUSCAT,
         )
 
     def test_generate_from_template_system_line(self):

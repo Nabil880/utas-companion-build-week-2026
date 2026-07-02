@@ -1,7 +1,19 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.conf import settings
+from django.db.models import Q
+from django.utils import timezone
+from pathlib import Path
 
 from .utas_branches import UtasBranch
+
+
+def user_saved_signature_upload_to(instance, filename):
+    suffix = Path(filename).suffix.lower() or ".png"
+    if suffix not in (".png", ".jpg", ".jpeg"):
+        suffix = ".png"
+    stamp = timezone.now().strftime("%Y/%m")
+    return f"user_saved_signatures/{stamp}/user_{instance.user_id}{suffix}"
 
 
 class Role(models.Model):
@@ -53,6 +65,11 @@ class StaffProfile(models.Model):
     specialization = models.CharField(max_length=128, blank=True, help_text="e.g. Computer Engineering; used for PC audit scope")
     office = models.CharField(max_length=128, blank=True, help_text="Room/office from config")
     extension = models.CharField(max_length=64, blank=True, help_text="Office extension from config")
+    mobile_number = models.CharField(
+        max_length=30,
+        blank=True,
+        help_text="Optional mobile/contact number for official forms and modules.",
+    )
     role = models.ForeignKey(
         Role,
         on_delete=models.SET_NULL,
@@ -77,15 +94,57 @@ class StaffProfile(models.Model):
         return f"{self.name} ({self.email})"
 
 
-class Committee(models.Model):
-    SCOPE_LEVEL_CHOICES = [
-        ("UNIT", "Unit"),
-        ("DEPARTMENT", "Department"),
-        ("COLLEGE", "College"),
-        ("BRANCH", "Branch"),
+COMMITTEE_SCOPE_LEVEL_CHOICES = [
+    ("UNIT", "Unit"),
+    ("DEPARTMENT", "Department"),
+    ("COLLEGE", "College"),
+    ("BRANCH", "Branch"),
+]
+
+
+class CommitteeDefinition(models.Model):
+    KIND_COMMITTEE = "COMMITTEE"
+    KIND_COORDINATOR = "COORDINATOR"
+    KIND_LAB_INCHARGE = "LAB_INCHARGE"
+    KIND_CHOICES = [
+        (KIND_COMMITTEE, "Committee"),
+        (KIND_COORDINATOR, "Coordinator"),
+        (KIND_LAB_INCHARGE, "Lab in-charge"),
     ]
 
+    key = models.CharField(max_length=64, unique=True)
+    display_name = models.CharField(max_length=255)
+    definition_kind = models.CharField(max_length=16, choices=KIND_CHOICES)
+    default_scope_level = models.CharField(
+        max_length=16,
+        choices=COMMITTEE_SCOPE_LEVEL_CHOICES,
+        default="UNIT",
+    )
+    aliases = models.JSONField(default=list, blank=True)
+    active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "display_name", "key"]
+
+    def __str__(self):
+        return f"{self.display_name} ({self.key})"
+
+
+class Committee(models.Model):
+    SCOPE_LEVEL_CHOICES = COMMITTEE_SCOPE_LEVEL_CHOICES
+
     name = models.CharField(max_length=128)
+    definition = models.ForeignKey(
+        CommitteeDefinition,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="committees",
+    )
     scope_level = models.CharField(max_length=16, choices=SCOPE_LEVEL_CHOICES)
     branch = models.CharField(max_length=32, blank=True)
     unit = models.CharField(max_length=255, blank=True)
@@ -104,6 +163,9 @@ class Committee(models.Model):
     class Meta:
         ordering = ["scope_level", "name", "branch", "unit", "department"]
         unique_together = ("name", "scope_level", "branch", "unit", "department")
+        indexes = [
+            models.Index(fields=["definition", "branch", "unit", "department"]),
+        ]
 
     def __str__(self):
         scope = self.get_scope_level_display()
@@ -143,3 +205,52 @@ class CommitteeMembership(models.Model):
 
     def __str__(self):
         return f"{self.staff_profile.name} -> {self.committee.name} ({self.role})"
+
+
+class UserSavedSignature(models.Model):
+    SOURCE_UPLOADED = "UPLOADED"
+    SOURCE_DRAWN = "DRAWN"
+    SOURCE_CHOICES = [
+        (SOURCE_UPLOADED, "Uploaded"),
+        (SOURCE_DRAWN, "Drawn"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_signatures",
+    )
+    signature_image = models.ImageField(upload_to=user_saved_signature_upload_to)
+    source_type = models.CharField(max_length=16, choices=SOURCE_CHOICES)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="saved_signatures_created",
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="saved_signatures_updated",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=Q(is_active=True),
+                name="accounts_unique_active_saved_signature_per_user",
+            )
+        ]
+
+    def __str__(self):
+        state = "active" if self.is_active else "inactive"
+        return f"Saved signature ({state}) for user {self.user_id}"

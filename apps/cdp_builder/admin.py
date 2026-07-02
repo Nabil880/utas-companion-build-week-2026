@@ -1,11 +1,11 @@
 from django.contrib import admin
-from .models import CDPDocument, CDPSignOff, CDPAIApprovalReview, CDPAIReviewJob, CDPTemplate
+from .models import CDPDocument, CDPSignOff, CDPAIApprovalReview, CDPAIReviewJob, CDPAIReviewBaseline, CDPTemplate
 
 
 @admin.register(CDPDocument)
 class CDPDocumentAdmin(admin.ModelAdmin):
-    list_display = ("course_code", "course_title", "semester", "academic_year", "status", "owner", "revision", "updated_at")
-    list_filter = ("status", "semester")
+    list_display = ("course_code", "course_title", "branch", "semester", "academic_year", "status", "owner", "revision", "updated_at")
+    list_filter = ("status", "branch", "semester")
     search_fields = ("course_code", "course_title")
     raw_id_fields = ("owner", "workflow")
 
@@ -71,6 +71,29 @@ class CDPAIReviewJobAdmin(admin.ModelAdmin):
     )
 
     def has_add_permission(self, request):
+        return False
+
+
+@admin.register(CDPAIReviewBaseline)
+class CDPAIReviewBaselineAdmin(admin.ModelAdmin):
+    list_display = ("cdp_document", "source_job", "model_used", "created_by", "created_at")
+    list_filter = ("model_used", "created_at")
+    search_fields = ("cdp_document__course_code", "cdp_document__course_title", "created_by__username")
+    raw_id_fields = ("cdp_document", "source_job", "created_by")
+    readonly_fields = (
+        "cdp_document",
+        "source_job",
+        "baseline_output_json",
+        "baseline_full_review_text",
+        "model_used",
+        "created_by",
+        "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
 

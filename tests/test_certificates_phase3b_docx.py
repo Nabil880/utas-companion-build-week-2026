@@ -7,11 +7,13 @@ import tempfile
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from docx import Document
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.certificates.certificate_catalog import resolve_docx_template_slug
 from apps.certificates.certificate_docx import (
     TEMPLATE_FILES,
@@ -21,6 +23,8 @@ from apps.certificates.certificate_docx import (
 )
 from apps.certificates.models import CertificateActionLog, CertificateRecipient, CertificateRequest
 from apps.workflows.models import AuditLog
+
+from tests.certificates_test_helpers import DISTINCT_SAVED_PNG, LEGACY_PROFILE_PNG
 
 User = get_user_model()
 
@@ -46,6 +50,7 @@ def _base_request(**kwargs):
         created_by=kwargs.pop("created_by"),
         unit_snapshot=U,
         department_snapshot=DEPT,
+        branch_snapshot=UtasBranch.MUSCAT,
         status=CertificateRequest.Status.SUBMITTED_TO_HOU,
         certificate_type=CertificateRequest.CertificateType.APPRECIATION,
         category=CertificateRequest.Category.GUEST_SPEAKER,
@@ -303,6 +308,33 @@ class CertificatesPhase3bDocxTests(TestCase):
         self.assertEqual(ctx["pronoun_possessive"], "her")
         self.assertEqual(ctx["hou_title"], "Head of Unit")
         self.assertEqual(ctx["hod_title"], "Head of Department")
+
+    def test_build_placeholder_context_prefers_request_hou_snapshot_over_profile(self):
+        req = CertificateRequest.objects.create(
+            created_by=self.user_hr,
+            unit_snapshot=U,
+            department_snapshot=DEPT,
+            status=CertificateRequest.Status.HOU_APPROVED_PENDING_HOD,
+            category=CertificateRequest.Category.GUEST_SPEAKER,
+            certificate_type=CertificateRequest.CertificateType.APPRECIATION,
+            event_name="Talk",
+        )
+        CertificateRecipient.objects.create(request=req, full_name="Guest", display_order=0)
+        req.hou_reviewer = self.user_hou
+        req.hou_signature_image.save(
+            "hou_snap.png",
+            SimpleUploadedFile("hou_snap.png", DISTINCT_SAVED_PNG, content_type="image/png"),
+            save=False,
+        )
+        req.save(update_fields=["hou_reviewer", "hou_signature_image"])
+        sp = self.user_hou.staff_profile
+        sp.signature_image.save(
+            "legacy.png",
+            SimpleUploadedFile("legacy.png", LEGACY_PROFILE_PNG, content_type="image/png"),
+            save=True,
+        )
+        _ctx, images = build_placeholder_context(req, acting_user=self.user_hod, preview=False)
+        self.assertEqual(images.get("hou_signature"), DISTINCT_SAVED_PNG)
 
     def test_render_docx_produces_bytes(self):
         req = _base_request(created_by=self.user_hr)

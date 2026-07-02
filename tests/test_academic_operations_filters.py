@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -39,12 +40,14 @@ class BoardFilterServiceTests(TestCase):
             title="A",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t2 = am.OperationsTask.objects.create(
             title="B",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         data = {
@@ -69,12 +72,14 @@ class BoardFilterServiceTests(TestCase):
             title="W1",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t2 = am.OperationsTask.objects.create(
             title="W2",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         data = {
@@ -99,6 +104,7 @@ class BoardFilterServiceTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             due_date=d1,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t2 = am.OperationsTask.objects.create(
@@ -106,6 +112,7 @@ class BoardFilterServiceTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             due_date=d2,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         data = {
@@ -127,6 +134,7 @@ class BoardFilterServiceTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             requires_acknowledgement=True,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t_no = am.OperationsTask.objects.create(
@@ -134,12 +142,14 @@ class BoardFilterServiceTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             requires_acknowledgement=False,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t_unit = am.OperationsTask.objects.create(
             title="U",
             scope_type=am.OperationsTask.SCOPE_UNIT,
             target_unit=UNIT_CE,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t_lo = am.OperationsTask.objects.create(
@@ -147,6 +157,7 @@ class BoardFilterServiceTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             priority=am.OperationsTask.PRIORITY_LOW,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         col = {
@@ -198,12 +209,14 @@ class NotificationFilterServiceTests(TestCase):
             title="O",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t2 = am.OperationsTask.objects.create(
             title="S",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         n = {
@@ -225,12 +238,14 @@ class NotificationFilterServiceTests(TestCase):
             title="O",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         t2 = am.OperationsTask.objects.create(
             title="D",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         n = {
@@ -253,12 +268,14 @@ class NotificationFilterServiceTests(TestCase):
             title="R",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         tu = am.OperationsTask.objects.create(
             title="U",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.mgr,
         )
         n = {
@@ -305,6 +322,7 @@ class BoardViewFilterTests(TestCase):
             priority=am.OperationsTask.PRIORITY_LOW,
             status=am.OperationsTask.STATUS_NEW,
             due_date=d + timedelta(days=7),
+            target_branch=UtasBranch.MUSCAT,
             created_by=cls.mgr,
         )
         am.OperationsTask.objects.create(
@@ -315,6 +333,7 @@ class BoardViewFilterTests(TestCase):
             priority=am.OperationsTask.PRIORITY_MEDIUM,
             status=am.OperationsTask.STATUS_NEW,
             due_date=d + timedelta(days=8),
+            target_branch=UtasBranch.MUSCAT,
             created_by=cls.mgr,
         )
         am.OperationsTask.objects.create(
@@ -325,6 +344,7 @@ class BoardViewFilterTests(TestCase):
             priority=am.OperationsTask.PRIORITY_LOW,
             status=am.OperationsTask.STATUS_NEW,
             due_date=d,
+            target_branch=UtasBranch.MUSCAT,
             created_by=cls.mgr,
         )
 
@@ -378,6 +398,7 @@ class NotificationViewFilterTests(TestCase):
             target_department=DEPT_EAT,
             status=am.OperationsTask.STATUS_NEW,
             due_date=d,
+            target_branch=UtasBranch.MUSCAT,
             created_by=cls.mgr,
         )
 
@@ -406,12 +427,14 @@ class VisibilityUnchangedFilterTests(TestCase):
             title="EAT t",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=m,
         )
         am.OperationsTask.objects.create(
             title="PSC t",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department="Preparatory Studies Centre",
+            target_branch=UtasBranch.MUSCAT,
             created_by=m,
         )
         a = list(

@@ -444,6 +444,13 @@ Decision rules:
 - APPROVE_WITH_MINOR_NOTES is for small improvements that do not block approval.
 - In all findings, `area` must use the schema labels (e.g. `resources`, `theory_weekly_plan`) — never pipeline stage keys such as `resource_suitability` or `theory_evidence`.
 - final_decision_note must not contradict the recommendation, checklist, or findings.
+
+When `prior_creator_ai_review` is supplied in the user payload:
+- Use it to judge whether earlier creator-side concerns appear addressed, partially addressed, unresolved, or no longer applicable.
+- Ground your approval recommendation in the current CDP evidence AND this prior creator AI feedback when relevant.
+- Use normal operational language in your output (e.g. "Earlier concerns about assessment alignment appear to have been addressed", "Some remaining suggestions relate to weekly topic detail").
+- Never use the words: baseline, snapshot, follow-up review, initial AI review, compared with baseline, internal metric, KPI, pillar, measurement dashboard.
+- If `course_type_has_no_practical_component` is true, do not penalize missing practical weekly distribution; treat prior practical-weekly suggestions as no longer applicable unless they affect theory or assessment.
 """.strip()
 
 
@@ -546,16 +553,20 @@ def build_approver_synthesis_messages(
     practical_evidence: dict[str, Any],
     assessment_alignment: dict[str, Any],
     resource_suitability: dict[str, Any],
+    creator_context: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     user = {
         "review_stage": "approver_synthesis",
         "course_code": parsed_input["course_code"],
         "course_title": parsed_input["course_title"],
+        "practical_lab_applicable": parsed_input.get("practical_lab_applicable", True),
         "theory_evidence": theory_evidence,
         "practical_evidence": practical_evidence,
         "assessment_alignment": assessment_alignment,
         "resource_suitability": resource_suitability,
     }
+    if creator_context:
+        user["prior_creator_ai_review"] = creator_context
     return _messages(APPROVER_SYNTHESIS_SYSTEM_PROMPT, user)
 
 
@@ -589,5 +600,6 @@ def build_messages_from_job_input(payload: dict[str, Any], stage: str, **kwargs:
             practical_evidence=kwargs["practical_evidence"],
             assessment_alignment=kwargs["assessment_alignment"],
             resource_suitability=kwargs["resource_suitability"],
+            creator_context=kwargs.get("creator_context"),
         )
     raise ValueError(f"Unknown stage: {stage}")

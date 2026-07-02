@@ -1,5 +1,5 @@
 """
-Celery tasks for CDP Builder (Phase AI-2B / AI-5A).
+Celery tasks for CDP Builder (Phase AI-2B / AI-5A / Phase 5 follow-up).
 """
 
 from __future__ import annotations
@@ -8,8 +8,11 @@ from celery import shared_task
 from django.db import transaction
 
 from apps.platform_ai.errors import PlatformAIError
+from apps.workflows.models import AuditLog
 
 from . import ai_jobs
+from .ai_review_followup_pipeline import run_cdp_ai_followup_pipeline
+from .ai_review_followup_schema import CDPAIFollowUpValidationError
 from .ai_review_v3_pipeline import run_cdp_ai_review_v3_pipeline
 from .ai_review_v3_schema import CDPAIReviewV3ValidationError
 from .models import CDPAIReviewJob
@@ -42,7 +45,10 @@ def run_cdp_ai_review_job(job_id: int) -> None:
         ai_jobs.mark_cdp_ai_job_running(locked)
 
     try:
-        bundle, text, used_model = run_cdp_ai_review_v3_pipeline(locked)
+        if locked.purpose == CDPAIReviewJob.Purpose.FOLLOW_UP_REVIEW:
+            bundle, text, used_model = run_cdp_ai_followup_pipeline(locked)
+        else:
+            bundle, text, used_model = run_cdp_ai_review_v3_pipeline(locked)
     except PlatformAIError as exc:
         with transaction.atomic():
             locked = CDPAIReviewJob.objects.select_for_update().filter(pk=job_id).first()
@@ -50,7 +56,7 @@ def run_cdp_ai_review_job(job_id: int) -> None:
                 return
             ai_jobs.mark_cdp_ai_job_failed(locked, exc)
         return
-    except CDPAIReviewV3ValidationError as exc:
+    except (CDPAIReviewV3ValidationError, CDPAIFollowUpValidationError) as exc:
         with transaction.atomic():
             locked = CDPAIReviewJob.objects.select_for_update().filter(pk=job_id).first()
             if not locked or locked.status != CDPAIReviewJob.Status.RUNNING:
@@ -85,6 +91,24 @@ def run_cdp_ai_review_job(job_id: int) -> None:
                 output_json=bundle,
             )
             ai_jobs.persist_approval_review_log(job=locked, full_text=text, parsed=log_fields)
+        elif locked.purpose == CDPAIReviewJob.Purpose.FOLLOW_UP_REVIEW:
+            ai_jobs.mark_cdp_ai_job_completed(
+                locked,
+                full_review_text=text,
+                model_used=used_model,
+                output_json=bundle,
+            )
+            if locked.requested_by_id:
+                AuditLog.objects.create(
+                    actor=locked.requested_by,
+                    action="CDP_AI_REVIEW_RERUN_COMPLETED",
+                    entity_type="CDPAIReviewJob",
+                    entity_id=str(locked.pk),
+                    after={
+                        "cdp_document_id": locked.cdp_document_id,
+                        "improvement_percent": bundle.get("improvement_percent"),
+                    },
+                )
         else:
             ai_jobs.mark_cdp_ai_job_completed(
                 locked,
@@ -92,3 +116,6 @@ def run_cdp_ai_review_job(job_id: int) -> None:
                 model_used=used_model,
                 output_json=bundle,
             )
+            from apps.cdp_builder.ai_baseline import try_create_baseline_from_owner_job
+
+            try_create_baseline_from_owner_job(locked)

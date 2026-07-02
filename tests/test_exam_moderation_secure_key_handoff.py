@@ -1,47 +1,87 @@
-"""EM-SEC-2: in-app secure key handoff for Exam Moderation."""
+"""EM-SEC-4D: legacy in-app key handoff retired; shared package secret is active."""
 
-import json
+from __future__ import annotations
+
+import io
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
+from apps.accounts.models import Role, StaffProfile
 from apps.catalog.models import Course
-from apps.exam_moderation.key_handoff import pickup_handoff_key
+from apps.dashboard.audit_display import build_audit_log_display
+from apps.exam_moderation.key_handoff import create_key_handoff, pickup_handoff_key
 from apps.exam_moderation.models import (
+    ExamModerationPackageSecret,
     ExamModerationRequest,
     SecureExamPaper,
     SecureExamPaperAccessGrant,
     SecureExamPaperKeyHandoff,
 )
-from apps.exam_moderation.paper_access import store_encrypted_exam_paper_upload
-from apps.exam_moderation.secure_papers import SecurePaperAccessError
+from apps.exam_moderation.package_secret import generate_package_secret
+from apps.exam_moderation.paper_access import (
+    create_access_grant,
+    issue_pc_review_access_keys,
+    store_encrypted_exam_paper_upload,
+)
+from apps.exam_moderation.secure_papers import SecurePaperAccessError, storage_unwrap_dek
 from apps.workflows.models import AuditLog
 
 User = get_user_model()
-PDF = b"%PDF-1.4 handoff test content"
+PDF = b"%PDF-1.4 handoff retirement test"
+
+
+def _minimal_pdf_bytes() -> bytes:
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(72, 720, "Exam paper")
+    c.save()
+    return buf.getvalue()
 
 
 @override_settings(SECRET_KEY="test-secret-key-for-exam-paper-storage-wrap")
-class SecureKeyHandoffTests(TestCase):
+class ExamModerationHandoffRetirementTests(TestCase):
     def setUp(self):
+        self.client = Client(enforce_csrf_checks=False)
         self.owner = User.objects.create_user(
-            username="ho_owner", email="ho_owner@example.com", password="ho-pass"
+            username="ret_owner",
+            email="ret_owner@example.com",
+            password="ret-pass",
         )
         self.moderator = User.objects.create_user(
-            username="ho_mod", email="ho_mod@example.com", password="ho-pass"
+            username="ret_mod",
+            email="ret_mod@example.com",
+            password="ret-pass",
         )
         self.pc = User.objects.create_user(
-            username="ho_pc", email="ho_pc@example.com", password="ho-pass"
+            username="ret_pc",
+            email="ret_pc@example.com",
+            password="ret-pass",
         )
-        self.other = User.objects.create_user(
-            username="ho_other", email="ho_other@example.com", password="ho-pass"
+        self.hou = User.objects.create_user(
+            username="ret_hou",
+            email="ret_hou@example.com",
+            password="ret-pass",
         )
-        self.superuser = User.objects.create_superuser(
-            username="ho_su", email="ho_su@example.com", password="ho-pass"
+        role_hou = Role.objects.create(key="HOU", name="Head of Unit")
+        StaffProfile.objects.create(
+            user=self.hou,
+            name="HoU",
+            email=self.hou.email,
+            role=role_hou,
+            unit="EECE",
+            specialization="Computer Engineering",
         )
         self.course = Course.objects.create(
-            code="HOEM101", title="Handoff Course", unit="EECE", active=True
+            code="RETEM101",
+            title="Handoff Retirement Course",
+            unit="EECE",
+            active=True,
         )
         self.req = ExamModerationRequest.objects.create(
             created_by=self.owner,
@@ -61,165 +101,259 @@ class SecureKeyHandoffTests(TestCase):
             status="MODERATOR_ASSIGNED",
         )
 
-    def _upload_v1(self):
+    def _upload(self):
         return store_encrypted_exam_paper_upload(
             self.req,
-            version=1,
+            version=SecureExamPaper.VERSION_EXAM_1,
             plain_bytes=PDF,
             original_filename="exam.pdf",
             content_type="application/pdf",
             uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
         )
 
-    def test_upload_creates_handoff_without_plaintext_in_db(self):
-        paper, access_key = self._upload_v1()
-        handoff = SecureExamPaperKeyHandoff.objects.get(
-            secure_exam_paper=paper,
+    def test_new_upload_does_not_create_access_grant(self):
+        self._upload()
+        self.assertFalse(
+            SecureExamPaperAccessGrant.objects.filter(
+                secure_paper__moderation_request=self.req
+            ).exists()
+        )
+
+    def test_new_upload_does_not_create_handoff(self):
+        self._upload()
+        self.assertFalse(
+            SecureExamPaperKeyHandoff.objects.filter(moderation_request=self.req).exists()
+        )
+
+    def test_pc_review_get_does_not_create_handoff(self):
+        self._upload()
+        self.req.status = "SUBMITTED_TO_PROGRAM_COORDINATOR"
+        self.req.save(update_fields=["status"])
+        self.client.login(username="ret_pc", password="ret-pass")
+        self.client.get(reverse("exam_moderation_review", args=[self.req.pk]))
+        self.assertFalse(
+            SecureExamPaperKeyHandoff.objects.filter(
+                moderation_request=self.req,
+                role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,
+            ).exists()
+        )
+
+    def test_issue_pc_review_access_keys_is_no_op(self):
+        paper = self._upload()
+        results = issue_pc_review_access_keys(self.req, created_by=self.pc)
+        self.assertEqual(results, [])
+        self.assertFalse(
+            SecureExamPaperAccessGrant.objects.filter(secure_paper=paper).exists()
+        )
+
+    def test_create_access_grant_does_not_create_handoff(self):
+        paper = self._upload()
+        dek = storage_unwrap_dek(
+            bytes(paper.storage_wrap_nonce),
+            bytes(paper.storage_wrapped_dek),
+            paper.pk,
+        )
+        create_access_grant(
+            paper,
             role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            recipient=self.moderator,
+            created_by=self.owner,
+            dek=dek,
+            create_handoff=True,
         )
-        self.assertEqual(handoff.status, SecureExamPaperKeyHandoff.STATUS_PENDING)
-        self.assertTrue(handoff.sealed_key_blob)
-        blob = json.dumps(
-            {
-                "sealed": handoff.sealed_key_blob.hex()
-                if handoff.sealed_key_blob
-                else "",
-                "fingerprint": SecureExamPaperAccessGrant.objects.get(
-                    pk=handoff.access_grant_id
-                ).key_fingerprint,
-            }
+        self.assertFalse(
+            SecureExamPaperKeyHandoff.objects.filter(secure_exam_paper=paper).exists()
         )
-        self.assertNotIn(access_key, blob)
 
-    def test_moderator_picks_up_key_once(self):
-        self._upload_v1()
-        handoff = SecureExamPaperKeyHandoff.objects.get(
-            recipient=self.moderator, status=SecureExamPaperKeyHandoff.STATUS_PENDING
-        )
-        self.client.login(username="ho_mod", password="ho-pass")
+    def test_edit_review_pages_have_no_handoff_ui(self):
+        self.req.status = "DRAFT"
+        self.req.save(update_fields=["status"])
+        self._upload()
+        generate_package_secret(self.req, created_by=self.owner)
+        self.client.login(username="ret_owner", password="ret-pass")
+        edit = self.client.get(reverse("exam_moderation_edit", args=[self.req.pk]))
+        self.assertEqual(edit.status_code, 200)
+        body = edit.content.decode()
+        self.assertNotIn("Open secure key", body)
+        self.assertNotIn("Key handoff pending", body)
+        self.assertNotIn("handoff/pickup", body.lower())
+        self.assertNotIn("/media/", body)
+        self.req.status = "SUBMITTED_TO_PROGRAM_COORDINATOR"
+        self.req.save(update_fields=["status"])
+        self.client.login(username="ret_pc", password="ret-pass")
+        review = self.client.get(reverse("exam_moderation_review", args=[self.req.pk]))
+        self.assertEqual(review.status_code, 200)
+        review_body = review.content.decode()
+        self.assertNotIn("Open secure key", review_body)
+        self.assertNotIn("handoff/pickup", review_body.lower())
+
+    def test_handoff_pickup_url_returns_retired_response(self):
+        self.client.login(username="ret_mod", password="ret-pass")
         url = reverse(
             "exam_moderation_key_handoff_pickup",
-            args=[self.req.pk, "exam_paper_v1", handoff.pk],
+            args=[self.req.pk, "exam_paper_v1", 999],
         )
-        resp = self.client.post(url)
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 410)
+        self.assertIn("retired", resp.content.decode().lower())
+        self.assertIn("shared package key", resp.content.decode().lower())
+
+    def test_historical_handoff_rows_do_not_crash_edit_page(self):
+        self.req.status = "DRAFT"
+        self.req.save(update_fields=["status"])
+        paper = self._upload()
+        grant = SecureExamPaperAccessGrant.objects.create(
+            secure_paper=paper,
+            recipient=self.moderator,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            status="ACTIVE",
+            key_fingerprint="abc123",
+            salt=b"\x00" * 16,
+            wrap_nonce=b"\x00" * 12,
+            wrapped_dek=b"\x00" * 32,
+            created_by=self.owner,
+        )
+        SecureExamPaperKeyHandoff.objects.create(
+            moderation_request=self.req,
+            secure_exam_paper=paper,
+            access_grant=grant,
+            recipient=self.moderator,
+            created_by=self.owner,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            status=SecureExamPaperKeyHandoff.STATUS_PENDING,
+            paper_version=paper.version,
+        )
+        self.client.login(username="ret_owner", password="ret-pass")
+        resp = self.client.get(reverse("exam_moderation_edit", args=[self.req.pk]))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Copy key")
-        self.assertContains(resp, "Go to unlock page")
-        handoff.refresh_from_db()
-        self.assertEqual(handoff.status, SecureExamPaperKeyHandoff.STATUS_PICKED_UP)
-        self.assertIsNone(handoff.sealed_key_blob)
-        resp2 = self.client.post(url)
-        self.assertContains(resp2, "no longer available", status_code=200)
+        self.assertNotIn("Open secure key", resp.content.decode())
+
+    def test_historical_audit_labels_still_render(self):
+        log = AuditLog.objects.create(
+            actor=self.owner,
+            action="EXAM_PAPER_KEY_HANDOFF_PICKED_UP",
+            entity_type="SecureExamPaperKeyHandoff",
+            entity_id="1",
+            after={"handoff_id": 1, "course_code": self.req.course_code},
+        )
+        display = build_audit_log_display(log)
+        self.assertEqual(display["module_label"], "Exam Moderation")
+        self.assertIn("legacy", display["activity_label"].lower())
+        self.assertIn("picked up", display["activity_label"].lower())
+
+    def test_create_key_handoff_raises(self):
+        paper = self._upload()
+        grant = SecureExamPaperAccessGrant.objects.create(
+            secure_paper=paper,
+            recipient=self.moderator,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            status="ACTIVE",
+            key_fingerprint="abc123",
+            salt=b"\x00" * 16,
+            wrap_nonce=b"\x00" * 12,
+            wrapped_dek=b"\x00" * 32,
+            created_by=self.owner,
+        )
+        with self.assertRaises(RuntimeError):
+            create_key_handoff(
+                req=self.req,
+                paper=paper,
+                grant=grant,
+                recipient=self.moderator,
+                role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+                created_by=self.owner,
+                access_key="test-key",
+            )
+
+    def test_pickup_handoff_key_raises(self):
+        paper = self._upload()
+        grant = SecureExamPaperAccessGrant.objects.create(
+            secure_paper=paper,
+            recipient=self.moderator,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            status="ACTIVE",
+            key_fingerprint="abc123",
+            salt=b"\x00" * 16,
+            wrap_nonce=b"\x00" * 12,
+            wrapped_dek=b"\x00" * 32,
+            created_by=self.owner,
+        )
+        handoff = SecureExamPaperKeyHandoff.objects.create(
+            moderation_request=self.req,
+            secure_exam_paper=paper,
+            access_grant=grant,
+            recipient=self.moderator,
+            created_by=self.owner,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            status=SecureExamPaperKeyHandoff.STATUS_PENDING,
+            paper_version=paper.version,
+        )
         with self.assertRaises(SecurePaperAccessError):
             pickup_handoff_key(handoff)
 
-    def test_wrong_user_cannot_pick_up(self):
-        self._upload_v1()
-        handoff = SecureExamPaperKeyHandoff.objects.get(recipient=self.moderator)
-        self.client.login(username="ho_other", password="ho-pass")
-        url = reverse(
-            "exam_moderation_key_handoff_pickup",
-            args=[self.req.pk, "exam_paper_v1", handoff.pk],
-        )
-        self.assertEqual(self.client.get(url).status_code, 403)
-
-    def test_lecturer_sees_status_not_key(self):
-        self._upload_v1()
-        self.req.status = "DRAFT"
-        self.req.save(update_fields=["status"])
-        self.client.login(username="ho_owner", password="ho-pass")
-        resp = self.client.get(reverse("exam_moderation_edit", args=[self.req.pk]))
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Secure key delivery")
-        self.assertContains(resp, "Pending pickup")
-        self.assertNotRegex(resp.content.decode(), r'handoff-access-key')
-
-    def test_superuser_not_assigned_cannot_pick_up(self):
-        self._upload_v1()
-        handoff = SecureExamPaperKeyHandoff.objects.get(recipient=self.moderator)
-        self.client.login(username="ho_su", password="ho-pass")
-        url = reverse(
-            "exam_moderation_key_handoff_pickup",
-            args=[self.req.pk, "exam_paper_v1", handoff.pk],
-        )
-        self.assertEqual(self.client.get(url).status_code, 403)
-
-    def test_return_revokes_pending_handoff(self):
-        paper, key = self._upload_v1()
-        handoff = SecureExamPaperKeyHandoff.objects.get(recipient=self.moderator)
-        self.client.login(username="ho_mod", password="ho-pass")
-        return_url = reverse("exam_moderation_moderator_return_to_lecturer", args=[self.req.pk])
-        from apps.exam_moderation.step5_moderator import MODERATION_FORM_CHECKLIST_KEYS
-
-        data = {f"mf5_ck_{k}": "YES" for k in MODERATION_FORM_CHECKLIST_KEYS}
-        data["remarks"] = "Please revise."
-        self.client.post(return_url, data)
-        handoff.refresh_from_db()
-        self.assertEqual(handoff.status, SecureExamPaperKeyHandoff.STATUS_REVOKED)
-        unlock_url = reverse(
-            "exam_moderation_exam_paper_unlock",
-            args=[self.req.pk, "exam_paper_v1"],
-        )
-        self.assertEqual(
-            self.client.post(unlock_url, {"access_key": key}).status_code,
-            200,
+    def test_package_secret_unlock_still_works(self):
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
+        self.client.login(username="ret_mod", password="ret-pass")
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
+        resp = self.client.post(unlock_url, {"access_key": key})
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(
+            ExamModerationPackageSecret.objects.filter(moderation_request=self.req).exists()
         )
 
-    def test_reupload_creates_new_handoff_old_key_fails(self):
-        paper, key1 = self._upload_v1()
-        handoff1 = SecureExamPaperKeyHandoff.objects.get(recipient=self.moderator)
-        self.client.login(username="ho_mod", password="ho-pass")
-        pickup_url = reverse(
-            "exam_moderation_key_handoff_pickup",
-            args=[self.req.pk, "exam_paper_v1", handoff1.pk],
-        )
-        self.client.post(pickup_url)
-        _, key2 = store_encrypted_exam_paper_upload(
+    def test_final_export_still_works(self):
+        pdf = _minimal_pdf_bytes()
+        store_encrypted_exam_paper_upload(
             self.req,
-            version=1,
-            plain_bytes=PDF + b"v2",
-            original_filename="exam2.pdf",
+            version=SecureExamPaper.VERSION_EXAM_1,
+            plain_bytes=pdf,
+            original_filename="exam.pdf",
             content_type="application/pdf",
             uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
         )
-        self.assertNotEqual(key1, key2)
-        unlock_url = reverse(
-            "exam_moderation_exam_paper_unlock",
-            args=[self.req.pk, "exam_paper_v1"],
+        now = timezone.now()
+        self.req.status = "MODERATION_APPROVED"
+        self.req.approved_at = now
+        self.req.final_export_available_until = now + timedelta(hours=24)
+        self.req.tos_snapshot = {"rows": []}
+        self.req.save()
+        self.client.login(username="ret_owner", password="ret-pass")
+        resp = self.client.get(
+            reverse("exam_moderation_final_package_download", args=[self.req.pk])
         )
-        denied = self.client.post(unlock_url, {"access_key": key1})
-        self.assertEqual(denied.status_code, 200)
-        self.assertContains(denied, "Access denied")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/zip")
 
-    def test_handoff_audit_has_no_plaintext_key(self):
-        self._upload_v1()
-        for log in AuditLog.objects.filter(action__startswith="EXAM_PAPER_KEY_HANDOFF"):
-            blob = json.dumps({"before": log.before, "after": log.after})
-            self.assertNotIn("access_key", blob.lower())
-            self.assertNotIn("%PDF", blob)
-
-    def test_pc_handoff_only_when_package_with_pc(self):
-        self._upload_v1()
-        self.client.login(username="ho_pc", password="ho-pass")
-        self.assertEqual(
-            self.client.get(reverse("exam_moderation_review", args=[self.req.pk])).status_code,
-            200,
+    def test_purged_state_blocks_secure_file_access(self):
+        pdf = _minimal_pdf_bytes()
+        store_encrypted_exam_paper_upload(
+            self.req,
+            version=SecureExamPaper.VERSION_EXAM_1,
+            plain_bytes=pdf,
+            original_filename="exam.pdf",
+            content_type="application/pdf",
+            uploaded_by=self.owner,
         )
-        self.assertFalse(
-            SecureExamPaperKeyHandoff.objects.filter(
-                role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR
-            ).exists()
+        now = timezone.now()
+        self.req.status = "MODERATION_APPROVED"
+        self.req.approved_at = now
+        self.req.final_export_available_until = now + timedelta(hours=24)
+        self.req.tos_snapshot = {"rows": []}
+        self.req.save()
+        self.client.login(username="ret_owner", password="ret-pass")
+        self.client.get(
+            reverse("exam_moderation_final_package_download", args=[self.req.pk])
         )
-        self.req.status = "SUBMITTED_TO_PROGRAM_COORDINATOR"
-        self.req.save(update_fields=["status"])
-        self.client.get(reverse("exam_moderation_review", args=[self.req.pk]))
-        self.assertTrue(
-            SecureExamPaperKeyHandoff.objects.filter(
-                role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,
-                status=SecureExamPaperKeyHandoff.STATUS_PENDING,
-            ).exists()
+        self.client.login(username="ret_hou", password="ret-pass")
+        self.client.get(
+            reverse("exam_moderation_final_package_download", args=[self.req.pk])
         )
+        self.client.login(username="ret_mod", password="ret-pass")
+        resp = self.client.get(
+            reverse(
+                "exam_moderation_submission_file_download",
+                args=[self.req.pk, "exam_paper_v1"],
+            )
+        )
+        self.assertIn(resp.status_code, (403, 404))

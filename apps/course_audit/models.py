@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from apps.accounts.utas_branches import UtasBranch
+
 
 class CourseAuditRequestQuerySet(models.QuerySet):
     def active(self):
@@ -80,6 +82,13 @@ class CourseAuditRequest(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="course_audit_requests",
+    )
+    branch = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        help_text="Delivery branch snapshot from the approved source CDP when applicable.",
     )
     course = models.ForeignKey(
         "catalog.Course",
@@ -167,6 +176,39 @@ class CourseAuditRequest(models.Model):
     deletion_reason = models.TextField(blank=True, default="")
 
     objects = CourseAuditRequestQuerySet.as_manager()
+
+    def branch_display(self) -> str:
+        """Human-readable delivery branch when persisted on the request."""
+        b = (self.branch or "").strip()
+        if not b:
+            return ""
+        return self.get_branch_display()
+
+    def delivery_branch_display(self) -> str:
+        """Operational display label; legacy rows may fall back to linked CDP branch."""
+        stored = self.branch_display()
+        if stored:
+            return stored
+        doc = self.cdp_document
+        if doc and (doc.branch or "").strip():
+            return doc.get_branch_display()
+        return ""
+
+    def audit_delivery_branch_for_scoping(self) -> str:
+        """Delivery branch for Curriculum Committee reviewer scoping (not Course.branch)."""
+        b = (self.branch or "").strip()
+        if b:
+            return b
+        doc = self.cdp_document
+        if doc is not None:
+            cdp_branch = (getattr(doc, "branch", None) or "").strip()
+            if cdp_branch:
+                return cdp_branch
+        creator = getattr(self, "created_by", None)
+        profile = getattr(creator, "staff_profile", None) if creator is not None else None
+        if profile is not None:
+            return (getattr(profile, "branch", None) or "").strip()
+        return ""
 
     class Meta:
         ordering = ["-updated_at"]

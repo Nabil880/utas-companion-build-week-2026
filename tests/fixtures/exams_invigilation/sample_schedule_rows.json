@@ -1,0 +1,32 @@
+[
+  {
+    "row_index": 0,
+    "exam_day": "Monday",
+    "exam_date": "15/06/2026",
+    "time": "09:00",
+    "course_code": "EGCO3120",
+    "course_title": "Computer Networks",
+    "section": "01",
+    "student_count": "28",
+    "teacher_name": "Dr. Example Teacher",
+    "room_number": "B204",
+    "exam_index": "1",
+    "invigilator_1": "Mr. Invigilator One",
+    "invigilator_2": "Ms. Invigilator Two"
+  },
+  {
+    "row_index": 1,
+    "exam_day": "",
+    "exam_date": "",
+    "time": "",
+    "course_code": "EGCO3130",
+    "course_title": "Embedded Systems\nDesign",
+    "section": "02",
+    "student_count": "24",
+    "teacher_name": "Mr. Another Teacher",
+    "room_number": "B205",
+    "exam_index": "2",
+    "invigilator_1": "Mr. Invigilator One",
+    "invigilator_2": ""
+  }
+]

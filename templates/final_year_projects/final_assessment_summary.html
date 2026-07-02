@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }} · {{ workspace.get_level_display }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assessment rollup status</h2></div>
+      <p class="muted small" style="margin:0;">Full assessment status: <strong>{{ summary.workspace_status_label }}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Finalized components: <strong>{{ summary.finalized_component_count }}</strong> / <strong>{{ summary.completion.total_scorable_components }}</strong></p>
+      {% if summary.incomplete_note %}
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ summary.incomplete_note }}</p>
+      {% endif %}
+      {% if summary.available_total_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ summary.available_total_note }}</p>
+      {% endif %}
+      {% if summary.missing_components %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Missing finalized components: <strong>{{ summary.missing_components|join:", " }}</strong></p>
+      {% endif %}
+      <p class="muted small" style="margin:0.75rem 0 0;">This preview is read-only. No final grade, GPA, or official export is produced here.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Final Assessment Record</h2></div>
+      <p class="muted small" style="margin:0;">Completion status: <strong>{{ completion.status_label }}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Record status: <strong>{{ record_summary.status_label }}</strong></p>
+      {% if record_summary.record and record_summary.record.locked_at %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Locked by {{ record_summary.record.locked_by.get_full_name|default:record_summary.record.locked_by.username }} · {{ record_summary.record.locked_at|date:"Y-m-d H:i" }}</p>
+      {% endif %}
+      {% if record_summary.locked_message %}
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ record_summary.locked_message }}</p>
+      {% endif %}
+      {% if record_summary.readiness.checklist %}
+      <p class="muted small" style="margin:0.75rem 0 0;"><strong>Readiness checklist</strong></p>
+      <ul class="muted small" style="margin:0; padding-left:1.25rem;">
+        {% for item in record_summary.readiness.checklist %}
+        <li>{% if item.ok %}✓{% else %}✗{% endif %} {{ item.label }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if record_summary.readiness.missing_items and record_summary.status_label != "Locked" %}
+      <p class="muted small" style="margin:0.75rem 0 0;"><strong>Missing items</strong></p>
+      <ul class="muted small" style="margin:0; padding-left:1.25rem;">
+        {% for item in record_summary.readiness.missing_items %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if record_summary.can_prepare %}
+      <form method="post" action="{{ refresh_record_url }}" style="margin:0.75rem 0 0;">
+        {% csrf_token %}
+        <button type="submit" class="btn">Refresh assessment record preview</button>
+      </form>
+      {% endif %}
+      {% if record_summary.can_lock and lock_form and not show_lock_form %}
+      <p style="margin:0.75rem 0 0;">
+        <a class="btn btn--primary" href="{{ lock_record_url }}">Lock final assessment record</a>
+      </p>
+      {% endif %}
+      {% if show_lock_form and lock_form %}
+      <form method="post" action="{{ lock_record_url }}" class="form" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        <div>
+          <label for="{{ lock_form.confirmation_phrase.id_for_label }}">{{ lock_form.confirmation_phrase.label }}</label>
+          {{ lock_form.confirmation_phrase }}
+          {% if lock_form.confirmation_phrase.errors %}<p class="muted small">{{ lock_form.confirmation_phrase.errors }}</p>{% endif %}
+        </div>
+        <div style="margin-top: var(--space-md);">
+          <label for="{{ lock_form.notes.id_for_label }}">{{ lock_form.notes.label }}</label>
+          {{ lock_form.notes }}
+        </div>
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">Lock final assessment record</button>
+          <a class="btn" href="{% url 'final_year_projects:final_assessment_summary' workspace.pk %}">Cancel</a>
+        </div>
+      </form>
+      {% elif record_summary.status_label == "Locked" %}
+      <p style="margin:0.75rem 0 0;"><span class="btn" aria-disabled="true">View locked record</span></p>
+      {% endif %}
+      {% if record_summary.student_totals %}
+      <table class="table" style="margin-top: var(--space-md);">
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Student Name</th>
+            <th>Logbook / 5</th>
+            <th>Supervisor / 40</th>
+            <th>Interim / 10</th>
+            <th>Final Presentation / 30</th>
+            <th>Report Review / 15</th>
+            <th>Total / 100</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in record_summary.student_totals %}
+          <tr>
+            <td>{{ row.student_id_snapshot }}</td>
+            <td>{{ row.student_name_snapshot }}</td>
+            <td>{{ row.logbook_mark }}</td>
+            <td>{{ row.supervisor_mark }}</td>
+            <td>{{ row.interim_mark }}</td>
+            <td>{{ row.final_presentation_mark }}</td>
+            <td>{{ row.report_review_mark }}</td>
+            <td>{{ row.total_mark }} / {{ row.total_max }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+
+    <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-lg);">
+      {% for component in components %}
+      <div class="card" style="padding: var(--space-md);">
+        <h3 style="margin:0 0 0.35rem; font-size:0.95rem;">{{ component.label }}</h3>
+        <p class="muted small" style="margin:0;">Weight: <strong>{{ component.weight_label }}</strong></p>
+        <p class="muted small" style="margin:0.35rem 0 0;">Status: <strong>{{ component.status_label }}</strong></p>
+        {% if component.key == "logbook" %}
+        <p class="muted small" style="margin:0.35rem 0 0;">Entries: <strong>{{ component.entries_count }}</strong>{% if component.latest_entry_date %} · Latest: <strong>{{ component.latest_entry_date|date:"Y-m-d" }}</strong>{% endif %}</p>
+        {% if component.note %}
+        <p class="muted small" style="margin:0.35rem 0 0;">{{ component.note }}</p>
+        {% endif %}
+        {% elif component.finalized_at %}
+        <p class="muted small" style="margin:0.35rem 0 0;">Finalized: <strong>{{ component.finalized_at|date:"Y-m-d H:i" }}</strong></p>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if student_rows %}
+    <div class="card">
+      <div class="card__head"><h2>Student assessment rollup</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Student Name</th>
+            <th>Logbook / 5</th>
+            <th>Supervisor / 40</th>
+            <th>Interim / 10</th>
+            <th>Final Presentation / 30</th>
+            <th>Report Review / 15</th>
+            <th>Available Total</th>
+            <th>Completion</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in student_rows %}
+          <tr>
+            <td>{{ row.student_id }}</td>
+            <td>{{ row.student_name }}</td>
+            <td>
+              {{ row.components.logbook.display }}
+              {% if row.components.logbook.evidence_note %}
+              <div class="muted small">{{ row.components.logbook.evidence_note }}</div>
+              {% endif %}
+            </td>
+            <td>{{ row.components.supervisor.display }}</td>
+            <td>{{ row.components.interim.display }}</td>
+            <td>{{ row.components.final_presentation.display }}</td>
+            <td>{{ row.components.report_review.display }}</td>
+            <td>
+              {% if row.is_full_assessment and row.final_assessment_total_label %}
+              {{ row.final_assessment_total_label }}
+              <div class="muted small">final assessment total</div>
+              {% else %}
+              {{ row.available_total_label }}
+              <div class="muted small">available total (finalized components)</div>
+              {% endif %}
+            </td>
+            <td>{{ row.completion_status }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="card">
+      <p class="muted small" style="margin:0;">Assign students to this project before viewing student assessment rollup.</p>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

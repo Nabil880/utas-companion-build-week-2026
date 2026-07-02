@@ -66,6 +66,8 @@ class CourseAuditAdminDeleteTests(TestCase):
             semester="Spring",
             academic_year="2025-26",
             status="APPROVED",
+            # Branch required after CA-1/CA-2: Course Audit create blocks branchless approved CDPs.
+            branch="MUSCAT",
             data={"faculty": [{"name": "Course Coordinator", "email": cls.creator.email}]},
         )
 

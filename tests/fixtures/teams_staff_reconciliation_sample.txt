@@ -1,0 +1,50 @@
+Dr. Sample Alpha Person
+Lecturer
+•
+Engineering Department / Civil & Arch
+Send a quick message
+Offline
+
+Contact information
+
+Email
+sample.alpha@example.com
+
+Chat
+sample.alpha@example.com
+
+Mobile
+90000001
+
+Work phone
+5001
+Work location
+UTAS-Muscat
+Company
+Muscat
+Job title
+Lecturer
+
+
+Dr. Sample Beta Newhire
+Lecturer
+•
+Engineering Department / Mechanical
+Send a quick message
+
+Contact information
+
+Email
+sample.beta.newhire@example.com
+
+Chat
+sample.beta.newhire@example.com
+
+Work phone
+5002
+Work location
+UTAS-Muscat
+Company
+Muscat
+Job title
+Lecturer

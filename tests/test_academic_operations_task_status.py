@@ -10,6 +10,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -45,6 +46,8 @@ class TaskStatusServiceTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         StaffProfile.objects.create(
             user=cls.lecturer,
@@ -53,6 +56,8 @@ class TaskStatusServiceTests(TestCase):
             role=cls.r_lect,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
 
     def setUp(self):
@@ -61,6 +66,7 @@ class TaskStatusServiceTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
             status=am.OperationsTask.STATUS_NEW,
         )
 
@@ -172,6 +178,8 @@ class TaskStatusBoardNotificationTests(TestCase):
             role=cls.r_lect,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
 
     def test_done_moves_to_completed_bucket(self):
@@ -182,6 +190,7 @@ class TaskStatusBoardNotificationTests(TestCase):
             target_department=DEPT_EAT,
             due_date=today + timedelta(days=3),
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
             status=am.OperationsTask.STATUS_NEW,
         )
         col, _ = services.board_column_for_task(t, today)
@@ -198,6 +207,7 @@ class TaskStatusBoardNotificationTests(TestCase):
             target_department=DEPT_EAT,
             due_date=today - timedelta(days=1),
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
             status=am.OperationsTask.STATUS_DONE,
         )
         notif = services.build_academic_operations_notification_sections(
@@ -236,6 +246,8 @@ class TaskStatusViewTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         StaffProfile.objects.create(
             user=cls.lecturer,
@@ -244,6 +256,8 @@ class TaskStatusViewTests(TestCase):
             role=cls.r_lect,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
 
     def setUp(self):
@@ -252,6 +266,7 @@ class TaskStatusViewTests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.mgr,
+            target_branch=UtasBranch.MUSCAT,
             status=am.OperationsTask.STATUS_NEW,
         )
 

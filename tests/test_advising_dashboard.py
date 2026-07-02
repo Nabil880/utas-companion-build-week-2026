@@ -202,10 +202,13 @@ class AdvisingDashboardTests(TestCase):
         response = self.client.get(reverse("advising_workspace", args=[self.student_attention.pk]))
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Advisory Actions")
+        self.assertContains(response, "Academic Advising Session")
+        self.assertContains(response, "Advisor Notes")
         self.assertContains(response, "Academic Snapshot")
-        self.assertContains(response, "Rule Check")
-        self.assertContains(response, "Quick Actions")
         self.assertContains(response, "AI Insight")
+        self.assertNotContains(response, "Rule Check")
+        self.assertNotContains(response, "Quick Actions")
 
     def test_card_renders_new_mini_info_items_in_stable_order(self):
         self._login()

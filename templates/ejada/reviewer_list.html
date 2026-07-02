@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Ejada reviews{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Ejada reviews</h1>
+      <p class="muted">Staff plans with key results assigned to you for assessment.</p>
+      {% if show_my_ejada_nav %}
+        <p class="muted"><a href="{% url 'ejada:my_plan_list' %}">My Ejada</a></p>
+      {% endif %}
+      <p class="muted"><a href="{% url 'dashboard_home' %}">Dashboard</a></p>
+    </div>
+
+    <div class="card">
+      {% if rows %}
+      <ul class="list">
+        {% for row in rows %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">{{ row.staff_name }}</div>
+            <div class="muted small">{{ row.cycle.display_title }}</div>
+            <div class="muted small">{{ row.cycle.unit }} · {{ row.cycle.get_branch_display }} · {{ row.role_title }}</div>
+            <div class="muted small">
+              {{ row.assigned_count }} assigned
+              · {{ row.pending_count }} pending review
+              {% if row.returned_count %}· {{ row.returned_count }} returned{% endif %}
+              {% if row.reviewed_count %}· {{ row.reviewed_count }} reviewed{% endif %}
+            </div>
+          </div>
+          <a class="btn btn--primary" href="{% url 'ejada:reviewer_staff_plan' row.plan.pk %}">Open review workspace</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No staff plans are waiting for your review.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

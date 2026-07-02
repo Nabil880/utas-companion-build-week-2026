@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
+from apps.accounts.utas_branches import UtasBranch
 from apps.catalog.models import Course
 from apps.cdp_builder.models import CDPDocument
 from apps.final_results.models import FinalResultsOffering
@@ -38,11 +39,16 @@ class CdpFacultyAccessTests(TestCase):
             course_title=cls.course.title,
             semester="Spring",
             academic_year="2025-26",
+            branch=UtasBranch.MUSCAT,
             status="APPROVED",
             data={
                 "faculty": [
                     {"name": "Owner Faculty", "email": cls.owner.email},
-                    {"name": "Second Faculty", "email": cls.faculty.email},
+                    {
+                        "name": "Second Faculty",
+                        "email": cls.faculty.email,
+                        "schedule": [{"section": "01", "days": "Sun/Tue", "time": "10:00"}],
+                    },
                 ]
             },
         )
@@ -84,7 +90,7 @@ class CdpFacultyAccessTests(TestCase):
         self.assertContains(get_response, self.course.code)
         self.assertContains(
             get_response,
-            "Approved CDPs you own or are listed on in Faculty Details appear here.",
+            "Approved CDPs you own or are assigned to teach (with schedule/section) appear here.",
         )
 
         post_response = self.client.post(
@@ -95,6 +101,8 @@ class CdpFacultyAccessTests(TestCase):
         offering = FinalResultsOffering.objects.get(course=self.course, created_by=self.faculty)
         self.assertEqual(offering.semester, "Spring")
         self.assertEqual(offering.academic_year, "2025-26")
+        self.assertEqual(offering.branch, UtasBranch.MUSCAT)
+        self.assertEqual(offering.source_cdp_id, self.approved_doc.pk)
 
     def test_outsider_cannot_start_final_results_from_unlisted_approved_cdp(self):
         self.client.login(username="cdp_outsider", password="pass-outsider")
@@ -103,6 +111,6 @@ class CdpFacultyAccessTests(TestCase):
             {"source_approved_cdp": self.approved_doc.pk},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Please select one approved CDP you may access.")
+        self.assertContains(response, "Please select one approved CDP you may use for Course Grade Analysis.")
         self.assertContains(response, "Select a valid choice. That choice is not one of the available choices.")
         self.assertFalse(FinalResultsOffering.objects.filter(course=self.course, created_by=self.outsider).exists())

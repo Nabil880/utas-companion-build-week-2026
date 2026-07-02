@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Discard extracted data · {{ cycle.display_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Discard extracted data</h1>
+      <p class="muted">{{ cycle.display_title }}</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    <div class="card">
+      <p style="margin-bottom: var(--space-md);">
+        This will remove extracted duties, cycle-specific staff matches, and extraction runs from this cycle.
+        The cycle record and uploaded PDF will remain unless you replace the PDF separately.
+      </p>
+      <p class="muted small" style="margin-bottom: var(--space-lg);">
+        Saved staff-name corrections will remain available for future cycles.
+      </p>
+      <form method="post" action="{% url 'exams_invigilation:cycle_discard' cycle.pk %}" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Discard extracted data</button>
+        <a class="btn" href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">Cancel</a>
+      </form>
+    </div>
+  </div>
+{% endblock %}

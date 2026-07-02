@@ -378,26 +378,27 @@ def _profile_is_probation_advisee(profile: AdvisingStudentProfile) -> bool:
     return bool(profile.is_on_probation or (profile.probation_label or "").strip())
 
 
-def profile_has_probation_maintenance_evidence(profile: AdvisingStudentProfile) -> bool:
-    """Undertaking or documented counselling/meeting evidence for a probation advisee."""
-    active = AdvisingAction.objects.filter(student=profile).exclude(
-        status=AdvisingAction.STATUS_CANCELLED
+def profile_has_probation_maintenance_evidence(
+    profile: AdvisingStudentProfile,
+    *,
+    run=None,
+) -> bool:
+    """Probation maintenance evidence for an advisee (official forms when run is given)."""
+    from .advisory_audit_form_evidence import profile_has_probation_evidence_for_audit
+
+    if run is not None:
+        return profile_has_probation_evidence_for_audit(profile, run)
+    from .advisory_audit_form_evidence import (
+        find_probation_undertaking_evidence,
+        profile_has_legacy_probation_maintenance_evidence,
     )
-    if active.filter(action_type=AdvisingAction.TYPE_UNDERTAKING).exists():
+
+    if find_probation_undertaking_evidence(profile, run=None):
         return True
-    meetings = active.filter(action_type=AdvisingAction.TYPE_MEETING)
-    if meetings.filter(meeting_date__isnull=False).exists():
-        return True
-    if meetings.exclude(undertaking_trigger="").exists():
-        return True
-    if meetings.exclude(concerns_discussed="").exists():
-        return True
-    if meetings.exclude(agreed_actions="").exists():
-        return True
-    return False
+    return profile_has_legacy_probation_maintenance_evidence(profile)
 
 
-def advisor_probation_maintenance_has_evidence(advisor_id: int) -> bool:
+def advisor_probation_maintenance_has_evidence(advisor_id: int, *, run=None) -> bool:
     for profile in AdvisingStudentProfile.objects.filter(advisor_id=advisor_id).only(
         "pk",
         "is_on_probation",
@@ -405,7 +406,7 @@ def advisor_probation_maintenance_has_evidence(advisor_id: int) -> bool:
     ):
         if not _profile_is_probation_advisee(profile):
             continue
-        if profile_has_probation_maintenance_evidence(profile):
+        if profile_has_probation_maintenance_evidence(profile, run=run):
             return True
     return False
 
@@ -416,8 +417,10 @@ def build_header_checklist_context(advisor_row) -> dict[str, str]:
 
     List tick uses explicit My Advisee / Advisor Advisee Report upload evidence.
     Policy is marked yes while bylaws/guidelines are accessible through Companion resources.
-    Probation is marked no until structured probation/counselling forms exist in Advising Actions.
+    Probation uses official FORM_PROBATION_UNDERTAKING evidence for the audit term.
     """
+    from .advisory_audit_form_evidence import probation_evidence_summary_for_advisor_row
+
     advisor_id = advisor_row.advisor_id
     roster_fresh = advisor_has_explicit_my_advisee_roster(advisor_id)
     if roster_fresh:
@@ -427,24 +430,21 @@ def build_header_checklist_context(advisor_row) -> dict[str, str]:
 
     policy_yes, policy_no = "✓", ""
 
-    probation_yes, probation_no = "", "X"
+    probation_summary = probation_evidence_summary_for_advisor_row(advisor_row)
 
     return {
         "list_yes": list_yes,
         "list_no": list_no,
         "policy_yes": policy_yes,
         "policy_no": policy_no,
-        "probation_yes": probation_yes,
-        "probation_no": probation_no,
+        "probation_yes": str(probation_summary.get("probation_yes") or ""),
+        "probation_no": str(probation_summary.get("probation_no") or ""),
         "list_note": "",
         "policy_note": (
             "Marked yes because advising policy, bylaws, and ARD guidelines are "
             "accessible through UTAS Companion resources."
         ),
-        "probation_note": (
-            "Marked no until probation and counselling forms are implemented as "
-            "structured Advising Actions evidence."
-        ),
+        "probation_note": str(probation_summary.get("probation_note") or ""),
     }
 
 

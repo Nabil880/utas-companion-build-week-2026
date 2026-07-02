@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+        · <a href="{{ detail_url }}">View logbook score</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ logbook_assessment_ownership_note }}</p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ logbook_assessment_edit_guidance }}</p>
+    </div>
+
+    {% if summary.plan_pending_note %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small" style="margin:0;">{{ summary.plan_pending_note }}</p>
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Logbook evidence summary</h2></div>
+      <p class="muted small" style="margin:0;">Entries recorded: <strong>{{ evidence.total_entries }}</strong></p>
+      {% if evidence.latest_entry_date %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Latest entry date: <strong>{{ evidence.latest_entry_date }}</strong></p>
+      {% endif %}
+      {% if evidence.no_entries_message %}
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ evidence.no_entries_message }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <p class="muted small">{{ form.non_field_errors }}</p>
+        {% endif %}
+        <div>
+          <label for="{{ form.score.id_for_label }}">{{ form.score.label }}</label>
+          {{ form.score }}
+          {% if form.score.errors %}<p class="muted small">{{ form.score.errors }}</p>{% endif %}
+        </div>
+        <div style="margin-top: var(--space-md);">
+          <label for="{{ form.comments.id_for_label }}">{{ form.comments.label }}</label>
+          {{ form.comments }}
+        </div>
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">Save draft</button>
+          <a class="btn" href="{{ detail_url }}">Cancel</a>
+        </div>
+      </form>
+
+      <form method="post" action="{{ finalize_url }}" style="margin-top: var(--space-lg);">
+        {% csrf_token %}
+        <p class="muted small">Finalize when the logbook score out of 5 is ready.</p>
+        <button type="submit" class="btn">Finalize logbook score</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

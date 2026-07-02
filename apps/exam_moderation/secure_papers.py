@@ -213,6 +213,79 @@ def unseal_access_key_from_handoff(nonce: bytes, sealed: bytes, handoff_id: int)
     return plain.decode("utf-8")
 
 
+def _package_secret_server_wrap_info(package_secret_id: int) -> bytes:
+    return f"exam-package-secret-server-wrap:{package_secret_id}".encode("utf-8")
+
+
+def _derive_package_secret_server_wrap_key(package_secret_id: int) -> bytes:
+    from django.conf import settings
+
+    salt = b"utas-companion-exam-package-secret-wrap-v1"
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(),
+        length=FILE_DEK_BYTES,
+        salt=salt,
+        info=_package_secret_server_wrap_info(package_secret_id),
+    )
+    return hkdf.derive(settings.SECRET_KEY.encode("utf-8"))
+
+
+def seal_package_secret_for_server(access_key: str, package_secret_id: int) -> tuple[bytes, bytes]:
+    """Seal shared package secret for server-side upload re-wrap (never store plaintext)."""
+    envelope_key = _derive_package_secret_server_wrap_key(package_secret_id)
+    nonce = secrets.token_bytes(GCM_NONCE_BYTES)
+    sealed = AESGCM(envelope_key).encrypt(
+        nonce,
+        access_key.encode("utf-8"),
+        _package_secret_server_wrap_info(package_secret_id),
+    )
+    return nonce, sealed
+
+
+def unseal_package_secret_from_server(nonce: bytes, sealed: bytes, package_secret_id: int) -> str:
+    envelope_key = _derive_package_secret_server_wrap_key(package_secret_id)
+    try:
+        plain = AESGCM(envelope_key).decrypt(
+            nonce, sealed, _package_secret_server_wrap_info(package_secret_id)
+        )
+    except Exception as exc:
+        raise SecurePaperAccessError("Package secret is not available for re-wrap.") from exc
+    return plain.decode("utf-8")
+
+
+def decrypt_exam_file_with_package_secret(
+    paper: SecureExamPaper,
+    access_key: str,
+    *,
+    salt: bytes,
+    expected_fingerprint_hex: str,
+) -> bytes:
+    if not paper.is_active:
+        raise SecurePaperAccessError()
+    if not verify_access_key(access_key, salt, expected_fingerprint_hex):
+        raise SecurePaperAccessError()
+    if not paper.access_wrap_nonce or not paper.access_wrapped_dek:
+        raise SecurePaperAccessError()
+    dek = unwrap_dek(
+        bytes(paper.access_wrap_nonce),
+        bytes(paper.access_wrapped_dek),
+        access_key,
+        salt,
+        paper.pk,
+    )
+    paper.encrypted_file.open("rb")
+    try:
+        ciphertext = paper.encrypted_file.read()
+    finally:
+        paper.encrypted_file.close()
+    return decrypt_exam_file_with_dek(
+        ciphertext,
+        dek=dek,
+        nonce=bytes(paper.file_nonce),
+        aad_context=paper.aad_context,
+    )
+
+
 def decrypt_exam_file_with_access_key(
     grant: SecureExamPaperAccessGrant,
     paper: SecureExamPaper,

@@ -5,6 +5,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.certificates.models import (
     CertificateActionLog,
     CertificateRecipient,
@@ -138,6 +139,7 @@ class CertificatesPhase1Tests(TestCase):
             created_by=self.user_hr,
             unit_snapshot=SHARED_UNIT,
             department_snapshot=self.shared_dept,
+            branch_snapshot=UtasBranch.MUSCAT,
             status=CertificateRequest.Status.SUBMITTED_TO_HOU,
             certificate_type=CertificateRequest.CertificateType.PARTICIPATION,
             category=CertificateRequest.Category.EVENT_PARTICIPATION,
@@ -223,6 +225,7 @@ class CertificatesPhase1Tests(TestCase):
             created_by=self.user_hr,
             unit_snapshot=SHARED_UNIT,
             department_snapshot=self.shared_dept,
+            branch_snapshot=UtasBranch.MUSCAT,
             status=CertificateRequest.Status.SUBMITTED_TO_HOU,
             certificate_type=CertificateRequest.CertificateType.PARTICIPATION,
             category=CertificateRequest.Category.EVENT_ORGANIZATION,

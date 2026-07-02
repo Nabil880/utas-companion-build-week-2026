@@ -7,13 +7,14 @@ from .models import DepartmentResourceDocument, DepartmentResourceSection
 class DepartmentResourceSectionAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "branch",
         "sort_order",
         "is_active",
         "created_by",
         "created_at",
         "updated_at",
     )
-    list_filter = ("is_active", "created_at", "updated_at")
+    list_filter = ("branch", "is_active", "created_at", "updated_at")
     search_fields = ("title", "description")
     raw_id_fields = ("created_by",)
 

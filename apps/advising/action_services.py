@@ -64,6 +64,10 @@ _ADVISING_LOCAL_TO_CENTRAL_ACTION = {
     AdvisingActionAuditLog.ACTION_STATUS_CHANGED: "ADVISING_ACTION_STATUS_CHANGED",
     AdvisingActionAuditLog.ACTION_ATTACHMENT_ADDED: "ADVISING_ACTION_ATTACHMENT_ADDED",
     AdvisingActionAuditLog.ACTION_DOCUMENT_GENERATED: "ADVISING_ACTION_DOCUMENT_GENERATED",
+    AdvisingActionAuditLog.ACTION_ADVISOR_SIGNED: "ADVISING_ACTION_ADVISOR_SIGNED",
+    AdvisingActionAuditLog.ACTION_PUBLIC_LINK_CREATED: "ADVISING_ACTION_PUBLIC_LINK_CREATED",
+    AdvisingActionAuditLog.ACTION_PUBLIC_LINK_REVOKED: "ADVISING_ACTION_PUBLIC_LINK_REVOKED",
+    AdvisingActionAuditLog.ACTION_STUDENT_SIGNED: "ADVISING_ACTION_STUDENT_SIGNED",
 }
 
 
@@ -127,8 +131,44 @@ def _log_action_event(*, action: AdvisingAction, actor, event_type: str, old_val
     elif event_type == AdvisingActionAuditLog.ACTION_DOCUMENT_GENERATED:
         after = {
             **_advising_action_central_base(action),
+            "action_id": action.pk,
+            "form_template_key": new_value.get("form_template_key") or action.form_template_key or "",
             "generated_document_id": new_value.get("generated_document_id"),
             "artifact_id": new_value.get("artifact_id"),
+            "student_signed": bool(new_value.get("student_signed")),
+            "document_kind": new_value.get("document_kind") or "",
+        }
+    elif event_type == AdvisingActionAuditLog.ACTION_ADVISOR_SIGNED:
+        after = {
+            "action_id": action.pk,
+            "action_type": action.action_type,
+            "form_template_key": action.form_template_key,
+            "student_id": action.student.student_id,
+            "advisor_id": action.owner_id,
+            "status": action.status,
+            "advisor_signed_at": new_value.get("advisor_signed_at"),
+        }
+    elif event_type == AdvisingActionAuditLog.ACTION_PUBLIC_LINK_CREATED:
+        after = {
+            "action_id": action.pk,
+            "action_type": action.action_type,
+            "form_template_key": action.form_template_key,
+            "token_id": new_value.get("token_id"),
+            "expires_at": new_value.get("expires_at"),
+        }
+    elif event_type == AdvisingActionAuditLog.ACTION_PUBLIC_LINK_REVOKED:
+        after = {
+            "action_id": action.pk,
+            "token_id": new_value.get("token_id"),
+        }
+    elif event_type == AdvisingActionAuditLog.ACTION_STUDENT_SIGNED:
+        after = {
+            "action_id": action.pk,
+            "action_type": action.action_type,
+            "student_id": action.student.student_id,
+            "student_signed_at": new_value.get("student_signed_at"),
+            "signed_via": new_value.get("signed_via") or "public_link",
+            "token_id": new_value.get("token_id"),
         }
     else:
         return

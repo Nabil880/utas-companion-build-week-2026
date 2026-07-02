@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ specialization_url }}">Specialization dashboard</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <form method="get" class="form" style="display:flex; gap: var(--space-md); align-items:flex-end;">
+        <div>
+          <label for="level">Level</label>
+          <select class="form__input" id="level" name="level" onchange="this.form.submit()">
+            {% for value, label in level_choices %}
+            <option value="{{ value }}"{% if value == selected_level %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </form>
+      <p style="margin:0.75rem 0 0;"><a class="btn btn--primary" href="{{ panel_create_url }}?level={{ selected_level }}">Create panel</a></p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Panels · {{ selected_level }}</h2></div>
+      {% if panels %}
+      <table class="table">
+        <thead><tr><th>Name</th><th>Status</th><th>Members</th><th></th></tr></thead>
+        <tbody>
+          {% for panel in panels %}
+          <tr>
+            <td>{{ panel.name }}</td>
+            <td>{{ panel.get_status_display }}</td>
+            <td>{{ panel.members.count }}</td>
+            <td><a class="btn" href="{% url 'final_year_projects:interim_panel_edit' panel.pk %}">Edit panel</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted small">No interim presentation panels for this level yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h2>Recent assignments</h2></div>
+      {% if assignments %}
+      <table class="table">
+        <thead><tr><th>Project</th><th>Panel</th><th>Schedule</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for assignment in assignments %}
+          <tr>
+            <td>{{ assignment.workspace.title }}</td>
+            <td>{{ assignment.panel.name }}</td>
+            <td>{{ assignment.scheduled_date|date:"Y-m-d" }} {{ assignment.start_time|time:"H:i" }}</td>
+            <td>{{ assignment.get_status_display }}</td>
+            <td><a class="btn" href="{% url 'final_year_projects:interim_assignment_detail' assignment.pk %}">Open</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted small">No interim presentation assignments yet.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from apps.accounts.utas_branches import UtasBranch
+
 
 class CertificateRequest(models.Model):
     """Formal certificate / appreciation request — draft → HoU → HoD workflow; DOCX outputs (Phase 3B)."""
@@ -60,6 +62,13 @@ class CertificateRequest(models.Model):
     )
     unit_snapshot = models.CharField(max_length=255, blank=True)
     department_snapshot = models.CharField(max_length=255, blank=True)
+    branch_snapshot = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        db_index=True,
+    )
     status = models.CharField(
         max_length=40,
         choices=Status.choices,
@@ -128,6 +137,18 @@ class CertificateRequest(models.Model):
     )
     hou_approved_at = models.DateTimeField(null=True, blank=True)
     hod_approved_at = models.DateTimeField(null=True, blank=True)
+    hou_signature_image = models.ImageField(
+        upload_to="certificates/signatures/",
+        blank=True,
+        null=True,
+        help_text="Snapshot of HoU signature at unit approval.",
+    )
+    hod_signature_image = models.ImageField(
+        upload_to="certificates/signatures/",
+        blank=True,
+        null=True,
+        help_text="Snapshot of HoD signature at department approval.",
+    )
     completed_at = models.DateTimeField(null=True, blank=True)
     preview_pdf = models.FileField(
         upload_to="certificates/preview/%Y/%m/",

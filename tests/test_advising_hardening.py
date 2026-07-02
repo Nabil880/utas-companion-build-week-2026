@@ -188,4 +188,4 @@ class AdvisingHardeningTests(TestCase):
         self.student.save(update_fields=["cumulative_gpa", "updated_at"])
         second = self.client.get(reverse("advising_workspace", args=[self.student.pk]))
         self.assertEqual(second.status_code, 200)
-        self.assertContains(second, "Deterministic evaluation generated")
+        self.assertContains(second, "CGPA 2.10")

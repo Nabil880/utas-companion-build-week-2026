@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}My Ejada plans · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>My Ejada plans</h1>
+      <p class="muted">Review your issued objectives and confirm your action plan for each cycle.</p>
+      {% if can_manage_cycles %}
+        <p class="muted"><a href="{% url 'ejada:cycle_list' %}">Head of Unit cycle management</a></p>
+      {% endif %}
+      {% if show_ejada_reviewer_nav %}
+        <p class="muted"><a href="{% url 'ejada:reviewer_list' %}">Ejada Reviewer</a></p>
+      {% endif %}
+    </div>
+
+    {% if current_plans %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Current plans</h2>
+        </div>
+        <ul class="list">
+          {% for plan in current_plans %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ plan.cycle.display_title }}</div>
+                <div class="muted small">{{ plan.role_template.title }}</div>
+                <div class="muted small">{{ plan.cycle.unit }} · {{ plan.cycle.get_branch_display }}</div>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.5rem;">
+                <span class="badge badge--{% if plan.status == 'AWAITING_STAFF_CONFIRMATION' %}in_progress{% elif plan.status == 'CONFIRMED' %}approved{% elif plan.status == 'RETURNED' %}blocked{% else %}draft{% endif %}">{{ plan.get_status_display }}</span>
+                <a class="btn btn--primary" href="{% url 'ejada:staff_plan_detail' plan.pk %}">Open workspace</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if previous_plans %}
+      <div class="card">
+        <div class="card__head">
+          <h2>Previous plans</h2>
+        </div>
+        <ul class="list">
+          {% for plan in previous_plans %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ plan.cycle.display_title }}</div>
+                <div class="muted small">{{ plan.role_template.title }}</div>
+                <div class="muted small">{{ plan.cycle.unit }} · {{ plan.cycle.get_branch_display }}</div>
+              </div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.5rem;">
+                <span class="badge badge--approved">{{ plan.get_status_display }}</span>
+                <a class="btn btn--ghost" href="{% url 'ejada:staff_plan_detail' plan.pk %}">View plan</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if not current_plans and not previous_plans %}
+      <div class="card">
+        <p class="muted">No Ejada plans have been issued to you yet.</p>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

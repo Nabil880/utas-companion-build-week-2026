@@ -35,6 +35,26 @@ class RolePolicyTests(TestCase):
             key="HOD",
             defaults={"name": "Head of Department"},
         )
+        cls.role_vc, _ = Role.objects.get_or_create(
+            key="VC",
+            defaults={"name": "Vice Chancellor"},
+        )
+
+    def test_superuser_with_leadership_role_sees_admin_menu_link(self):
+        user = User.objects.create_superuser(
+            username="su_vc",
+            email="su_vc@example.com",
+            password="pw",
+        )
+        StaffProfile.objects.create(
+            user=user,
+            name="Super VC",
+            email=user.email,
+            role=self.role_vc,
+            unit="Electrical, Electronics & Computer Engineering",
+            specialization="",
+        )
+        self.assertTrue(user_may_see_admin_menu_link(user))
 
     def test_userrole_only_no_staff_profile_not_has_staff_profile(self):
         user = User.objects.create_user(username="norole", email="norole@example.com", password="pw")

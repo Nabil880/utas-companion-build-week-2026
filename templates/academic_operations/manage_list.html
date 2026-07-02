@@ -24,6 +24,7 @@
             <thead>
               <tr>
                 <th>Title</th>
+                <th>Branch</th>
                 <th>Scope</th>
                 <th>Target</th>
                 <th>Priority</th>
@@ -40,6 +41,13 @@
               {% for t, status_options in task_rows %}
                 <tr>
                   <td>{{ t.title }}</td>
+                  <td>
+                    {% if t.target_branch %}
+                      <span class="badge">{{ t.target_branch }}</span>
+                    {% else %}
+                      <span class="muted">—</span>
+                    {% endif %}
+                  </td>
                   <td>{{ t.get_scope_type_display }}</td>
                   <td>
                     {% if t.scope_type == "department" %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted"><a href="{{ workspace_url }}">Project workspace</a></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }}</p>
+    </div>
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div><label for="id_panel_id">Panel</label>{{ form.panel_id }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_scheduled_date">Scheduled date</label>{{ form.scheduled_date }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_start_time">Start time</label>{{ form.start_time }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_end_time">End time (optional)</label>{{ form.end_time }}</div>
+        <div style="margin-top: var(--space-md);"><label for="id_venue">Venue (optional)</label>{{ form.venue }}</div>
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">Assign panel</button>
+          <a class="btn" href="{{ workspace_url }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

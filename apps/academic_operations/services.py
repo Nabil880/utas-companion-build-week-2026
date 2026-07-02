@@ -8,9 +8,11 @@ from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from apps.accounts.models import StaffProfile
+from apps.accounts.committee_branch_scope import branches_equivalent, normalize_branch_value
 from apps.accounts.role_resolution import get_effective_role_key
+from apps.accounts.utas_branches import UtasBranch
 from apps.catalog.models import AcademicTermSequence
-from apps.workflows.models import AuditLog
+from apps.workflows.audit_log import create_audit_log
 
 from . import models
 
@@ -43,11 +45,11 @@ def log_academic_operations_audit(
     """Append one central AuditLog row (dashboard scope applies separately)."""
     if not actor or not getattr(actor, "is_authenticated", False):
         return
-    AuditLog.objects.create(
-        actor=actor,
-        action=action,
-        entity_type=entity_type,
-        entity_id=str(entity_id),
+    create_audit_log(
+        actor,
+        action,
+        entity_type,
+        entity_id,
         before=before,
         after=after,
     )
@@ -64,6 +66,7 @@ def compact_operations_task_audit_fields(
         "is_active": bool(task.is_active),
         "due_date": task.due_date.isoformat() if task.due_date else None,
         "scope_type": task.scope_type,
+        "target_branch": (task.target_branch or "").strip(),
         "created_by_id": task.created_by_id,
         "source_template_id": task.source_template_id,
     }
@@ -77,6 +80,7 @@ def compact_operations_task_template_audit_fields(
         "title": (template.title or "")[:200],
         "is_active": bool(template.is_active),
         "scope_type": template.scope_type,
+        "target_branch": (template.target_branch or "").strip(),
         "priority": template.priority,
     }
 
@@ -307,23 +311,91 @@ def get_staff_profile_for_user(user) -> StaffProfile | None:
     return StaffProfile.objects.filter(user=user).first()
 
 
+def resolve_target_branch_for_creator(user) -> str:
+    """
+    Branch stamp for non-superuser academic operations creates.
+    Superusers must select target_branch explicitly in forms.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        raise ValidationError("Authentication required.")
+    if getattr(user, "is_superuser", False):
+        return ""
+    prof = get_staff_profile_for_user(user)
+    if prof is None:
+        raise ValidationError("A staff profile is required for this action.")
+    branch = (prof.branch or "").strip()
+    if not branch:
+        raise ValidationError(
+            "Your staff profile has no branch set. Contact an administrator "
+            "before creating academic operations records."
+        )
+    if branch not in dict(UtasBranch.choices):
+        raise ValidationError(
+            "Your staff profile branch is not recognized. Contact an administrator."
+        )
+    return branch
+
+
+def _scoped_branch_q(branch: str) -> Q:
+    """
+    Match records with non-blank target_branch equal to branch (case-insensitive).
+    Legacy blank target_branch rows never match (no dept/unit-only fallback).
+    """
+    normalized = normalize_branch_value(branch)
+    if not normalized:
+        return Q(pk__in=[])
+    return Q(target_branch__iexact=normalized) & ~Q(target_branch="")
+
+
+def _manageable_scope_q_for_profile(profile: StaffProfile, role_key: str) -> Q | None:
+    """Branch + department/unit Q for coordinator manage lists; None if no access."""
+    branch = normalize_branch_value(profile.branch)
+    if not branch:
+        return None
+    branch_q = _scoped_branch_q(branch)
+    dept = (profile.department or "").strip()
+    unit = (profile.unit or "").strip()
+    if role_key == "OPERATIONS_COORDINATOR_DEPARTMENT":
+        if not dept:
+            return None
+        return branch_q & Q(
+            scope_type=models.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=dept,
+        )
+    if role_key in ("OPERATIONS_COORDINATOR_UNIT", "HOU"):
+        if not unit:
+            return None
+        return branch_q & Q(
+            scope_type=models.OperationsTask.SCOPE_UNIT,
+            target_unit=unit,
+        )
+    return None
+
+
 def _visibility_filter_for_profile(
     profile: StaffProfile, *, is_active: bool = True
 ) -> Q:
     """
-    Department-scoped: same canonical department.
-    Unit-scoped: same canonical unit (and profile must have a unit for unit tasks to show).
+    Branch + department or branch + unit visibility for staff recipients.
+    Requires non-blank profile.branch. Legacy blank target_branch is excluded.
     """
+    branch = normalize_branch_value(profile.branch)
+    if not branch:
+        return Q(pk__in=[])
     dept = (profile.department or "").strip()
     unit = (profile.unit or "").strip()
+    branch_q = _scoped_branch_q(branch)
     cond = Q()
     if dept:
-        cond |= Q(
+        cond |= branch_q & Q(
             scope_type=models.OperationsTask.SCOPE_DEPARTMENT,
             target_department=dept,
         )
     if unit:
-        cond |= Q(scope_type=models.OperationsTask.SCOPE_UNIT, target_unit=unit)
+        cond |= branch_q & Q(
+            scope_type=models.OperationsTask.SCOPE_UNIT,
+            target_unit=unit,
+        )
     if not cond:
         return Q(pk__in=[])
     return Q(is_active=is_active) & cond
@@ -337,11 +409,9 @@ def list_visible_tasks_for_user(
     user, *, is_active: bool = True
 ) -> QuerySet[models.OperationsTask]:
     """
-    Department-scoped tasks: visible to all staff whose StaffProfile.department matches
-    the task's target department.
-    Unit-scoped: visible when StaffProfile.unit matches the task's target unit.
-    No StaffProfile => no tasks.
-    """
+    Branch + department/unit scoped tasks visible to staff recipients.
+    No StaffProfile or blank profile.branch => no tasks.
+  """
     prof = get_staff_profile_for_user(user)
     if prof is None:
         return _visible_tasks_base_qs().none()
@@ -421,23 +491,10 @@ def list_manageable_tasks_for_user(
     if prof is None:
         return _visible_tasks_base_qs().none()
     key = get_effective_role_key(user)
-    d = (prof.department or "").strip()
-    u = (prof.unit or "").strip()
-    base = _visible_tasks_base_qs()
-    if key == "OPERATIONS_COORDINATOR_DEPARTMENT":
-        if not d:
-            return base.none()
-        cond = Q(
-            scope_type=models.OperationsTask.SCOPE_DEPARTMENT,
-            target_department=d,
-        )
-    elif key in ("OPERATIONS_COORDINATOR_UNIT", "HOU"):
-        if not u:
-            return base.none()
-        cond = Q(scope_type=models.OperationsTask.SCOPE_UNIT, target_unit=u)
-    else:
-        return base.none()
-    qs = base.filter(cond).order_by("-created_at", "-id")
+    cond = _manageable_scope_q_for_profile(prof, key)
+    if cond is None:
+        return _visible_tasks_base_qs().none()
+    qs = _visible_tasks_base_qs().filter(cond).order_by("-created_at", "-id")
     if not include_inactive:
         qs = qs.filter(is_active=True)
     return qs
@@ -449,6 +506,7 @@ def validate_task_scope_for_creator(
     scope_type: str,
     target_department: str = "",
     target_unit: str = "",
+    target_branch: str = "",
 ) -> None:
     """
     Enforce that the user may create or save a task with the given scope targets.
@@ -465,6 +523,21 @@ def validate_task_scope_for_creator(
     prof = get_staff_profile_for_user(user)
     if prof is None:
         raise ValidationError("A staff profile is required for this action.")
+    profile_branch = normalize_branch_value(prof.branch)
+    if not profile_branch:
+        raise ValidationError(
+            "Your staff profile has no branch set; contact an administrator."
+        )
+    record_branch = normalize_branch_value(target_branch)
+    if (target_branch or "").strip():
+        if not record_branch:
+            raise ValidationError(
+                "This record has no branch assigned and cannot be managed until reviewed."
+            )
+        if not branches_equivalent(profile_branch, record_branch):
+            raise ValidationError(
+                "You cannot manage academic operations for another branch."
+            )
     key = get_effective_role_key(user)
     pd = (prof.department or "").strip()
     pu = (prof.unit or "").strip()
@@ -498,12 +571,17 @@ def validate_task_scope_for_creator(
 def user_can_manage_task(user, task: models.OperationsTask) -> bool:
     if not user or not getattr(user, "is_authenticated", False):
         return False
+    if user.is_superuser:
+        return True
+    if not (task.target_branch or "").strip():
+        return False
     try:
         validate_task_scope_for_creator(
             user,
             scope_type=task.scope_type,
             target_department=task.target_department,
             target_unit=task.target_unit,
+            target_branch=task.target_branch,
         )
     except ValidationError:
         return False
@@ -531,23 +609,10 @@ def list_manageable_templates_for_user(
     if prof is None:
         return _template_base_qs().none()
     key = get_effective_role_key(user)
-    d = (prof.department or "").strip()
-    u = (prof.unit or "").strip()
-    base = _template_base_qs()
-    if key == "OPERATIONS_COORDINATOR_DEPARTMENT":
-        if not d:
-            return base.none()
-        cond = Q(
-            scope_type=models.OperationsTask.SCOPE_DEPARTMENT,
-            target_department=d,
-        )
-    elif key in ("OPERATIONS_COORDINATOR_UNIT", "HOU"):
-        if not u:
-            return base.none()
-        cond = Q(scope_type=models.OperationsTask.SCOPE_UNIT, target_unit=u)
-    else:
-        return base.none()
-    qs = base.filter(cond).order_by("sort_order", "title", "-id")
+    cond = _manageable_scope_q_for_profile(prof, key)
+    if cond is None:
+        return _template_base_qs().none()
+    qs = _template_base_qs().filter(cond).order_by("sort_order", "title", "-id")
     if not include_inactive:
         qs = qs.filter(is_active=True)
     return qs
@@ -558,12 +623,17 @@ def user_can_manage_template(
 ) -> bool:
     if not user or not getattr(user, "is_authenticated", False):
         return False
+    if user.is_superuser:
+        return True
+    if not (template.target_branch or "").strip():
+        return False
     try:
         validate_task_scope_for_creator(
             user,
             scope_type=template.scope_type,
             target_department=template.target_department,
             target_unit=template.target_unit,
+            target_branch=template.target_branch,
         )
     except ValidationError:
         return False
@@ -615,6 +685,7 @@ def generate_task_from_template(
         scope_type=template.scope_type,
         target_department=template.target_department,
         target_unit=template.target_unit,
+        target_branch=template.target_branch,
         priority=template.priority,
         status=models.OperationsTask.STATUS_NEW,
         start_date=st,
@@ -676,8 +747,6 @@ def _generation_duplicate_exists(
     """
     qs = models.OperationsTask.objects.filter(
         is_active=True,
-        # Treat only non-terminal tasks as blockers: allow re-generation if prior is done/cancelled.
-        # (This keeps the safety guard focused on preventing accidental duplicate active work.)
         status__in=[
             models.OperationsTask.STATUS_NEW,
             models.OperationsTask.STATUS_IN_PROGRESS,
@@ -689,6 +758,11 @@ def _generation_duplicate_exists(
         generation_metadata_json__academic_term_id=academic_term.id,
         generation_metadata_json__effective_academic_week_number=effective_academic_week_number,
     )
+    template_branch = normalize_branch_value(template.target_branch)
+    if template_branch:
+        qs = qs.filter(target_branch__iexact=template_branch)
+    else:
+        qs = qs.filter(target_branch="")
     return qs.exists()
 
 
@@ -845,8 +919,12 @@ def generate_tasks_from_templates_safely(
 
 
 def user_can_view_task(user, task: models.OperationsTask) -> bool:
-    """True if the task is in the staff's visible active task set."""
+    """True when branch + dept/unit scope matches the staff profile (superuser: all)."""
     if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if user.is_superuser:
+        return True
+    if not (task.target_branch or "").strip():
         return False
     return list_visible_tasks_for_user(
         user, is_active=True

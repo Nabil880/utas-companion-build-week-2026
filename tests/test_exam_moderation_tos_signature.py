@@ -189,6 +189,10 @@ class ExamModerationTosBranchAndSignatureTests(TestCase):
             "template_used_for": field_overrides.get("template_used_for", req.template_used_for),
             "mid_sem_exam_marks": field_overrides.get("mid_sem_exam_marks", req.mid_sem_exam_marks),
             "final_exam_marks": field_overrides.get("final_exam_marks", req.final_exam_marks),
+            "number_of_students_enrolled": field_overrides.get(
+                "number_of_students_enrolled",
+                req.number_of_students_enrolled if req.number_of_students_enrolled is not None else 15,
+            ),
             "clos-0-clo_no": c.clo_no,
             "clos-0-clo_text": c.clo_text,
             "clos-0-contact_hours": str(c.contact_hours),
@@ -216,6 +220,34 @@ class ExamModerationTosBranchAndSignatureTests(TestCase):
             data[f"mm-{group}-0-cognitive_level"] = ""
             data[f"mm-{group}-0-marks"] = ""
         return data
+
+    def _attach_submit_prerequisites(self, req, *, tos_signature=None):
+        """Exam paper, key answers, and enrolled count required before submit gates."""
+        update_fields = ["number_of_students_enrolled"]
+        req.number_of_students_enrolled = 15
+        if not req.supporting_documents_artifact_id:
+            req.supporting_documents_artifact = Artifact.objects.create(
+                artifact_type="SUPPORTING_DOCUMENTS",
+                workflow=None,
+                uploaded_by=self.owner,
+                file=SimpleUploadedFile("key.pdf", b"%PDF-1.4 key answers", content_type="application/pdf"),
+                original_name="key.pdf",
+            )
+            update_fields.append("supporting_documents_artifact")
+        if not req.exam_paper_artifact_id:
+            req.exam_paper_artifact = Artifact.objects.create(
+                artifact_type="EXAM_PAPER",
+                workflow=None,
+                uploaded_by=self.owner,
+                file=_tiny_png_file(),
+                original_name="exam.pdf",
+            )
+            update_fields.append("exam_paper_artifact")
+        if tos_signature is not None:
+            req.tos_prepared_by_signature = tos_signature
+            update_fields.append("tos_prepared_by_signature")
+        req.save(update_fields=update_fields)
+        return req
 
     def _post_edit_save(self, req, **field_overrides):
         data = self._edit_post_data(req, **field_overrides)
@@ -257,53 +289,14 @@ class ExamModerationTosBranchAndSignatureTests(TestCase):
 
     def test_submit_to_moderator_blocked_when_unsigned(self):
         req = self._create_draft_request_with_tos()
-        art = Artifact.objects.create(
-            artifact_type="EXAM_PAPER",
-            workflow=None,
-            uploaded_by=self.owner,
-            file=_tiny_png_file(),
-            original_name="exam.pdf",
-        )
-        req.exam_paper_artifact = art
-        req.save(update_fields=["exam_paper_artifact"])
+        self._attach_submit_prerequisites(req)
         self.client.login(username="tos_owner", password="pw-tos-owner")
-        data = {}
-        c = req.clos.first()
-        m = req.mapping_rows.first()
-        data.update(
-            {
-                "semester": req.semester,
-                "academic_year": req.academic_year,
-                "unit": req.unit,
-                "course_code": req.course_code,
-                "course_title": req.course_title,
-                "nature_of_course": req.nature_of_course,
-                "level": req.level,
-                "specialization": req.specialization,
-                "template_used_for": req.template_used_for,
-                "mid_sem_exam_marks": req.mid_sem_exam_marks,
-                "final_exam_marks": req.final_exam_marks,
-                "clos-0-clo_no": c.clo_no,
-                "clos-0-clo_text": c.clo_text,
-                "clos-0-contact_hours": str(c.contact_hours),
-                "clos-0-included_for": c.included_for,
-                "mm-mcq-0-question_no": m.question_no,
-                "mm-mcq-0-clo_no": m.clo_no,
-                "mm-mcq-0-cognitive_level": m.cognitive_level,
-                "mm-mcq-0-marks": str(m.marks),
-                "submit_to_moderator": "1",
-            }
+        data = self._edit_post_data(
+            req,
+            section_numbers_text="1",
+            date_of_examination="2026-06-15",
         )
-        for i in range(1, 10):
-            data[f"clos-{i}-clo_no"] = ""
-            data[f"clos-{i}-clo_text"] = ""
-            data[f"clos-{i}-contact_hours"] = ""
-            data[f"clos-{i}-included_for"] = "MID_AND_FINAL"
-        for group in ("short", "long"):
-            data[f"mm-{group}-0-question_no"] = ""
-            data[f"mm-{group}-0-clo_no"] = ""
-            data[f"mm-{group}-0-cognitive_level"] = ""
-            data[f"mm-{group}-0-marks"] = ""
+        data["submit_to_moderator"] = "1"
 
         r = self.client.post(reverse("exam_moderation_edit", args=[req.pk]), data)
         self.assertEqual(r.status_code, 200)
@@ -322,56 +315,14 @@ class ExamModerationTosBranchAndSignatureTests(TestCase):
             file=SimpleUploadedFile("sig.png", base64.b64decode(MIN_PNG_B64), content_type="image/png"),
             original_name="sig.png",
         )
-        req.tos_prepared_by_signature = sig
-        art = Artifact.objects.create(
-            artifact_type="EXAM_PAPER",
-            workflow=None,
-            uploaded_by=self.owner,
-            file=_tiny_png_file(),
-            original_name="exam.pdf",
-        )
-        req.exam_paper_artifact = art
-        req.save(update_fields=["tos_prepared_by_signature", "exam_paper_artifact"])
+        self._attach_submit_prerequisites(req, tos_signature=sig)
         self.client.login(username="tos_owner", password="pw-tos-owner")
-        data = {}
-        c = req.clos.first()
-        m = req.mapping_rows.first()
-        data.update(
-            {
-                "semester": req.semester,
-                "academic_year": req.academic_year,
-                "unit": req.unit,
-                "course_code": req.course_code,
-                "course_title": req.course_title,
-                "nature_of_course": req.nature_of_course,
-                "level": req.level,
-                "specialization": req.specialization,
-                "template_used_for": req.template_used_for,
-                "mid_sem_exam_marks": req.mid_sem_exam_marks,
-                "final_exam_marks": req.final_exam_marks,
-                "clos-0-clo_no": c.clo_no,
-                "clos-0-clo_text": c.clo_text,
-                "clos-0-contact_hours": str(c.contact_hours),
-                "clos-0-included_for": c.included_for,
-                "mm-mcq-0-question_no": m.question_no,
-                "mm-mcq-0-clo_no": m.clo_no,
-                "mm-mcq-0-cognitive_level": m.cognitive_level,
-                "mm-mcq-0-marks": str(m.marks),
-                "section_numbers_text": "1",
-                "date_of_examination": "2026-06-15",
-                "submit_to_moderator": "1",
-            }
+        data = self._edit_post_data(
+            req,
+            section_numbers_text="1",
+            date_of_examination="2026-06-15",
         )
-        for i in range(1, 10):
-            data[f"clos-{i}-clo_no"] = ""
-            data[f"clos-{i}-clo_text"] = ""
-            data[f"clos-{i}-contact_hours"] = ""
-            data[f"clos-{i}-included_for"] = "MID_AND_FINAL"
-        for group in ("short", "long"):
-            data[f"mm-{group}-0-question_no"] = ""
-            data[f"mm-{group}-0-clo_no"] = ""
-            data[f"mm-{group}-0-cognitive_level"] = ""
-            data[f"mm-{group}-0-marks"] = ""
+        data["submit_to_moderator"] = "1"
 
         r = self.client.post(reverse("exam_moderation_edit", args=[req.pk]), data)
         self.assertEqual(r.status_code, 302)
@@ -389,56 +340,14 @@ class ExamModerationTosBranchAndSignatureTests(TestCase):
             file=SimpleUploadedFile("sig.png", base64.b64decode(MIN_PNG_B64), content_type="image/png"),
             original_name="sig.png",
         )
-        req.tos_prepared_by_signature = sig
-        art = Artifact.objects.create(
-            artifact_type="EXAM_PAPER",
-            workflow=None,
-            uploaded_by=self.owner,
-            file=_tiny_png_file(),
-            original_name="exam.pdf",
-        )
-        req.exam_paper_artifact = art
-        req.save(update_fields=["tos_prepared_by_signature", "exam_paper_artifact"])
+        self._attach_submit_prerequisites(req, tos_signature=sig)
         self.client.login(username="tos_owner", password="pw-tos-owner")
-        data = {}
-        c = req.clos.first()
-        m = req.mapping_rows.first()
-        data.update(
-            {
-                "semester": req.semester,
-                "academic_year": req.academic_year,
-                "unit": req.unit,
-                "course_code": req.course_code,
-                "course_title": req.course_title,
-                "nature_of_course": req.nature_of_course,
-                "level": req.level,
-                "specialization": req.specialization,
-                "template_used_for": req.template_used_for,
-                "mid_sem_exam_marks": req.mid_sem_exam_marks,
-                "final_exam_marks": req.final_exam_marks,
-                "clos-0-clo_no": c.clo_no,
-                "clos-0-clo_text": c.clo_text,
-                "clos-0-contact_hours": str(c.contact_hours),
-                "clos-0-included_for": c.included_for,
-                "mm-mcq-0-question_no": m.question_no,
-                "mm-mcq-0-clo_no": m.clo_no,
-                "mm-mcq-0-cognitive_level": m.cognitive_level,
-                "mm-mcq-0-marks": str(m.marks),
-                "section_numbers_text": "",
-                "date_of_examination": "",
-                "submit_to_moderator": "1",
-            }
+        data = self._edit_post_data(
+            req,
+            section_numbers_text="",
+            date_of_examination="",
         )
-        for i in range(1, 10):
-            data[f"clos-{i}-clo_no"] = ""
-            data[f"clos-{i}-clo_text"] = ""
-            data[f"clos-{i}-contact_hours"] = ""
-            data[f"clos-{i}-included_for"] = "MID_AND_FINAL"
-        for group in ("short", "long"):
-            data[f"mm-{group}-0-question_no"] = ""
-            data[f"mm-{group}-0-clo_no"] = ""
-            data[f"mm-{group}-0-cognitive_level"] = ""
-            data[f"mm-{group}-0-marks"] = ""
+        data["submit_to_moderator"] = "1"
 
         r = self.client.post(reverse("exam_moderation_edit", args=[req.pk]), data)
         self.assertEqual(r.status_code, 200)

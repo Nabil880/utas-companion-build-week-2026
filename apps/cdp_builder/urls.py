@@ -18,6 +18,5 @@ urlpatterns = [
     path("<int:pk>/export-draft-json/", views.export_draft_json, name="cdp_export_draft_json"),
     path("<int:pk>/export-approved-json/", views.export_approved_json, name="cdp_export_approved_json"),
     path("<int:pk>/export-docx/", views.export_docx, name="cdp_export_docx"),
-    path("<int:pk>/export-pdf/", views.export_pdf, name="cdp_export_pdf"),
     path("<int:pk>/clone/", views.cdp_clone, name="cdp_clone"),
 ]

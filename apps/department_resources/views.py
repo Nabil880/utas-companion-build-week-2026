@@ -5,11 +5,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 
 from apps.accounts.role_policy import can_manage_department_resources
-from apps.workflows.models import AuditLog
+from apps.workflows.audit_log import create_audit_log
 
+from . import services as dept_svc
 from .forms import DepartmentResourceDocumentForm, DepartmentResourceSectionForm
 from .models import DepartmentResourceDocument, DepartmentResourceSection
 
@@ -23,11 +23,11 @@ def _audit_department_resource(
     before=None,
     after=None,
 ):
-    AuditLog.objects.create(
+    create_audit_log(
         actor=actor,
         action=action,
         entity_type=entity_type,
-        entity_id=str(entity_id),
+        entity_id=entity_id,
         before=before,
         after=after,
     )
@@ -35,18 +35,10 @@ def _audit_department_resource(
 
 @login_required
 def resource_list(request):
-    sections = (
-        DepartmentResourceSection.objects.filter(is_active=True)
-        .prefetch_related("documents")
-        .order_by("sort_order", "title", "id")
-    )
+    sections = dept_svc.visible_sections_for_user(request.user)
     rows = []
     for section in sections:
-        docs = [
-            doc
-            for doc in section.documents.all()
-            if doc.is_active
-        ]
+        docs = [doc for doc in section.documents.all() if doc.is_active]
         if docs:
             rows.append((section, docs))
     return render(
@@ -61,14 +53,22 @@ def _require_manager(user):
         raise PermissionDenied("You do not have access to manage department resources.")
 
 
+def _require_manage_section(user, section: DepartmentResourceSection) -> None:
+    _require_manager(user)
+    if not dept_svc.user_can_manage_section(user, section):
+        raise PermissionDenied("You do not have access to manage this resource section.")
+
+
+def _require_manage_document(user, document: DepartmentResourceDocument) -> None:
+    _require_manager(user)
+    if not dept_svc.user_can_manage_document(user, document):
+        raise PermissionDenied("You do not have access to manage this document.")
+
+
 @login_required
 def manage_resources(request):
     _require_manager(request.user)
-    sections = (
-        DepartmentResourceSection.objects.all()
-        .prefetch_related("documents")
-        .order_by("sort_order", "title", "id")
-    )
+    sections = dept_svc.manageable_sections_for_user(request.user)
     return render(
         request,
         "department_resources/manage.html",
@@ -80,7 +80,7 @@ def manage_resources(request):
 def section_create(request):
     _require_manager(request.user)
     if request.method == "POST":
-        form = DepartmentResourceSectionForm(request.POST)
+        form = DepartmentResourceSectionForm(request.user, request.POST)
         if form.is_valid():
             section = form.save(commit=False)
             section.created_by = request.user
@@ -99,7 +99,7 @@ def section_create(request):
             messages.success(request, f"Section “{section.title}” created.")
             return redirect("department_resources:manage")
     else:
-        form = DepartmentResourceSectionForm()
+        form = DepartmentResourceSectionForm(request.user)
     return render(
         request,
         "department_resources/section_form.html",
@@ -109,10 +109,10 @@ def section_create(request):
 
 @login_required
 def section_edit(request, section_id: int):
-    _require_manager(request.user)
     section = get_object_or_404(DepartmentResourceSection, pk=section_id)
+    _require_manage_section(request.user, section)
     if request.method == "POST":
-        form = DepartmentResourceSectionForm(request.POST, instance=section)
+        form = DepartmentResourceSectionForm(request.user, request.POST, instance=section)
         if form.is_valid():
             before = {
                 "title": section.title,
@@ -136,7 +136,7 @@ def section_edit(request, section_id: int):
             messages.success(request, "Section updated.")
             return redirect("department_resources:manage")
     else:
-        form = DepartmentResourceSectionForm(instance=section)
+        form = DepartmentResourceSectionForm(request.user, instance=section)
     return render(
         request,
         "department_resources/section_form.html",
@@ -146,8 +146,8 @@ def section_edit(request, section_id: int):
 
 @login_required
 def section_archive(request, section_id: int):
-    _require_manager(request.user)
     section = get_object_or_404(DepartmentResourceSection, pk=section_id)
+    _require_manage_section(request.user, section)
     if request.method == "POST":
         before = {
             "title": section.title,
@@ -177,7 +177,7 @@ def section_archive(request, section_id: int):
 def document_upload(request):
     _require_manager(request.user)
     if request.method == "POST":
-        form = DepartmentResourceDocumentForm(request.POST, request.FILES)
+        form = DepartmentResourceDocumentForm(request.user, request.POST, request.FILES)
         if form.is_valid():
             doc = form.save(commit=False)
             doc.uploaded_by = request.user
@@ -200,7 +200,7 @@ def document_upload(request):
             messages.success(request, f"Document “{doc.title}” uploaded.")
             return redirect("department_resources:manage")
     else:
-        form = DepartmentResourceDocumentForm()
+        form = DepartmentResourceDocumentForm(request.user)
     return render(
         request,
         "department_resources/document_form.html",
@@ -210,11 +210,11 @@ def document_upload(request):
 
 @login_required
 def document_edit(request, document_id: int):
-    _require_manager(request.user)
     document = get_object_or_404(DepartmentResourceDocument, pk=document_id)
+    _require_manage_document(request.user, document)
     if request.method == "POST":
         form = DepartmentResourceDocumentForm(
-            request.POST, request.FILES, instance=document
+            request.user, request.POST, request.FILES, instance=document
         )
         if form.is_valid():
             before = {
@@ -245,7 +245,7 @@ def document_edit(request, document_id: int):
             messages.success(request, "Document updated.")
             return redirect("department_resources:manage")
     else:
-        form = DepartmentResourceDocumentForm(instance=document)
+        form = DepartmentResourceDocumentForm(request.user, instance=document)
     return render(
         request,
         "department_resources/document_form.html",
@@ -255,8 +255,8 @@ def document_edit(request, document_id: int):
 
 @login_required
 def document_archive(request, document_id: int):
-    _require_manager(request.user)
     document = get_object_or_404(DepartmentResourceDocument, pk=document_id)
+    _require_manage_document(request.user, document)
     if request.method == "POST":
         before = {
             "title": document.title,
@@ -288,10 +288,8 @@ def document_download(request, document_id: int):
         DepartmentResourceDocument.objects.select_related("section"),
         pk=document_id,
     )
-    is_manager = can_manage_department_resources(request.user)
-    if not doc.is_active or not doc.section.is_active:
-        if not is_manager:
-            raise PermissionDenied("Document is not available.")
+    if not dept_svc.user_can_view_document(request.user, doc):
+        raise PermissionDenied("Document is not available.")
     if not doc.file:
         raise PermissionDenied("Document file not available.")
     doc.file.open("rb")
@@ -303,4 +301,3 @@ def document_download(request, document_id: int):
     resp = HttpResponse(content, content_type="application/octet-stream")
     resp["Content-Disposition"] = f'attachment; filename="{filename}"'
     return resp
-

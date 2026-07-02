@@ -1,8 +1,11 @@
+from io import StringIO
+
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.accounts.models import Committee, CommitteeMembership, Role, StaffProfile
+from apps.accounts.models import Committee, CommitteeDefinition, CommitteeMembership, Role, StaffProfile
 
 
 User = get_user_model()
@@ -113,20 +116,22 @@ class CommitteeManagementTests(TestCase):
         self.assertTrue(Committee.objects.filter(pk=department_committee.pk, scope_level="DEPARTMENT").exists())
 
     def test_hod_creates_department_level_committee_for_own_department(self):
+        call_command("seed_committee_definitions", stdout=__import__("io").StringIO())
+        assessment = CommitteeDefinition.objects.get(key="ASSESSMENT_COMMITTEE")
         self.client.login(username="committee_hod", password="committee-pass")
         response = self.client.post(
             reverse("committee_management"),
             {
                 "action": "create_committee",
-                "committee_name": "Assessment Committee",
+                "committee_definition_id": assessment.pk,
             },
         )
         self.assertEqual(response.status_code, 302)
         self.assertTrue(
             Committee.objects.filter(
-                name="Assessment Committee",
+                definition=assessment,
                 scope_level="DEPARTMENT",
-                branch="MUSCAT",
+                branch__iexact="MUSCAT",
                 department="Department of Engineering & Technology",
             ).exists()
         )

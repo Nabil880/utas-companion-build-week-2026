@@ -213,15 +213,22 @@ class AdvisingCourseProfileTests(TestCase):
         response = self.client.get(reverse("advising_workspace", args=[student.pk]))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Exam-heavy")
-        self.assertContains(response, "Practical only")
+        self.assertNotContains(response, "Transcript History")
+        self.assertNotContains(response, "Exam-heavy")
 
     def test_projection_screen_shows_load_summary_and_tags(self):
         student = self._make_profile(student_id="12J9003")
         self._login()
 
         run = generate_projection_run(advisor=self.advisor, target_term=ProjectionRun.TERM_FALL)
-        response = self.client.get(reverse("advising_projection_dashboard_run", args=[run.pk]))
+        projection = run.student_projections.first()
+        self.assertIsNotNone(projection)
+        response = self.client.get(
+            reverse(
+                "advising_projection_student_detail",
+                args=[run.pk, projection.pk],
+            )
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Projected load shape")

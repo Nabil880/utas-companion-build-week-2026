@@ -1,0 +1,44 @@
+<section class="card" id="advisory-actions">
+  <div class="card__head"><h2>Advisory Actions</h2></div>
+  <p class="muted small" style="margin-top:0;">Start an official advising form for this advisee. DOCX export and student signing will be available in a later phase.</p>
+  <div class="workspace-actions">
+    {% for link in official_form_links %}
+      <a class="btn btn--secondary" href="{% url 'advising_official_form_start' student.pk link.form_key %}">{{ link.label }}</a>
+    {% endfor %}
+  </div>
+
+  {% if official_form_actions %}
+    <table class="workspace-history-table" style="margin-top:var(--space);">
+      <thead>
+        <tr>
+          <th>Form</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Advisor signed</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in official_form_actions %}
+          {% with action=entry.action %}
+          <tr>
+            <td>{{ action.get_action_type_display }}</td>
+            <td><span class="pill">{{ action.get_status_display }}</span></td>
+            <td>{{ action.created_at|date:"d M Y" }}</td>
+            <td>{% if action.advisor_signed_at %}{{ action.advisor_signed_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+            <td>
+              {% if action.status == "DRAFT" and entry.form_key %}
+                <a class="btn btn--secondary" href="{% url 'advising_official_form_edit' student.pk entry.form_key action.pk %}">Continue</a>
+              {% else %}
+                <a class="btn btn--secondary" href="{% url 'advising_action_detail' action.pk %}">Open</a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endwith %}
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted" style="margin-top:var(--space);">No official forms started yet.</p>
+  {% endif %}
+</section>

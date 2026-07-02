@@ -1,11 +1,14 @@
 {% extends "base.html" %}
 {% load fyp_tags %}
-{% block title %}Edit FYP template · UTAS Companion{% endblock %}
+{% block title %}Legacy FYP Template Setup · UTAS Companion{% endblock %}
 {% block content %}
   <div class="page">
     <div class="page__header">
-      <h1>Edit FYP template</h1>
+      <h1>Legacy FYP Template Setup</h1>
       <p class="muted"><a href="{% url 'final_year_projects:detail' template.pk %}">Back to template</a></p>
+      <p class="muted small" style="margin-top:0.75rem;">
+        This legacy setup page is for support/admin maintenance only. Use cycle and specialization pages for normal FYP operations.
+      </p>
     </div>
 
     <div class="card card--narrow">
@@ -36,12 +39,14 @@
         </div>
         {% endfor %}
 
+        {% if fyp_panel_review %}
         <h3 class="form__field">Panel members by level</h3>
         {% for value, label in levels %}
         {% with panel_ids=panel_ids_by_level|get_item:value %}
         {% include "final_year_projects/partials/panel_member_picker.html" with level=value level_label=label panel_ids=panel_ids %}
         {% endwith %}
         {% endfor %}
+        {% endif %}
 
         <div style="margin-top: var(--space-lg);">
           <button class="btn btn--primary" type="submit">Save</button>

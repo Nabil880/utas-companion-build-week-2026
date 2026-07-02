@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Create invigilation cycle · UTAS Companion{% endblock %}
+{% block content %}
+  <style>
+    .invig-exam-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    @media (max-width: 700px) {
+      .invig-exam-grid { grid-template-columns: 1fr; }
+    }
+    .invig-exam-card {
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      min-height: 0;
+    }
+    .invig-exam-card h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .invig-exam-card__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-top: 0.5rem;
+    }
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>Create invigilation cycle</h1>
+      <p class="muted"><a href="{% url 'exams_invigilation:cycle_list' %}">All cycles</a></p>
+      <p class="muted small">{{ scope_subtitle }}</p>
+      <p class="muted small">Choose the exam period for the current semester. Unit, branch, and term are set automatically from your profile and the academic calendar.</p>
+    </div>
+
+    <div class="invig-exam-grid">
+      {% for card in option_cards %}
+        <div class="card invig-exam-card">
+          <h2>{{ card.heading }}</h2>
+          <p style="margin:0; font-size:1.05rem; font-weight:600;">{{ card.term_label }}</p>
+          {% if card.existing_cycle %}
+          <p class="muted small" style="margin:0;">
+            <span class="badge badge--draft">{{ card.existing_cycle.get_status_display }}</span>
+          </p>
+          {% endif %}
+          <div class="invig-exam-card__actions">
+            {% if card.existing_cycle %}
+              <a class="btn btn--primary" href="{{ card.open_url }}">Open existing cycle</a>
+            {% else %}
+              <form method="post" style="margin:0;">
+                {% csrf_token %}
+                <input type="hidden" name="exam_type" value="{{ card.exam_type }}">
+                <button type="submit" class="btn btn--primary">Create cycle</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Workflow status</h2></div>
+      <p class="muted small" style="margin:0;">Status: <strong>{{ summary.status_label }}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Report uploaded: <strong>{% if summary.report_uploaded %}Yes{% else %}No{% endif %}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">AI review: <strong>{{ summary.ai_status_label }}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Reviewer 1: <strong>{% if report_review.reviewer_1_submitted_at %}Submitted{% elif report_review.reviewer_1_signed_at %}Signed{% elif report_review.reviewer_1 %}In progress{% else %}Not started{% endif %}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Reviewer 2 / finalization: <strong>{% if report_review.reviewer_2_finalized_at %}Finalized{% elif report_review.reviewer_2 %}In progress{% else %}Not started{% endif %}</strong></p>
+      {% if summary.plan_pending_note %}
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ summary.plan_pending_note }}</p>
+      {% endif %}
+      {% if report_review_excluded_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ report_review_excluded_note }}</p>
+      {% endif %}
+      {% if report_review.ai_user_message and report_review.status == "AI_REVIEW_FAILED" %}
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ report_review.ai_user_message }}</p>
+      {% endif %}
+      {% if report_review.report_file %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Uploaded report: <strong>{{ report_review.report_file.name|cut:"fyp/report_reviews/workspace_"|default:report_review.report_file.name }}</strong>{% if report_review.report_uploaded_at %} · {{ report_review.report_uploaded_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+    </div>
+
+    {% if ai_result and ai_result.status == "COMPLETED" %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>AI advisory summary</h2></div>
+      <p class="muted small" style="margin:0;">{{ ai_result.summary }}</p>
+      {% if ai_result.suggested_total_mark is not None %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Suggested total (advisory): <strong>{{ ai_result.suggested_total_mark }} / 15</strong></p>
+      {% endif %}
+      {% if ai_result.limitations %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Limitations: {{ ai_result.limitations }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if locked and mark_rows %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Final report review marks</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th><th>Student Name</th>
+            <th>Chapter Section / 8</th><th>Spelling / 2</th>
+            <th>Structure &amp; Formatting / 3</th><th>Citations &amp; References / 2</th>
+            <th>Total / 15</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in mark_rows %}
+          <tr>
+            <td>{{ row.student_id_snapshot }}</td><td>{{ row.student_name_snapshot }}</td>
+            <td>{{ row.chapter_section_mark }}</td><td>{{ row.spelling_mark }}</td>
+            <td>{{ row.structure_formatting_mark }}</td><td>{{ row.citations_references_mark }}</td>
+            <td>{{ row.total_mark }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if report_review.merged_reviewer_comments %}
+      <p style="margin:0.75rem 0 0;"><strong>Reviewer comments</strong></p>
+      <p class="muted small" style="margin:0; white-space:pre-wrap;">{{ report_review.merged_reviewer_comments }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      {% if can_upload and not locked %}
+      <form method="post" action="{{ upload_url }}" enctype="multipart/form-data" class="form" style="margin-bottom: var(--space-md);">
+        {% csrf_token %}
+        {{ upload_form.report_file.label_tag }}
+        {{ upload_form.report_file }}
+        <div style="margin-top: var(--space-sm);">
+          <button type="submit" class="btn">Upload final report</button>
+        </div>
+      </form>
+      {% endif %}
+      {% if can_request_ai and not locked %}
+      <form method="post" action="{{ request_ai_url }}" style="margin-bottom: var(--space-md);">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Request AI-assisted review</button>
+      </form>
+      {% endif %}
+      {% if can_reviewer_1 and not locked %}
+      <a class="btn" href="{{ reviewer_1_url }}">Reviewer 1 review</a>
+      {% endif %}
+      {% if can_reviewer_2 and not locked %}
+      <a class="btn btn--primary" href="{{ reviewer_2_url }}">Reviewer 2 finalize</a>
+      {% endif %}
+      {% if can_export_report_review_committee_marks %}
+      <p style="margin:0.75rem 0 0;">
+        <a class="btn" href="{{ report_review_committee_marks_export_url }}">Download Report Review Marks</a>
+      </p>
+      {% elif show_report_review_committee_marks_pending_note %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Report Review Marks will be available after Reviewer 2 finalizes the report review.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

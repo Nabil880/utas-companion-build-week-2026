@@ -595,12 +595,12 @@ class AdvisingEvaluationTests(TestCase):
         student = self._make_profile(
             student_id="12J2010",
             ielts_score="6.0",
-            intake_semester="2024 Fall",
-            current_semester_label="2024 Spring",
+            intake_semester="2024 Spring",
+            current_semester_label="2024 Fall",
             transcript_lines=[
                 "Student No : 12J2010 Department : Engineering",
                 "Student Name : Duration Normal Specialization : Computer Engineering",
-                "Semester : 2025 Spring",
+                "Semester : 2024 Fall",
                 "EGCO2120 DIGITAL LOGIC DESIGN 3 B 3.0 P",
             ],
         )
@@ -616,12 +616,12 @@ class AdvisingEvaluationTests(TestCase):
         student = self._make_profile(
             student_id="12J2011",
             ielts_score="6.0",
-            intake_semester="2024 Fall",
-            current_semester_label="2025 Spring",
+            intake_semester="2024 Spring",
+            current_semester_label="2025 Fall",
             transcript_lines=[
                 "Student No : 12J2011 Department : Engineering",
                 "Student Name : Duration Critical Specialization : Computer Engineering",
-                "Semester : 2026 Spring",
+                "Semester : 2025 Fall",
                 "EGCO2120 DIGITAL LOGIC DESIGN 3 B 3.0 P",
             ],
         )
@@ -678,12 +678,12 @@ class AdvisingEvaluationTests(TestCase):
         student = self._make_profile(
             student_id="12J2014",
             ielts_score="6.0",
-            intake_semester="2024 Fall",
+            intake_semester="2023 Fall",
             current_semester_label="2024 Summer",
             transcript_lines=[
                 "Student No : 12J2014 Department : Engineering",
                 "Student Name : Duration Summer Specialization : Computer Engineering",
-                "Semester : 2025 Summer",
+                "Semester : 2024 Summer",
                 "EGCO2120 DIGITAL LOGIC DESIGN 3 B 3.0 P",
             ],
         )
@@ -708,12 +708,12 @@ class AdvisingEvaluationTests(TestCase):
         student = self._make_profile(
             student_id="12J2015",
             ielts_score="6.0",
-            intake_semester="2024 Fall",
-            current_semester_label="2025 Spring",
+            intake_semester="2024 Spring",
+            current_semester_label="2025 Fall",
             transcript_lines=[
                 "Student No : 12J2015 Department : Engineering",
                 "Student Name : Duration AD Policy Specialization : Computer Engineering",
-                "Semester : 2026 Spring",
+                "Semester : 2025 Fall",
                 "EGCO2120 DIGITAL LOGIC DESIGN 3 B 3.0 P",
             ],
         )

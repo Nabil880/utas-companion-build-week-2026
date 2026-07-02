@@ -203,9 +203,12 @@ class AdvisingActionTests(TestCase):
             cleaned_data={"action_type": AdvisingAction.TYPE_GENERAL, "title": "General consultation", "summary": "Needs planning", "courses": []},
         )
         self._login("advisor")
-        response = self.client.get(reverse("advising_workspace", args=[self.student.pk]))
-        self.assertContains(response, "Student Action History")
-        self.assertContains(response, action.title)
+        workspace = self.client.get(reverse("advising_workspace", args=[self.student.pk]))
+        self.assertEqual(workspace.status_code, 200)
+        self.assertNotContains(workspace, "Student Action History")
+        self.assertNotContains(workspace, action.title)
+        dashboard = self.client.get(reverse("advising_actions_dashboard"))
+        self.assertContains(dashboard, action.title)
 
     def test_actions_dashboard_and_permission_checks(self):
         action = create_or_update_action(

@@ -52,6 +52,9 @@
                       <span class="ops-pill">{{ item.card_provenance.week_badge }}</span>
                     {% endif %}
                     <span class="ops-pill">{{ item.task.get_scope_type_display }}</span>
+                    {% if item.task.target_branch %}
+                      <span class="ops-pill">{{ item.task.target_branch }}</span>
+                    {% endif %}
                     <span class="ops-pill">{{ item.target_label }}</span>
                     <span class="ops-pill">{{ item.task.get_priority_display }}</span>
                     <span class="ops-pill">{{ item.task.get_status_display }}</span>

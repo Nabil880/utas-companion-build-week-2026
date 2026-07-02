@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Purge test cycle · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Purge test cycle permanently</h1>
+      <p class="muted">{{ cycle.display_name }}</p>
+      <p class="muted"><a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    <div class="card" style="border-color: rgba(224,96,96,.45);">
+      <p class="muted small" style="margin:0 0 0.75rem; color: var(--color-danger, #b42318); font-weight:600;">
+        Superuser-only destructive action. This permanently removes the cycle and all related FYP data listed below.
+      </p>
+      <p><strong>{{ cycle.unit }}</strong> · {{ cycle.get_branch_display }}</p>
+      <ul class="muted small" style="margin:0.75rem 0 0; padding-left:1.25rem;">
+        <li>{{ purge_summary.specialization_count }} specialization record{{ purge_summary.specialization_count|pluralize }}</li>
+        <li>{{ purge_summary.supervisor_assignment_count }} supervisor assignment{{ purge_summary.supervisor_assignment_count|pluralize }}</li>
+        <li>{{ purge_summary.proposal_count }} proposal{{ purge_summary.proposal_count|pluralize }}</li>
+        <li>{{ purge_summary.student_count }} student assignment{{ purge_summary.student_count|pluralize }}</li>
+        <li>{{ purge_summary.correction_request_count }} correction request{{ purge_summary.correction_request_count|pluralize }}</li>
+        <li>{{ purge_summary.panel_review_count }} panel review{{ purge_summary.panel_review_count|pluralize }}</li>
+      </ul>
+      <p class="muted small" style="margin-top:0.75rem;">
+        Staff accounts and audit history are not deleted. This cannot be undone.
+      </p>
+      <form method="post" class="form" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        <div>
+          {{ form.confirmation.label_tag }}
+          {% if form.confirmation.help_text %}<p class="muted small">{{ form.confirmation.help_text }}</p>{% endif %}
+          {{ form.confirmation }}
+          {% if form.confirmation.errors %}
+            <p class="muted small" style="color: var(--color-danger, #b42318);">{{ form.confirmation.errors.0 }}</p>
+          {% endif %}
+        </div>
+        <button type="submit" class="btn btn--danger">Purge test cycle permanently</button>
+        <a class="btn btn--small" href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">Cancel</a>
+      </form>
+    </div>
+  </div>
+{% endblock %}

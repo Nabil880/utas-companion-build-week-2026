@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% load advisory_form_tags %}
+{% block title %}{{ form_definition.label }} · {{ student.student_name }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <style>.workspace-subgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space);}</style>
+    <div class="page__header">
+      <p><a href="{% url 'advising_workspace' student.pk %}" class="muted">← Back to Advisee Workspace</a></p>
+      <h1>{{ form_definition.label }}</h1>
+      <p class="muted">{{ student.student_name }} · {{ student.student_id }} · {{ action.get_status_display }}</p>
+    </div>
+
+    {% if readonly %}
+      <div class="workspace-warning" style="margin-bottom:var(--space);">
+        This form was signed by the advisor on {{ action.advisor_signed_at|date:"d M Y, g:i A" }} and is read-only.
+        DOCX generation and student signing will be available in a later phase.
+      </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="form card" id="official-form">
+      {% csrf_token %}
+      <input type="hidden" name="submit_action" id="submit-action-input" value="save">
+
+      <div class="card__head"><h2>Student and session details</h2></div>
+      <div class="workspace-subgrid" style="margin-top:var(--space);">
+        {% for field_name in field_groups.shared %}
+          {% with field=form|get_form_field:field_name %}
+            {% if field %}
+              <div class="form__group">
+                <label for="{{ field.id_for_label }}">{{ field.label|default:field_name|title }}</label>
+                {{ field }}
+              </div>
+            {% endif %}
+          {% endwith %}
+        {% endfor %}
+      </div>
+
+      {% if field_groups.extra %}
+        <div class="card__head" style="margin-top:var(--space-lg);"><h2>Form details</h2></div>
+        <div class="workspace-subgrid" style="margin-top:var(--space);">
+          {% for field_name in field_groups.extra %}
+            {% with field=form|get_form_field:field_name %}
+              {% if field %}
+                <div class="form__group" {% if field_name == "advising_notes" or field_name == "mixed_courses" %}style="grid-column:1/-1;"{% endif %}>
+                  <label for="{{ field.id_for_label }}">{{ field.label|default:field_name|title }}</label>
+                  {{ field }}
+                </div>
+              {% endif %}
+            {% endwith %}
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="card__head" style="margin-top:var(--space-lg);"><h2>Selections</h2></div>
+      <div style="display:flex;flex-wrap:wrap;gap:1rem;margin-top:var(--space);">
+        {% for field_name in field_groups.checkboxes %}
+          {% with field=form|get_form_field:field_name %}
+            {% if field %}
+              <label style="display:flex;align-items:center;gap:.45rem;">
+                {{ field }}
+                <span>{{ field_name|upper }}</span>
+              </label>
+            {% endif %}
+          {% endwith %}
+        {% endfor %}
+      </div>
+
+      {% if can_edit and not readonly %}
+        <div class="card" style="margin-top:var(--space-lg);">
+          <div class="card__head"><h2>Advisor signature</h2></div>
+          <p class="muted small" style="margin-top:0;">Draw below or upload an image, then choose <strong>Sign and finalize</strong>.</p>
+          <p class="muted small" style="margin:var(--space) 0 0.5rem 0;">Signature (draw in the box)</p>
+          <div class="signature-canvas-wrap" style="margin:0 0 var(--space) 0;">
+            <div style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#fff;overflow:hidden;">
+              <canvas id="official-sig-canvas" width="480" height="200" style="display:block;max-width:100%;cursor:crosshair;touch-action:none;"></canvas>
+            </div>
+            <button type="button" class="btn btn--ghost" id="official-sig-clear" style="margin-top:0.5rem;">Clear</button>
+          </div>
+          <input type="hidden" name="signature_data" id="official-sig-data" value="" />
+          <div class="form__group" style="margin-top:var(--space);">
+            <label class="muted small" for="official-sig-file">Or upload signature image</label>
+            <input class="form__input" id="official-sig-file" type="file" name="signature" accept="image/*" />
+          </div>
+        </div>
+        <p style="margin-top:var(--space);display:flex;flex-wrap:wrap;gap:.75rem;">
+          <button type="submit" class="btn btn--secondary" onclick="document.getElementById('submit-action-input').value='save';">Save draft</button>
+          <button type="submit" class="btn btn--primary" onclick="document.getElementById('submit-action-input').value='sign';">Sign and finalize</button>
+        </p>
+      {% elif readonly %}
+        <p style="margin-top:var(--space);">
+          <a class="btn btn--secondary" href="{% url 'advising_action_detail' action.pk %}">View action record</a>
+        </p>
+      {% endif %}
+    </form>
+  </div>
+
+  {% if can_edit and not readonly %}
+  <script>
+  (function() {
+    var form = document.getElementById("official-form");
+    var canvas = document.getElementById("official-sig-canvas");
+    var dataInput = document.getElementById("official-sig-data");
+    var clearBtn = document.getElementById("official-sig-clear");
+    var fileInput = document.getElementById("official-sig-file");
+    if (!form || !canvas || !dataInput) return;
+    var ctx = canvas.getContext("2d");
+    function strokeStyle() {
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+    }
+    function resizeCanvas() {
+      var wrap = canvas.closest(".signature-canvas-wrap");
+      var inner = wrap ? wrap.querySelector("div") : null;
+      var w = inner ? Math.max(280, Math.floor(inner.clientWidth - 2)) : 480;
+      canvas.width = w;
+      canvas.height = 200;
+      canvas.style.width = w + "px";
+      canvas.style.height = "200px";
+      strokeStyle();
+    }
+    resizeCanvas();
+    var drawing = false;
+    function getPos(e) {
+      var rect = canvas.getBoundingClientRect();
+      var ev = e;
+      if (e.touches && e.touches.length) ev = e.touches[0];
+      else if (e.changedTouches && e.changedTouches.length) ev = e.changedTouches[0];
+      if (!rect.width || !rect.height) return { x: 0, y: 0 };
+      var sx = canvas.width / rect.width;
+      var sy = canvas.height / rect.height;
+      return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+    }
+    function start(e) { e.preventDefault(); drawing = true; var p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+    function move(e) { e.preventDefault(); if (!drawing) return; var p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+    function end(e) { e.preventDefault(); if (drawing) dataInput.value = canvas.toDataURL("image/png"); drawing = false; }
+    canvas.addEventListener("mousedown", start);
+    canvas.addEventListener("mousemove", move);
+    canvas.addEventListener("mouseup", end);
+    canvas.addEventListener("mouseleave", end);
+    canvas.addEventListener("touchstart", start, { passive: false });
+    canvas.addEventListener("touchmove", move, { passive: false });
+    canvas.addEventListener("touchend", end, { passive: false });
+    if (clearBtn) clearBtn.addEventListener("click", function() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      dataInput.value = "";
+    });
+    if (fileInput) fileInput.addEventListener("change", function() {
+      if (fileInput.files && fileInput.files.length) dataInput.value = "";
+    });
+    form.addEventListener("submit", function(e) {
+      var mode = document.getElementById("submit-action-input").value;
+      if (mode !== "sign") return;
+      var hasFile = fileInput && fileInput.files && fileInput.files.length;
+      var hasDraw = dataInput.value && dataInput.value.length >= 80;
+      if (!hasFile && !hasDraw) {
+        e.preventDefault();
+        window.alert("Draw your signature or choose an image file before signing.");
+      }
+    });
+  })();
+  </script>
+  {% endif %}
+{% endblock %}

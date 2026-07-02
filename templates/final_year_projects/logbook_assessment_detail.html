@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ logbook_assessment_ownership_note }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Logbook evidence summary</h2></div>
+      <p class="muted small" style="margin:0;">Entries recorded: <strong>{{ evidence.total_entries }}</strong></p>
+      {% if evidence.latest_entry_date %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Latest entry date: <strong>{{ evidence.latest_entry_date }}</strong></p>
+      {% endif %}
+      {% if evidence.reviewed_entries %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Reviewed entries: <strong>{{ evidence.reviewed_entries }}</strong></p>
+      {% endif %}
+      {% if evidence.no_entries_message %}
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ evidence.no_entries_message }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Logbook score</h2></div>
+      <p class="muted small" style="margin:0;">Status: <strong>{{ summary.status_label }}</strong></p>
+      {% if summary.score_label %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Score: <strong>{{ summary.score_label }}</strong></p>
+      {% endif %}
+      {% if summary.plan_pending_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ summary.plan_pending_note }}</p>
+      {% endif %}
+      {% if logbook_assessment_excluded_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ logbook_assessment_excluded_note }}</p>
+      {% endif %}
+      {% if assessment and assessment.comments %}
+      <p style="margin:0.75rem 0 0;"><strong>Comments</strong></p>
+      <p class="muted small" style="margin:0; white-space:pre-wrap;">{{ assessment.comments }}</p>
+      {% endif %}
+      {% if assessment and assessment.finalized_by %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Finalized by {{ assessment.finalized_by.get_full_name|default:assessment.finalized_by.username }}{% if assessment.finalized_at %} · {{ assessment.finalized_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+    </div>
+
+    {% if can_edit %}
+    <div class="card">
+      <a class="btn" href="{{ edit_url }}">Edit draft score</a>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

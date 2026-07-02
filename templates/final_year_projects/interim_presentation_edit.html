@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+        · <a href="{{ detail_url }}">View assessment</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · Supervisor: {{ supervisor_name }}</p>
+    </div>
+
+    {% if summary.plan_pending_note %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small" style="margin:0;">{{ summary.plan_pending_note }}</p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if mark_rows %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Student Name</th>
+              <th>Technical Skills / 3</th>
+              <th>Questions &amp; Answers / 3</th>
+              <th>Communication Skills / 2</th>
+              <th>Time Management / 1</th>
+              <th>Progress / 1</th>
+              <th>Total / 10</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in mark_rows %}
+            <tr>
+              <td>{{ row.student_id_snapshot }}</td>
+              <td>{{ row.student_name_snapshot }}</td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="3" name="student_{{ row.proposal_student_id }}_technical_skills_mark" value="{{ row.technical_skills_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="3" name="student_{{ row.proposal_student_id }}_questions_answers_mark" value="{{ row.questions_answers_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="2" name="student_{{ row.proposal_student_id }}_communication_skills_mark" value="{{ row.communication_skills_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="1" name="student_{{ row.proposal_student_id }}_time_management_mark" value="{{ row.time_management_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="1" name="student_{{ row.proposal_student_id }}_progress_mark" value="{{ row.progress_mark|default_if_none:'' }}" /></td>
+              <td>{{ row.total_mark }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="muted small">Assign students to this project before entering interim presentation marks.</p>
+        {% endif %}
+
+        <div style="margin-top: var(--space-md);">
+          <label for="panel_comments">Panel comments</label>
+          <textarea class="form__input" id="panel_comments" name="panel_comments" rows="3">{{ assessment.panel_comments }}</textarea>
+        </div>
+
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">Save draft</button>
+          <a class="btn" href="{{ detail_url }}">Cancel</a>
+        </div>
+      </form>
+
+      {% if mark_rows %}
+      <form method="post" action="{{ finalize_url }}" style="margin-top: var(--space-lg);">
+        {% csrf_token %}
+        <p class="muted small">Finalize when all component marks are entered for every assigned student.</p>
+        <button type="submit" class="btn">Finalize interim presentation marks</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

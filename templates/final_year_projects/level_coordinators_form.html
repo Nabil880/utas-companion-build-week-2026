@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load fyp_tags %}
+{% block title %}Assign Level Project Coordinators · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Assign Level Project Coordinators</h1>
+      <p class="muted" style="margin:0;">{{ dashboard_title }}</p>
+      <p class="muted" style="margin:0.35rem 0 0;">
+        {{ cycle.display_name }} · {{ template.unit }} · {{ template.get_branch_display }}
+      </p>
+      <p class="muted" style="margin-top:0.5rem;">
+        <a href="{% url 'final_year_projects:home' %}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization dashboard</a>
+      </p>
+    </div>
+
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div class="card__head" style="padding-left:0; padding-right:0;">
+          <h2 style="margin:0; font-size:1rem;">Project coordinators by level</h2>
+        </div>
+        {% for value, label in levels %}
+        <div class="form__field">
+          <label for="coord_{{ value }}">{{ label }}</label>
+          <select class="form__input" name="coord_{{ value }}" id="coord_{{ value }}">
+            <option value="">—</option>
+            {% for u in staff_users %}
+            <option value="{{ u.pk }}" {% if u.pk == coord_by_level|get_item:value %}selected{% endif %}>{{ u.staff_profile.name }} ({{ u.email }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Save</button>
+          <a class="btn btn--ghost" href="{{ dashboard_url }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

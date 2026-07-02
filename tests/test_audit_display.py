@@ -62,10 +62,23 @@ class AuditLogDisplayContextTests(TestCase):
         self.assertEqual(d["module_label"], "Authentication security")
         self.assertIn("locked", d["activity_label"].lower())
 
+    def test_exam_package_secret_audit_labels(self):
+        log = _log(self.actor, "EXAM_PACKAGE_UNLOCK_GRANTED", "ExamModerationPackageSecret", 7)
+        d = build_audit_log_display(log)
+        self.assertEqual(d["module_label"], "Exam Moderation")
+        self.assertIn("unlock granted", d["activity_label"].lower())
+
+    def test_exam_final_export_audit_labels(self):
+        log = _log(self.actor, "EXAM_FINAL_EXPORT_DOWNLOADED", "ExamModerationRequest", 9)
+        d = build_audit_log_display(log)
+        self.assertEqual(d["module_label"], "Exam Moderation")
+        self.assertIn("final export downloaded", d["activity_label"].lower())
+
     def test_exam_paper_key_handoff_audit_labels(self):
         log = _log(self.actor, "EXAM_PAPER_KEY_HANDOFF_PICKED_UP", "SecureExamPaperKeyHandoff", 12)
         d = build_audit_log_display(log)
         self.assertEqual(d["module_label"], "Exam Moderation")
+        self.assertIn("legacy", d["activity_label"].lower())
         self.assertIn("picked up", d["activity_label"].lower())
 
     def test_exam_moderation_request_module_label(self):

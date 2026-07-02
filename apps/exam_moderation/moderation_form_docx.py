@@ -13,6 +13,7 @@ from apps.cdp_builder.docx_template_engine import fill_docx_template, get_templa
 from apps.catalog.models import Course
 
 from .moderation_form_header import build_moderation_form_header_context, date_for_moderation_value
+from .footer_context import build_exam_moderation_footer_context
 from .models import ExamModerationRequest
 from .step5_moderator import (
     MODERATION_FORM_CHECKLIST_KEYS,
@@ -138,6 +139,8 @@ def build_moderation_form_docx_context(req: ExamModerationRequest) -> tuple[dict
         text[f"mf5_ck_{k}"] = _yes_no(mod_ck.get(k, ""))
     for k in MODERATION_FORM_PC_CHECKLIST_KEYS:
         text[f"mf5_pc_ck_{k}"] = _yes_no(pc_ck.get(k, ""))
+
+    text.update(build_exam_moderation_footer_context(req, report_code="EMF"))
 
     images: dict[str, bytes] = {}
     mod_sig = _read_artifact_bytes(req.moderation_form_moderator_signature)

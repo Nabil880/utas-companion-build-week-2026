@@ -1,8 +1,7 @@
 """
 Phase 3C: A-grade and fail-rate justification thresholds before lecturer submits Final Results.
 
-Uses the same saved partial-grade letter distribution as the Student Marks Report
-(`build_student_marks_report_marks_table` + `offering_saved_grades_complete_for_approval`).
+Uses strict calculated readiness and the Student Marks Report marks table distribution.
 """
 from __future__ import annotations
 

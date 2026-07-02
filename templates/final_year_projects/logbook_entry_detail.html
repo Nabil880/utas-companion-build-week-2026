@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Entry details</h2></div>
+      <p class="muted small" style="margin:0 0 0.5rem;">Entry #{{ entry.entry_no }} · Status: <strong>{{ entry.get_status_display }}</strong></p>
+      <p class="muted small" style="margin:0;">Entry date: <strong>{{ entry.entry_date }}</strong>{% if entry.week_no %} · Week {{ entry.week_no }}{% endif %}</p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Meeting type: {{ entry.get_meeting_type_display }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Progress record</h2></div>
+      <p style="margin:0 0 0.35rem;"><strong>Work completed</strong></p>
+      <p class="muted small" style="margin:0 0 0.75rem; white-space:pre-wrap;">{{ entry.work_completed }}</p>
+      {% if entry.issues_or_challenges %}
+      <p style="margin:0 0 0.35rem;"><strong>Issues or challenges</strong></p>
+      <p class="muted small" style="margin:0 0 0.75rem; white-space:pre-wrap;">{{ entry.issues_or_challenges }}</p>
+      {% endif %}
+      <p style="margin:0 0 0.35rem;"><strong>Next actions</strong></p>
+      <p class="muted small" style="margin:0 0 0.75rem; white-space:pre-wrap;">{{ entry.next_actions }}</p>
+      {% if entry.supervisor_feedback %}
+      <p style="margin:0 0 0.35rem;"><strong>Supervisor feedback</strong></p>
+      <p class="muted small" style="margin:0; white-space:pre-wrap;">{{ entry.supervisor_feedback }}</p>
+      {% endif %}
+    </div>
+
+    {% if attendance_rows %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Student attendance</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Student name</th>
+            <th>Attendance</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in attendance_rows %}
+          <tr>
+            <td>{{ row.proposal_student.student_id }}</td>
+            <td>{{ row.proposal_student.student_name }}</td>
+            <td>{{ row.get_attendance_status_display }}</td>
+            <td>{{ row.notes|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Record metadata</h2></div>
+      {% if entry.created_by %}
+      <p class="muted small" style="margin:0;">Created by {{ entry.created_by.get_full_name|default:entry.created_by.username }} · {{ entry.created_at|date:"Y-m-d H:i" }}</p>
+      {% endif %}
+      {% if entry.reviewed_by %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Finalized by {{ entry.reviewed_by.get_full_name|default:entry.reviewed_by.username }}{% if entry.reviewed_at %} · {{ entry.reviewed_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+    </div>
+
+    {% if can_edit or can_finalize or can_delete or can_export_logbook or can_export_logbook_working_copy or show_logbook_export_pending_note %}
+    <div class="card">
+      <div class="card__head"><h2>Actions</h2></div>
+      {% if can_export_logbook %}
+      <p style="margin:0 0 var(--space-md);">
+        <a class="btn" href="{{ logbook_export_url }}">Download Project Group Logbook</a>
+      </p>
+      {% elif can_export_logbook_working_copy %}
+      <p style="margin:0 0 var(--space-md);">
+        <a class="btn" href="{{ logbook_export_url }}">Download working copy — Project Group Logbook</a>
+      </p>
+      {% elif show_logbook_export_pending_note %}
+      <p class="muted small" style="margin:0 0 var(--space-md);">Project Group Logbook will be available after this logbook entry is finalized.</p>
+      {% endif %}
+      {% if can_edit %}
+      <p style="margin:0 0 var(--space-md);"><a class="btn" href="{{ edit_url }}">Edit draft entry</a></p>
+      {% endif %}
+      {% if can_finalize %}
+      <form method="post" class="form" style="margin-bottom: var(--space-md);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="finalize" />
+        <p class="muted small">Finalize this logbook entry when the supervisor record is complete.</p>
+        <button type="submit" class="btn btn--primary">Finalize entry</button>
+      </form>
+      {% endif %}
+      {% if can_delete %}
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete" />
+        <button type="submit" class="btn">Delete draft entry</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

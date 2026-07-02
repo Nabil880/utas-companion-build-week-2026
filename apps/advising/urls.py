@@ -12,6 +12,17 @@ from .advisory_audit_views import (
     advising_advisory_audit_run,
     advising_advisory_audit_save_comments,
 )
+from .advisory_form_views import (
+    advising_official_form_docx_download,
+    advising_official_form_edit,
+    advising_official_form_start,
+)
+from .advisory_form_public_views import (
+    advising_official_form_docx_final_download,
+    advising_public_sign_link_create,
+    advising_public_sign_link_revoke,
+    advising_public_student_sign,
+)
 from .views import (
     advising_curriculum_management,
     advising_action_detail,
@@ -45,6 +56,31 @@ urlpatterns = [
     path("overview/", advising_cohort_overview, name="advising_cohort_overview"),
     path("actions/", advising_actions_dashboard, name="advising_actions_dashboard"),
     path("actions/<int:action_id>/", advising_action_detail, name="advising_action_detail"),
+    path(
+        "actions/<int:action_id>/official-docx/",
+        advising_official_form_docx_download,
+        name="advising_official_form_docx_download",
+    ),
+    path(
+        "actions/<int:action_id>/official-docx-final/",
+        advising_official_form_docx_final_download,
+        name="advising_official_form_docx_final_download",
+    ),
+    path(
+        "actions/<int:action_id>/public-sign-link/",
+        advising_public_sign_link_create,
+        name="advising_public_sign_link_create",
+    ),
+    path(
+        "actions/<int:action_id>/public-sign-link/revoke/",
+        advising_public_sign_link_revoke,
+        name="advising_public_sign_link_revoke",
+    ),
+    path(
+        "public/sign/<str:token>/",
+        advising_public_student_sign,
+        name="advising_public_student_sign",
+    ),
     path("policy/", advising_policy_overview, name="advising_policy_overview"),
     path("policy/audit/", advising_policy_audit_history, name="advising_policy_audit"),
     path("policy/<int:version_id>/group/<slug:group_code>/", advising_rule_group_editor, name="advising_policy_group"),
@@ -103,6 +139,12 @@ urlpatterns = [
     path("projections/settings/", advising_projection_engine_settings, name="advising_projection_engine_settings"),
     path("profiles/delete-all/", advising_profiles_delete_all, name="advising_profiles_delete_all"),
     path("profiles/<int:pk>/", advising_workspace, name="advising_workspace"),
+    path("profiles/<int:pk>/forms/<slug:form_key>/", advising_official_form_start, name="advising_official_form_start"),
+    path(
+        "profiles/<int:pk>/forms/<slug:form_key>/<int:action_id>/",
+        advising_official_form_edit,
+        name="advising_official_form_edit",
+    ),
     path("profiles/<int:pk>/delete/", advising_profile_delete, name="advising_profile_delete"),
     path("profiles/<int:pk>/analyze/", advising_profile_analyze, name="advising_profile_analyze"),
     path("profiles/status/", advising_profiles_status, name="advising_profiles_status"),

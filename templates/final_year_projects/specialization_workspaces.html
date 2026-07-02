@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+  <style>
+    .fyp-workspace-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    @media (max-width: 1100px) {
+      .fyp-workspace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .fyp-workspace-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-workspace-card {
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      min-height: 0;
+    }
+    .fyp-summary-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      margin-top: 0.5rem;
+    }
+    .fyp-summary-metrics span {
+      font-size: 0.9rem;
+    }
+    .fyp-level-section {
+      margin-bottom: var(--space-lg);
+    }
+    .fyp-level-section__head {
+      margin-bottom: var(--space-sm);
+    }
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization Dashboard</a>
+        · Workspaces
+      </p>
+      <div class="fyp-summary-metrics muted">
+        <span><strong>{{ summary.active_workspaces }}</strong> active workspace{{ summary.active_workspaces|pluralize }}</span>
+        <span><strong>{{ summary.students_assigned }}</strong> student{{ summary.students_assigned|pluralize }} assigned</span>
+        <span><strong>{{ summary.supervisors_involved }}</strong> supervisor{{ summary.supervisors_involved|pluralize }} involved</span>
+        <span><strong>{{ summary.pending_workspaces }}</strong> pending workspace{{ summary.pending_workspaces|pluralize }}</span>
+        <span>Assessment plan: <strong>{{ assessment_plan_status }}</strong></span>
+        <span>Logbooks: <strong>Coming later</strong></span>
+        <span>Supervisor marks: <strong>Coming later</strong></span>
+      </div>
+    </div>
+
+    {% for section in level_sections %}
+    <div class="card fyp-level-section">
+      <div class="fyp-level-section__head">
+        <h2 style="margin:0; font-size:1.05rem;">{{ section.label }}</h2>
+        {% if section.coordinator_name %}
+        <p class="muted small" style="margin:0.25rem 0 0;">Level Project Coordinator: {{ section.coordinator_name }}</p>
+        {% endif %}
+        <p class="muted small" style="margin:0.25rem 0 0;">{{ section.workspace_count }} workspace{{ section.workspace_count|pluralize }}</p>
+      </div>
+
+      {% if section.cards %}
+      <div class="fyp-workspace-grid">
+        {% for card in section.cards %}
+        <div class="card fyp-workspace-card">
+          <h3 style="margin:0; font-size:0.95rem; line-height:1.35;">{{ card.title|truncatechars:64 }}</h3>
+          <p class="muted small" style="margin:0;">{{ card.supervisor_name }} · {{ card.level_label }}</p>
+          <p class="muted small" style="margin:0;">{{ card.student_count }} student{{ card.student_count|pluralize }} · {{ card.student_summary }}</p>
+          <p style="margin:0;"><span class="badge badge--approved">{{ card.status_label }}</span></p>
+          <p class="muted small" style="margin:0;">Assessment plan: {{ card.assessment_plan_status }}</p>
+          <p class="muted small" style="margin:0;">Logbook: {{ card.logbook_status }}</p>
+          <p class="muted small" style="margin:0;">Supervisor marks: {{ card.marks_status }}</p>
+          <div style="margin-top:auto; padding-top:0.35rem;">
+            {% if card.action.disabled %}
+            <span class="btn btn--small" aria-disabled="true" style="opacity:0.65; pointer-events:none;">{{ card.action.label }}</span>
+            {% else %}
+            <a class="btn btn--small {% if card.action.primary %}btn--primary{% endif %}" href="{{ card.action.url }}">{{ card.action.label }}</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% elif section.empty_message %}
+      <p class="muted small">{{ section.empty_message }}</p>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="card">
+      <p class="muted">No workspaces in your scope yet.</p>
+    </div>
+    {% endfor %}
+  </div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Create New Cycle · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Create FYP cycle (manual)</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+      <p class="muted small">Superuser manual create for testing or cleanup. Unit Project Coordinators choose current or next semester from <a href="{% url 'final_year_projects:cycle_create' %}">Create New Cycle</a>.</p>
+    </div>
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div>
+          {{ form.unit.label_tag }}
+          {{ form.unit }}
+        </div>
+        <div>
+          {{ form.branch.label_tag }}
+          {{ form.branch }}
+        </div>
+        <div>
+          {{ form.academic_year.label_tag }}
+          {{ form.academic_year }}
+        </div>
+        <div>
+          {{ form.semester.label_tag }}
+          {{ form.semester }}
+        </div>
+        <div>
+          {{ form.proposal_deadline.label_tag }}
+          {{ form.proposal_deadline }}
+        </div>
+        <div>
+          {{ form.hou_review_deadline.label_tag }}
+          {{ form.hou_review_deadline }}
+        </div>
+        {% if form.specializations.field.choices %}
+        <div>
+          {{ form.specializations.label_tag }}
+          {% if form.specializations.help_text %}<p class="muted small">{{ form.specializations.help_text }}</p>{% endif %}
+          {{ form.specializations }}
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn--primary">Create cycle</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

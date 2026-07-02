@@ -69,6 +69,30 @@ def _staff_for_user(user) -> StaffProfile | None:
         return None
 
 
+def _read_image_field_bytes(image_field) -> bytes | None:
+    if not image_field:
+        return None
+    try:
+        image_field.open("rb")
+        try:
+            data = image_field.read()
+            return data if data else None
+        finally:
+            image_field.close()
+    except OSError:
+        return None
+
+
+def _signature_bytes_from_snapshot_or_profile(snapshot_field, profile: StaffProfile | None) -> bytes | None:
+    """Request snapshot first, then legacy StaffProfile.signature_image."""
+    data = _read_image_field_bytes(snapshot_field)
+    if data:
+        return data
+    if profile and profile.signature_image:
+        return _read_image_field_bytes(profile.signature_image)
+    return None
+
+
 def _format_date(d) -> str:
     if d is None:
         return ""
@@ -177,10 +201,14 @@ def build_placeholder_context(
     hod_user = req.hod_reviewer
     if preview:
         if req.status == CertificateRequest.Status.SUBMITTED_TO_HOU and acting_user:
-            if _request_visible_to_hou_simple(acting_user, req):
+            from .policy import user_is_request_hou_reviewer
+
+            if user_is_request_hou_reviewer(acting_user, req):
                 hou_user = acting_user
         elif req.status == CertificateRequest.Status.HOU_APPROVED_PENDING_HOD and acting_user:
-            if _request_visible_to_hod_simple(acting_user, req):
+            from .policy import user_is_request_hod_reviewer
+
+            if user_is_request_hod_reviewer(acting_user, req):
                 hod_user = acting_user
 
     hou_sp = _staff_for_user(hou_user) if hou_user else None
@@ -197,22 +225,12 @@ def build_placeholder_context(
     hod_title = "Head of Department"
 
     images: dict[str, bytes] = {}
-    if hou_user and hou_sp and hou_sp.signature_image:
-        try:
-            hou_sp.signature_image.open("rb")
-            data = hou_sp.signature_image.read()
-            if data:
-                images["hou_signature"] = data
-        except OSError:
-            pass
-    if hod_user and hod_sp and hod_sp.signature_image:
-        try:
-            hod_sp.signature_image.open("rb")
-            data = hod_sp.signature_image.read()
-            if data:
-                images["hod_signature"] = data
-        except OSError:
-            pass
+    hou_data = _signature_bytes_from_snapshot_or_profile(req.hou_signature_image, hou_sp)
+    if hou_data:
+        images["hou_signature"] = hou_data
+    hod_data = _signature_bytes_from_snapshot_or_profile(req.hod_signature_image, hod_sp)
+    if hod_data:
+        images["hod_signature"] = hod_data
 
     campus = _campus_display_for_user(req.created_by)
 
@@ -251,41 +269,6 @@ def build_placeholder_context(
     return ctx, images
 
 
-def _normalize_unit(u: str) -> str:
-    from apps.dashboard.audit_scope import _normalize_unit as nu
-
-    return nu(u or "")
-
-
-def _units_match(user, req: CertificateRequest) -> bool:
-    sp = _staff_for_user(user)
-    if not sp:
-        return False
-    return _units_equivalent(
-        _normalize_unit((sp.unit or "").strip()),
-        _normalize_unit(req.unit_snapshot or ""),
-    )
-
-
-def _units_equivalent(a: str, b: str) -> bool:
-    if not a or not b:
-        return False
-    return a == b or a in b or b in a
-
-
-def _request_visible_to_hou_simple(user, req: CertificateRequest) -> bool:
-    return _units_match(user, req)
-
-
-def _request_visible_to_hod_simple(user, req: CertificateRequest) -> bool:
-    sp = _staff_for_user(user)
-    if not sp:
-        return False
-    d1 = (sp.department or "").strip().lower()
-    d2 = (req.department_snapshot or "").strip().lower()
-    return bool(d1 and d2 and d1 == d2)
-
-
 def render_certificate_docx_bytes(
     req: CertificateRequest,
     *,
@@ -315,16 +298,3 @@ def save_generated_docx(
         req.final_docx.save(base, content, save=False)
         return req.final_docx.name
     raise ValueError("field_name must be preview_docx or final_docx")
-
-
-def convert_certificate_docx_to_pdf_bytes(docx_bytes: bytes) -> bytes | None:
-    """
-    Optional DOCX→PDF using the same LibreOffice path as CDP (`docx_to_pdf`).
-    Returns None on failure. Not used by Phase 3B views — hook for a later phase.
-    """
-    try:
-        from apps.cdp_builder.docx_to_pdf import docx_bytes_to_pdf
-
-        return docx_bytes_to_pdf(docx_bytes)
-    except Exception:
-        return None

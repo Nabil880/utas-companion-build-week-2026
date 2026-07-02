@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Invigilation cycles · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Invigilation cycles</h1>
+      <p class="muted">Create semester cycles, upload the official PDF, review extraction, and publish duties.</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:home' %}">Back to Exams & Invigilation Duties</a></p>
+    </div>
+
+    {% if can_create %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <a class="btn btn--primary" href="{% url 'exams_invigilation:cycle_create' %}">Create invigilation cycle</a>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head"><h2>Cycles</h2></div>
+      {% if cycles %}
+      <ul class="list">
+        {% for cycle in cycles %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">
+              <a href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">{{ cycle.display_title }}</a>
+            </div>
+            <div class="muted small">{{ cycle.unit }} · {{ cycle.get_branch_display }} · {{ cycle.get_exam_type_display }}{% if cycle.semester %} · {{ cycle.semester }} {{ cycle.academic_year }}{% endif %}</div>
+            <div class="muted small">Created {{ cycle.created_at|date:"d M Y, g:i A" }}</div>
+          </div>
+          <span class="badge badge--draft">{{ cycle.get_status_display }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No invigilation cycles yet. Create a cycle for the current exam period.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

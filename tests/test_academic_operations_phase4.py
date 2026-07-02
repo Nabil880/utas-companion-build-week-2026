@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -41,6 +42,8 @@ class AcademicOperationsPhase4Tests(TestCase):
             role=cls.role_lecturer,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
 
     def test_no_staff_profile_zero_summary(self):
@@ -57,12 +60,14 @@ class AcademicOperationsPhase4Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         am.OperationsTask.objects.create(
             title="B",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department="Other Dept",
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertEqual(services.count_unread_tasks_for_user(self.lecturer), 1)
 
@@ -76,6 +81,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=d_past,
             status=am.OperationsTask.STATUS_IN_PROGRESS,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         am.OperationsTask.objects.create(
             title="late_done",
@@ -84,6 +90,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=d_past,
             status=am.OperationsTask.STATUS_DONE,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertEqual(
             services.count_overdue_visible_tasks_for_user(self.lecturer, today=today),
@@ -99,6 +106,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=today - timedelta(days=1),
             status=am.OperationsTask.STATUS_NEW,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         am.OperationsTask.objects.create(
             title="soon",
@@ -107,6 +115,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=today + timedelta(days=2),
             status=am.OperationsTask.STATUS_NEW,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertEqual(
             services.count_due_soon_visible_tasks_for_user(
@@ -124,6 +133,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=now - timedelta(days=2),
             status=am.OperationsTask.STATUS_NEW,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         s = services.build_academic_operations_notification_summary(self.lecturer)
         self.assertEqual(s["unread_count"], 1)
@@ -152,6 +162,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             target_department=DEPT_EAT,
             status=am.OperationsTask.STATUS_DONE,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         d = services.build_academic_operations_notification_sections(
             self.lecturer, reference_date=date(2026, 1, 15)
@@ -169,6 +180,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p4_lect", password="pw")
@@ -188,6 +200,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department="Elsewhere",
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p4_lect", password="pw")
@@ -211,6 +224,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             target_department=DEPT_EAT,
             requires_acknowledgement=False,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p4_lect", password="pw")
@@ -226,6 +240,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=today + timedelta(days=3),
             status=am.OperationsTask.STATUS_NEW,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         d = services.build_academic_operations_notification_sections(
             self.lecturer, reference_date=today, due_soon_days=7
@@ -242,6 +257,7 @@ class AcademicOperationsPhase4Tests(TestCase):
             due_date=today - timedelta(days=1),
             status=am.OperationsTask.STATUS_NEW,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         d = services.build_academic_operations_notification_sections(
             self.lecturer, reference_date=today

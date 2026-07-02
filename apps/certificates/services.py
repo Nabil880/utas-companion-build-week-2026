@@ -1,10 +1,14 @@
 from django.utils import timezone
 
 from apps.accounts.models import StaffProfile
-from apps.workflows.models import AuditLog
+from apps.workflows.audit_log import create_audit_log
 
 from .certificate_catalog import validate_recipients_for_submit, validate_request_fields_for_submit
 from .models import CertificateActionLog, CertificateRequest
+from .reviewer_saved_signature import (
+    attach_hod_signature_for_approval,
+    attach_hou_signature_for_approval,
+)
 
 
 class CertificateTransitionError(Exception):
@@ -12,11 +16,11 @@ class CertificateTransitionError(Exception):
 
 
 def _audit_workflow(actor, action: str, entity_id: int, *, before=None, after=None):
-    AuditLog.objects.create(
-        actor=actor,
-        action=action,
-        entity_type="CertificateRequest",
-        entity_id=str(entity_id),
+    create_audit_log(
+        actor,
+        action,
+        "CertificateRequest",
+        entity_id,
         before=before,
         after=after,
     )
@@ -79,6 +83,9 @@ def hou_approve(request: CertificateRequest, user, *, superuser_override: bool =
     """HoU: SUBMITTED_TO_HOU → HOU_APPROVED_PENDING_HOD."""
     if request.status != CertificateRequest.Status.SUBMITTED_TO_HOU:
         raise CertificateTransitionError("Head of Unit approval is not available for this status.")
+    sig_err = attach_hou_signature_for_approval(user, request)
+    if sig_err:
+        raise CertificateTransitionError(sig_err)
     prev = request.status
     now = timezone.now()
     request.status = CertificateRequest.Status.HOU_APPROVED_PENDING_HOD
@@ -90,6 +97,7 @@ def hou_approve(request: CertificateRequest, user, *, superuser_override: bool =
             "status",
             "hou_reviewer",
             "hou_approved_at",
+            "hou_signature_image",
             "current_assignee",
             "updated_at",
         ]
@@ -153,6 +161,9 @@ def hod_approve(request: CertificateRequest, user, *, superuser_override: bool =
         raise CertificateTransitionError(
             "Head of Department approval is not available for this status."
         )
+    sig_err = attach_hod_signature_for_approval(user, request)
+    if sig_err:
+        raise CertificateTransitionError(sig_err)
     prev = request.status
     now = timezone.now()
     request.status = CertificateRequest.Status.COMPLETED
@@ -165,6 +176,7 @@ def hod_approve(request: CertificateRequest, user, *, superuser_override: bool =
             "status",
             "hod_reviewer",
             "hod_approved_at",
+            "hod_signature_image",
             "completed_at",
             "current_assignee",
             "updated_at",

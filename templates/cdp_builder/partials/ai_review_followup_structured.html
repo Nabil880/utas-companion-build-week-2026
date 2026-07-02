@@ -1,0 +1,53 @@
+{# Requires Alpine scope: structuredDisplay (follow-up v1 payload). #}
+<div class="cdp-ai-review-v3" x-show="structuredDisplay && structuredDisplay.format === 'followup_v1'">
+  <p class="cdp-ai-review-v3__eyebrow muted small">AI Review Results</p>
+  <div class="cdp-ai-review-v3__summary card" style="padding: var(--space); margin-bottom: var(--space);">
+    <p class="cdp-ai-review-v3__eyebrow muted small">Review summary</p>
+    <p class="cdp-ai-review-v3__lead" x-text="structuredDisplay.review_summary"></p>
+    <div style="margin-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+      <span class="muted small">Improvement progress</span>
+      <span :class="structuredDisplay.improvement_badge_class" x-text="structuredDisplay.improvement_percent_display"></span>
+    </div>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.suggestions_addressed && structuredDisplay.suggestions_addressed.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Suggestions addressed</h3>
+    <template x-for="(row, si) in structuredDisplay.suggestions_addressed" :key="'addr-' + si">
+      <div class="cdp-ai-review-v3__finding cdp-ai-finding">
+        <p class="cdp-ai-review-v3__finding-meta muted small">
+          <span x-text="row.area_label"></span>
+          <span> · </span>
+          <span :class="row.status_badge_class" x-text="row.status_label"></span>
+        </p>
+        <p><strong>Earlier concern:</strong> <span x-text="row.original_issue"></span></p>
+        <p class="muted small" x-show="row.evidence"><strong>Evidence:</strong> <span x-text="row.evidence"></span></p>
+        <p class="muted small" x-show="row.notes" x-text="row.notes"></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.has_remaining_suggestions" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Remaining suggestions</h3>
+    <template x-for="(row, ri) in structuredDisplay.remaining_suggestions" :key="'rem-' + ri">
+      <div class="cdp-ai-review-v3__finding cdp-ai-finding cdp-ai-finding--important">
+        <p class="muted small" x-text="row.area_label"></p>
+        <p><strong>Issue:</strong> <span x-text="row.issue"></span></p>
+        <p><strong>Suggested fix:</strong> <span x-text="row.suggested_fix"></span></p>
+      </div>
+    </template>
+  </div>
+
+  <div class="cdp-ai-review-v3__section" x-show="structuredDisplay.strengths && structuredDisplay.strengths.length" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__section-title">Strengths</h3>
+    <ul class="cdp-ai-review-v3__chip-list">
+      <template x-for="(s, si) in structuredDisplay.strengths" :key="'str-' + si">
+        <li class="cdp-ai-review-v3__chip" x-text="s"></li>
+      </template>
+    </ul>
+  </div>
+
+  <div class="cdp-ai-review-v3__card cdp-ai-review-v3__card--guidance" style="margin-bottom: var(--space);">
+    <h3 class="cdp-ai-review-v3__card-title">What to improve next</h3>
+    <p x-text="structuredDisplay.guidance"></p>
+  </div>
+</div>

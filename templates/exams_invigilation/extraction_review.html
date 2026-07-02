@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% block title %}Extraction review · {{ cycle.display_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Extraction review</h1>
+      <p class="muted">{{ cycle.display_title }}</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:cycle_detail' cycle.pk %}">Back to cycle</a></p>
+    </div>
+
+    {% if latest_run %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small">
+        Run {{ latest_run.run_number }} · parser {{ latest_run.parser_version }} ·
+        {{ latest_run.row_count }} schedule rows ·
+        {{ latest_run.blocking_issue_count }} blocking · {{ latest_run.issue_count }} total issues
+      </p>
+      {% if can_confirm %}
+      <form method="post" action="{% url 'exams_invigilation:cycle_confirm_extraction' cycle.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Confirm extraction</button>
+      </form>
+      {% elif latest_run.blocking_issue_count %}
+      <p class="muted">Resolve blocking issues before confirming extraction.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Extraction summary</h2></div>
+      <div class="grid-2" style="gap: var(--space-md);">
+        <div>
+          <h3 class="small" style="margin-bottom: var(--space-sm);">Detailed schedule</h3>
+          <ul class="muted small">
+            <li>{{ latest_run.row_count }} exam duty rows extracted</li>
+            <li>{{ preview_rows|length }} preview rows stored</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="small" style="margin-bottom: var(--space-sm);">Consolidated staff-duty chart</h3>
+          {% if chart_summary.chart_found %}
+          <ul class="muted small">
+            <li>{{ chart_summary.chart_row_count }} staff rows</li>
+            <li>{{ chart_summary.chart_cell_count }} duty cells</li>
+            <li>{{ chart_summary.linked_cell_count }} cells linked to schedule exam indexes</li>
+            {% if chart_summary.source_pages %}
+            <li>Pages: {{ chart_summary.source_pages|join:", " }}</li>
+            {% endif %}
+          </ul>
+          {% else %}
+          <p class="muted small">Consolidated chart was not detected.</p>
+          {% endif %}
+        </div>
+      </div>
+      {% if reconciliation_summary %}
+      <div style="margin-top: var(--space-md);">
+        <h3 class="small" style="margin-bottom: var(--space-sm);">Reconciliation</h3>
+        <ul class="muted small">
+          {% if reconciliation_summary.linked_regular_code_count is not None %}
+          <li>{{ reconciliation_summary.linked_regular_code_count }} regular chart codes linked to detailed duties</li>
+          {% endif %}
+          {% if reconciliation_summary.unlinked_regular_code_count is not None %}
+          <li>{{ reconciliation_summary.unlinked_regular_code_count }} regular chart codes without a matching detailed duty</li>
+          {% endif %}
+          {% if reconciliation_summary.unique_linked_codes is not None %}
+          <li>{{ reconciliation_summary.unique_linked_codes }} unique exam indexes confirmed by both sources</li>
+          {% endif %}
+          {% if reconciliation_summary.chart_suggestions_count is not None %}
+          <li>{{ reconciliation_summary.chart_suggestions_count }} chart-informed invigilator suggestions (not auto-applied)</li>
+          {% endif %}
+          {% if reconciliation_summary.index_recovery %}
+          <li>Indexes recovered on rows: {{ reconciliation_summary.index_recovery.indexes_recovered_on_rows }}</li>
+          <li>Duties recovered from index map: {{ reconciliation_summary.index_recovery.recovered_duties_added }}</li>
+          <li>Chart codes linked before recovery: {{ reconciliation_summary.index_recovery.chart_codes_linked_before }}</li>
+          <li>Chart codes linked after recovery: {{ reconciliation_summary.index_recovery.chart_codes_linked_after }}</li>
+          {% endif %}
+          {% if reconciliation_summary.parser_profile %}
+          <li>Parser profile: {{ reconciliation_summary.parser_profile }}</li>
+          {% endif %}
+          {% if reconciliation_summary.schedule_only_by_scope %}
+          <li>Schedule-only indexes:
+            expected out of chart {{ reconciliation_summary.schedule_only_by_scope.EXPECTED_OUT_OF_CHART_SCOPE|default:0 }},
+            possible scope gap {{ reconciliation_summary.schedule_only_by_scope.POSSIBLE_SCOPE_GAP|default:0 }},
+            true gap {{ reconciliation_summary.schedule_only_by_scope.TRUE_RECONCILIATION_GAP|default:0 }}
+          </li>
+          {% endif %}
+          {% if reconciliation_summary.duty_merge %}
+          <li>Duplicate exam indexes before merge: {{ reconciliation_summary.duty_merge.duplicate_indexes_before|default:"—" }}</li>
+          <li>Duplicate exam indexes after merge: {{ reconciliation_summary.duty_merge.duplicate_indexes_after|default:"—" }}</li>
+          <li>Fragment rows merged: {{ reconciliation_summary.duty_merge.fragments_merged|default:0 }}</li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+      {% if reconciliation_summary.special_sessions %}
+      <div style="margin-top: var(--space-md);">
+        <h3 class="small" style="margin-bottom: var(--space-sm);">Special pre-semester sessions</h3>
+        <ul class="muted small">
+          <li>{{ reconciliation_summary.special_sessions.special_session_codes_parsed|default:0 }} chart codes in special columns</li>
+          <li>{{ reconciliation_summary.special_sessions.special_session_duties_added|default:0 }} chart-only duties flagged for review</li>
+          {% for code, item in reconciliation_summary.special_sessions.eseries_status.items %}
+          <li>{{ code }}: {{ item.link_status }} — {{ item.staff_names|join:", " }} ({{ item.raw_date_label }} {{ item.raw_session_label }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+
+    {% include "exams_invigilation/_staff_matching_readiness_panel.html" with show_apply_aliases=False %}
+    {% if publish_readiness %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <ul class="muted small" style="margin:0; padding-left:1.25rem;">
+        <li>Special-session review rows: {{ publish_readiness.special_session_count }}</li>
+        <li>Fragments merged: {{ publish_readiness.merge_fragments_count }}</li>
+        <li>Technically publishable: {% if publish_readiness.technically_publishable %}Yes{% else %}No{% endif %}</li>
+        <li>Staff-ready: {% if publish_readiness.staff_ready %}Yes{% else %}No{% endif %}</li>
+      </ul>
+      <p class="muted small" style="margin-top: var(--space-sm); margin-bottom:0;">
+        <a href="{% url 'exams_invigilation:staff_matching_review' cycle.pk %}">Open staff matching review</a>
+      </p>
+    </div>
+    {% endif %}
+
+    {% if chart_suggestions %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Chart-informed suggestions</h2></div>
+      <p class="muted small" style="margin-bottom: var(--space-md);">
+        Review-only suggestions from the consolidated staff-duty chart. Nothing is applied automatically.
+      </p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Index</th>
+              <th>Course</th>
+              <th>Date / time</th>
+              <th>Current invigilators</th>
+              <th>Chart candidates</th>
+              <th>Resolves</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for suggestion in chart_suggestions %}
+            <tr>
+              <td>{{ suggestion.source_row_index }}</td>
+              <td>{{ suggestion.exam_index }}</td>
+              <td>{{ suggestion.course_code }}{% if suggestion.course_title %} · {{ suggestion.course_title }}{% endif %}</td>
+              <td>{{ suggestion.exam_date|default:"—" }} {{ suggestion.time|default:"" }}</td>
+              <td>{% if suggestion.current_invigilators %}{{ suggestion.current_invigilators|join:", " }}{% else %}—{% endif %}</td>
+              <td>
+                {% for candidate in suggestion.chart_candidates %}
+                  {{ candidate.staff_name_raw }}{% if candidate.mobile_number %} ({{ candidate.mobile_number }}){% endif %}{% if not forloop.last %}; {% endif %}
+                {% endfor %}
+              </td>
+              <td>{{ suggestion.issue_resolved }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if info_issues %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Skipped sections &amp; notes</h2></div>
+      <ul class="list">
+        {% for issue in info_issues %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">{{ issue.issue_code }}</div>
+            <div class="muted small">{{ issue.message }}</div>
+          </div>
+          <span class="badge">Info</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if blocking_issues %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Blocking issues</h2></div>
+      <ul class="list">
+        {% for issue in blocking_issues %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">{{ issue.issue_code }}</div>
+            <div class="muted small">{{ issue.message }}{% if issue.row_index is not None %} · Row {{ issue.row_index }}{% endif %}</div>
+          </div>
+          <span class="badge badge--todo">Blocking</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if warning_issues %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Warnings</h2></div>
+      <ul class="list">
+        {% for issue in warning_issues %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">{{ issue.issue_code }}</div>
+            <div class="muted small">{{ issue.message }}{% if issue.row_index is not None %} · Row {{ issue.row_index }}{% endif %}</div>
+          </div>
+          <span class="badge badge--draft">Warning</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if chart_preview_rows %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Consolidated chart preview</h2></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Staff</th>
+              <th>Mobile</th>
+              <th>Duties</th>
+              <th>Codes (sample)</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in chart_preview_rows %}
+            <tr>
+              <td>{{ row.serial_number }}</td>
+              <td>{{ row.staff_name_raw }}</td>
+              <td>{{ row.mobile_number|default:"—" }}</td>
+              <td>{{ row.duty_count|default:"—" }}</td>
+              <td class="small">
+                {% for cell in row.cells.all|slice:":6" %}
+                  {{ cell.duty_code_normalized }}{% if cell.linked_exam_duty_id %}✓{% endif %}{% if not forloop.last %}, {% endif %}
+                {% endfor %}
+              </td>
+              <td>{{ row.remarks|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head"><h2>Detailed schedule preview</h2></div>
+      {% if preview_rows %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Course</th>
+              <th>Room</th>
+              <th>Index</th>
+              <th>Invigilator 1</th>
+              <th>Invigilator 2</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in preview_rows %}
+            <tr>
+              <td>{{ row.row_index }}{% if row.is_section_continuation %} <span class="muted small">(section)</span>{% endif %}</td>
+              <td>{{ row.exam_date|default:"—" }}</td>
+              <td>{{ row.time|default:"—" }}</td>
+              <td>{{ row.course_code }}{% if row.course_title %} · {{ row.course_title }}{% endif %}</td>
+              <td>{{ row.room_number|default:"—" }}</td>
+              <td>{{ row.exam_index|default:"—" }}</td>
+              <td>{{ row.invigilator_1|default:"—" }}</td>
+              <td>{{ row.invigilator_2|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No preview rows are available for this extraction run.</p>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card"><p class="muted">No extraction run is available yet.</p></div>
+    {% endif %}
+  </div>
+{% endblock %}

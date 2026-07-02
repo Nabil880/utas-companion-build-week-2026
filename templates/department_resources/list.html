@@ -19,6 +19,7 @@
         <section class="card" x-data="{ open: false }" style="margin-bottom: var(--space-lg);">
           <div class="card__head card__head--expandable" role="button" tabindex="0" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open">
             <h2>{{ section.title }}</h2>
+            {% if section.branch %}<span class="badge">{{ section.branch }}</span>{% endif %}
             <span class="pill">{{ documents|length }}</span>
             <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
           </div>

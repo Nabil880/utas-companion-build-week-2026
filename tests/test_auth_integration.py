@@ -10,6 +10,11 @@ User = get_user_model()
 
 
 class AuthDashboardIntegrationTests(TestCase):
+    def test_login_page_renders_for_anonymous_user(self):
+        response = self.client.get(reverse("login"), {"next": "/"}, HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Login", html=False)
+
     def test_dashboard_redirects_to_login_when_anonymous(self):
         response = self.client.get(reverse("dashboard_home"))
         self.assertEqual(response.status_code, 302)

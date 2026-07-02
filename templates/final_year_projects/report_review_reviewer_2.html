@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+        · <a href="{{ detail_url }}">Report review</a>
+      </p>
+    </div>
+
+    {% if finalize_blocked_note %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small" style="margin:0;">{{ finalize_blocked_note }}</p>
+    </div>
+    {% endif %}
+
+    {% if report_review.reviewer_1_comments or report_review.reviewer_1_signature_name %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Reviewer 1 input</h2></div>
+      {% if report_review.reviewer_1_signature_name %}
+      <p class="muted small" style="margin:0;">Signed by <strong>{{ report_review.reviewer_1_signature_name }}</strong>{% if report_review.reviewer_1_submitted_at %} · {{ report_review.reviewer_1_submitted_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+      {% if report_review.reviewer_1_comments %}
+      <p class="muted small" style="margin:0.75rem 0 0; white-space:pre-wrap;">{{ report_review.reviewer_1_comments }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if mark_rows %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th><th>Student Name</th>
+              <th>Chapter Section / 8</th><th>Spelling / 2</th>
+              <th>Structure &amp; Formatting / 3</th><th>Citations &amp; References / 2</th>
+              <th>Total / 15</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in mark_rows %}
+            <tr>
+              <td>{{ row.student_id_snapshot }}</td>
+              <td>{{ row.student_name_snapshot }}</td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="8" name="student_{{ row.proposal_student_id }}_chapter_section_mark" value="{{ row.chapter_section_mark|default_if_none:row.reviewer_1_chapter_section_mark|default_if_none:'' }}" />
+                {% if row.reviewer_1_chapter_section_mark is not None %}<div class="muted small">R1: {{ row.reviewer_1_chapter_section_mark }}</div>{% endif %}
+              </td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="2" name="student_{{ row.proposal_student_id }}_spelling_mark" value="{{ row.spelling_mark|default_if_none:row.reviewer_1_spelling_mark|default_if_none:'' }}" />
+                {% if row.reviewer_1_spelling_mark is not None %}<div class="muted small">R1: {{ row.reviewer_1_spelling_mark }}</div>{% endif %}
+              </td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="3" name="student_{{ row.proposal_student_id }}_structure_formatting_mark" value="{{ row.structure_formatting_mark|default_if_none:row.reviewer_1_structure_formatting_mark|default_if_none:'' }}" />
+                {% if row.reviewer_1_structure_formatting_mark is not None %}<div class="muted small">R1: {{ row.reviewer_1_structure_formatting_mark }}</div>{% endif %}
+              </td>
+              <td>
+                <input class="form__input" type="number" step="0.01" min="0" max="2" name="student_{{ row.proposal_student_id }}_citations_references_mark" value="{{ row.citations_references_mark|default_if_none:row.reviewer_1_citations_references_mark|default_if_none:'' }}" />
+                {% if row.reviewer_1_citations_references_mark is not None %}<div class="muted small">R1: {{ row.reviewer_1_citations_references_mark }}</div>{% endif %}
+              </td>
+              <td>{{ row.total_mark|default:row.reviewer_1_total_mark|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="muted small">Assign students to this project before finalizing report review marks.</p>
+        {% endif %}
+
+        <div style="margin-top: var(--space-md);">
+          <label for="reviewer_2_comments">Reviewer 2 comments</label>
+          <textarea class="form__input" id="reviewer_2_comments" name="reviewer_2_comments" rows="3">{{ report_review.reviewer_2_comments }}</textarea>
+        </div>
+
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" class="btn btn--primary">Save draft</button>
+          <a class="btn" href="{{ detail_url }}">Cancel</a>
+        </div>
+      </form>
+
+      {% if mark_rows %}
+      <form method="post" action="{{ finalize_url }}" style="margin-top: var(--space-lg);">
+        {% csrf_token %}
+        <p class="muted small">Save your draft first, then finalize with typed signature.</p>
+        {{ signature_form.signature_name.label_tag }}
+        {{ signature_form.signature_name }}
+        <label style="display:block; margin-top:0.5rem;">{{ signature_form.signature_confirm }} {{ signature_form.signature_confirm.label }}</label>
+        <button type="submit" class="btn" style="margin-top: var(--space-md);">Finalize report review</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

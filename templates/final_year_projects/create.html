@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% load fyp_tags %}
-{% block title %}New FYP template · UTAS Companion{% endblock %}
+{% block title %}New specialization record · UTAS Companion{% endblock %}
 {% block content %}
   <div class="page">
     <div class="page__header">
-      <h1>New FYP template</h1>
-      <p class="muted">Unit, branch, and specialization default from your staff profile. Assign one project coordinator and panel members per level.</p>
+      <h1>New specialization record</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+      <p class="muted">Unit, branch, and specialization default from your staff profile. Assign one project coordinator per level{% if fyp_panel_review %} and panel members when panel review is enabled{% endif %}.</p>
     </div>
 
     <div class="card card--narrow">
@@ -39,16 +40,18 @@
         </div>
         {% endfor %}
 
+        {% if fyp_panel_review %}
         <h3 class="form__field">Panel members by level</h3>
         {% for value, label in levels %}
         {% with panel_ids=panel_ids_by_level|get_item:value %}
         {% include "final_year_projects/partials/panel_member_picker.html" with level=value level_label=label panel_ids=panel_ids %}
         {% endwith %}
         {% endfor %}
+        {% endif %}
 
         <div style="margin-top: var(--space-lg);">
           <button class="btn btn--primary" type="submit">Save draft</button>
-          <a class="btn btn--ghost" href="{% url 'final_year_projects:list' %}">Cancel</a>
+          <a class="btn btn--ghost" href="{% url 'final_year_projects:home' %}">Cancel</a>
         </div>
       </form>
     </div>

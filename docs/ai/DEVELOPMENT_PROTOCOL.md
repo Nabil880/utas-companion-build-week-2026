@@ -156,12 +156,33 @@ Update `DELIVERY_LEDGER.md` / `MODULE_REGISTRY.md` / `OPEN_BACKLOG.md` when deli
 ## Exam Moderation secure exam papers (EM-SEC-1)
 
 - **At rest:** new exam paper uploads use **AES-256-GCM** (`apps/exam_moderation/secure_papers.py`) into private storage (`exam_moderation/secure_papers/…`), not public `MEDIA_URL` links.
-- **Access keys:** high-entropy keys are shown **once** to the uploader; **never** stored in the database or audit log. Staff share keys through an **approved out-of-band channel** until **EM-SEC-2** (optional in-app handoff).
-- **Unlock:** moderators and Program Coordinators enter the key on the unlock screen before view/download. **No superuser bypass** of key entry in this phase.
+- **Access keys:** high-entropy **shared package secret** is shown **once** to the lecturer; **never** stored in the database or audit log. The lecturer shares it manually with moderator and Program Coordinator (EM-SEC-4B).
+- **Unlock:** moderators and Program Coordinators enter the shared key on the package unlock screen before view/download. **No superuser bypass** of key entry.
 - **Approved export:** signed PDF export after **`MODERATION_APPROVED`** uses server-side storage wrapping (derived from **`SECRET_KEY`**) only for that export path—not a substitute for reviewer unlock during moderation.
 - **Legacy:** existing plaintext **`Artifact`** exam papers keep working until replaced by a new encrypted upload.
 - **Worker:** not required for EM-SEC-1 (Django request/response only).
 - **Tests:** `tests/test_exam_moderation_secure_papers.py` plus targeted existing Exam Moderation tests.
+
+## Exam Moderation final export and purge (EM-SEC-4C / EM-SEC-4E)
+
+- **Upload model unchanged:** lecturers upload to **structured slots only**—Exam Paper Version 1, Version 2 (when enrollment rules require), and Answer Key. **No** generic ZIP upload or supporting-documents slot in this phase.
+- **Final package:** after **`MODERATION_APPROVED`**, the system opens a **24-hour** download window (`final_export_available_until`) for the **lecturer (owner)** and **Head of Unit** (unit/course scope). The ZIP is **generated in memory** (streamed response)—not stored persistently.
+- **Package contents:** stamped exam PDFs (where supported), answer key, ToS/moderation form DOCX when generators succeed, and **`MANIFEST.txt`** (no secrets or exam content).
+- **Dual one-time download:** lecturer and HoU each download **once** within the window. **`select_for_update`** guards concurrent requests. Secure uploads purge **immediately after the second successful download** (`purged_reason=both_downloaded`).
+- **Automatic expiry purge:** if the window passes without both downloads, secure uploads are **auto-purged** lazily (page load, download attempt) or via **`python manage.py purge_expired_exam_exports`** (idempotent scheduled cleanup—not manual staff purge). Audit **`EXAM_FINAL_EXPORT_EXPIRED`** once; purge audit **`EXAM_SECURE_UPLOADS_PURGED_AFTER_EXPIRY`** with `purged_reason=expired_window`.
+- **No manual purge UI** in this phase; audit logs and workflow metadata are **retained**.
+- **Legacy signed-PDF export:** blocked for requests with secure uploads; use final package instead. Non-secure legacy artifact requests keep the old route.
+- **Handoff / deprecated UX cleanup:** **EM-SEC-4D** (complete)—in-app key handoff retired; `SecureExamPaperAccessGrant` and `SecureExamPaperKeyHandoff` models retained read-only for historical audit. Active model is `ExamModerationPackageSecret`.
+- **Tests:** `tests/test_exam_moderation_final_export.py` plus regression suites for package secret, secure papers, workflow semantics, handoff retirement, and audit display.
+
+## Exam Moderation legacy handoff retirement (EM-SEC-4D)
+
+- **Retired:** in-app secure key handoff (EM-SEC-2)—pickup URL returns **410 Gone**; handoff UI templates removed from edit/review.
+- **Active model:** shared **package secret** (EM-SEC-4B) + **final export/purge** (EM-SEC-4C) unchanged.
+- **Historical data:** `SecureExamPaperAccessGrant` and `SecureExamPaperKeyHandoff` tables, migrations, and audit log entries are **retained** (admin read-only). Audit labels prefixed with “Legacy secure key handoff …”.
+- **New uploads:** do not create grants or handoffs; `issue_pc_review_access_keys()` is a no-op.
+- **Legacy grant-only requests:** lecturer banner prompts migration to shared package key; per-file legacy unlock still works until package secret is generated.
+- **Tests:** `tests/test_exam_moderation_secure_key_handoff.py` (retirement assertions).
 
 ## Authentication security (AUTH-SEC-1 / AUTH-SEC-2)
 

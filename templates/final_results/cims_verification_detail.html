@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}CIMS marks verification · {{ offering.course.code }}{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>CIMS marks verification</h1>
+      <p class="muted">
+        {{ offering.course.code }} — {{ offering.course.title }} · {{ offering.semester }} · {{ offering.academic_year }}
+        {% if offering.branch %} · {{ offering.branch_display }}{% endif %}
+      </p>
+    </div>
+    <div class="page-header__actions">
+      <a class="btn" href="{% url 'final_results_offering_detail' offering.pk %}">Back to offering</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Verification status</h2>
+    </div>
+    {% if verification %}
+      <p style="margin:0 0 0.35rem 0;">
+        Status:
+        <span class="badge badge--doing">{{ verification.get_status_display }}</span>
+      </p>
+      <p class="muted small" style="margin:0 0 0.35rem 0;">
+        Latest upload: {{ verification.uploaded_at|date:"d M Y, g:i A" }}
+        by {{ verification.uploaded_by.get_full_name|default:verification.uploaded_by.username }}
+      </p>
+      <p class="muted small" style="margin:0;">
+        Extraction and comparison will be enabled after the official CIMS sample format is confirmed.
+      </p>
+    {% else %}
+      <p class="muted" style="margin:0;">No CIMS marks PDF has been uploaded yet.</p>
+    {% endif %}
+  </div>
+
+  {% if can_upload_cims_verification %}
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">Upload CIMS marks PDF</h2>
+      </div>
+      <form method="post" action="{% url 'final_results_cims_verification_upload' offering.pk %}" enctype="multipart/form-data" class="form">
+        {% csrf_token %}
+        <div class="form__group">
+          <label for="{{ upload_form.pdf_file.id_for_label }}">{{ upload_form.pdf_file.label }}</label>
+          {{ upload_form.pdf_file }}
+          {% if upload_form.pdf_file.help_text %}
+            <p class="muted small" style="margin:0.35rem 0 0 0;">{{ upload_form.pdf_file.help_text }}</p>
+          {% endif %}
+          {% for err in upload_form.pdf_file.errors %}
+            <p class="form__error">{{ err }}</p>
+          {% endfor %}
+        </div>
+        <button class="btn btn--primary" type="submit">Upload CIMS marks PDF</button>
+      </form>
+    </div>
+  {% elif verification %}
+    <p class="muted small" style="margin-top: var(--space-lg);">You have read-only access to CIMS verification status for this offering.</p>
+  {% endif %}
+{% endblock %}

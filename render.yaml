@@ -1,8 +1,7 @@
 # Render Blueprint — adjust region, plan, and disk size for your org.
 # https://render.com/docs/blueprint-spec
 #
-# Web service uses Docker (./Dockerfile): LibreOffice is installed for CDP PDF export,
-# and collectstatic runs at image build time (Whitenoise).
+# Web service uses Docker (./Dockerfile); collectstatic runs at image build time (Whitenoise).
 # Set secrets in the dashboard: SECRET_KEY, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS,
 # CDP_APPROVAL_HMAC_KEY, TIME_ZONE, OPENROUTER_API_KEY (optional).
 

@@ -885,21 +885,21 @@ def _fill_prepared_by_table(doc, context, images):
         _fill_prepared_by_table_inner(nested, context, images, staff_count, title_row_ix=0, header_row_ix=1, first_data_row_ix=2)
 
 
-def _assessment_plan_row_count(data):
+def _assessment_plan_row_count(data, *, include_practical: bool = True):
     """Return number of rows for the dynamic Assessment Plan table."""
     theory = data.get("assessments_theory") or []
-    practical = data.get("assessments_practical") or []
+    practical = data.get("assessments_practical") or [] if include_practical else []
     n_t, n_p = len(theory), len(practical)
     return 1 + 1 + n_t + 1 + n_p + (1 if n_p else 0) + 1  # title + header + theory + total_t + practical + total_p + total_overall
 
 
-def _fill_assessment_plan_table_inner(tbl, data):
+def _fill_assessment_plan_table_inner(tbl, data, *, include_practical: bool = True):
     """Fill the Assessment Plan table: title row (merged, styled), header, theory rows, total theory, practical rows, total practical, total overall."""
     def _s(v):
         return "" if v is None else str(v).strip()
 
     theory = data.get("assessments_theory") or []
-    practical = data.get("assessments_practical") or []
+    practical = data.get("assessments_practical") or [] if include_practical else []
     total_theory = sum(_parse_weightage_percent_int(r.get("weightage_percent")) for r in theory)
     total_practical = sum(_parse_weightage_percent_int(r.get("weightage_percent")) for r in practical)
 
@@ -943,30 +943,31 @@ def _fill_assessment_plan_table_inner(tbl, data):
     ri += 1
 
     # Practical component rows
-    for i, row in enumerate(practical):
-        if ri >= len(rows):
-            break
-        r = rows[ri]
-        if len(r.cells) >= 4:
-            _set_cell_text(r.cells[0], str(i + 1), preserve_bold=False)
-            _set_cell_text(r.cells[1], _s(row.get("component")), preserve_bold=False)
-            _set_cell_text(r.cells[2], _s(row.get("weightage_percent")), preserve_bold=False)
-            _set_cell_text(r.cells[3], _s(row.get("clos_covered")), preserve_bold=False)
-        ri += 1
+    if include_practical:
+        for i, row in enumerate(practical):
+            if ri >= len(rows):
+                break
+            r = rows[ri]
+            if len(r.cells) >= 4:
+                _set_cell_text(r.cells[0], str(i + 1), preserve_bold=False)
+                _set_cell_text(r.cells[1], _s(row.get("component")), preserve_bold=False)
+                _set_cell_text(r.cells[2], _s(row.get("weightage_percent")), preserve_bold=False)
+                _set_cell_text(r.cells[3], _s(row.get("clos_covered")), preserve_bold=False)
+            ri += 1
 
-    # Total (practical) row (only if there are practical components; label and weightage bold)
-    if practical:
-        if ri >= len(rows):
-            return
-        r = rows[ri]
-        if len(r.cells) >= 4:
-            _set_cell_text(r.cells[0], "Total (practical)", force_bold=True)
-            _set_cell_text(r.cells[1], "", preserve_bold=False)
-            _set_cell_text(r.cells[2], str(total_practical), force_bold=True)
-            _set_cell_text(r.cells[3], "", preserve_bold=False)
-            if len(r._tr.tc_lst) >= 2:
-                r._tr.tc_lst[0].merge(r._tr.tc_lst[1])
-        ri += 1
+        # Total (practical) row (only if there are practical components; label and weightage bold)
+        if practical:
+            if ri >= len(rows):
+                return
+            r = rows[ri]
+            if len(r.cells) >= 4:
+                _set_cell_text(r.cells[0], "Total (practical)", force_bold=True)
+                _set_cell_text(r.cells[1], "", preserve_bold=False)
+                _set_cell_text(r.cells[2], str(total_practical), force_bold=True)
+                _set_cell_text(r.cells[3], "", preserve_bold=False)
+                if len(r._tr.tc_lst) >= 2:
+                    r._tr.tc_lst[0].merge(r._tr.tc_lst[1])
+            ri += 1
 
     # Total (overall) row (label and weightage bold)
     if ri >= len(rows):
@@ -1002,7 +1003,15 @@ def _format_assessment_plan_table(tbl):
         pass
 
 
-def _fill_assessment_plan_table(word_doc, context, cdp_document):
+def _remove_placeholder_paragraph(doc, placeholder_text):
+    """Remove a body/table placeholder paragraph when a dynamic block is not applicable."""
+    para, parent_elm = _find_paragraph_by_placeholder(doc, placeholder_text)
+    if para is None or parent_elm is None:
+        return
+    parent_elm.remove(para._p)
+
+
+def _fill_assessment_plan_table(word_doc, context, cdp_document, *, include_practical: bool = True):
     """Find {{ assessment_plan_block }} and replace with a dynamic Assessment Plan table.
     word_doc is the python-docx Document; cdp_document is the CDPDocument model with .data.
     """
@@ -1012,7 +1021,7 @@ def _fill_assessment_plan_table(word_doc, context, cdp_document):
     from docx.shared import Inches
 
     data = getattr(cdp_document, "data", None) or {}
-    row_count = _assessment_plan_row_count(data)
+    row_count = _assessment_plan_row_count(data, include_practical=include_practical)
     if row_count < 4:
         row_count = 4
 
@@ -1028,7 +1037,7 @@ def _fill_assessment_plan_table(word_doc, context, cdp_document):
         parent_elm.insert(idx, tbl_elm)
         parent_elm.remove(para._p)
         new_table = Table(tbl_elm, word_doc._body)
-        _fill_assessment_plan_table_inner(new_table, data)
+        _fill_assessment_plan_table_inner(new_table, data, include_practical=include_practical)
         return
 
     if parent_elm.tag == qn("w:tc"):
@@ -1040,7 +1049,7 @@ def _fill_assessment_plan_table(word_doc, context, cdp_document):
                         for child in list(tc):
                             tc.remove(child)
                         nested = cell.add_table(row_count, 4)
-                        _fill_assessment_plan_table_inner(nested, data)
+                        _fill_assessment_plan_table_inner(nested, data, include_practical=include_practical)
                         return
 
 
@@ -1531,8 +1540,14 @@ def build_cdp_docx(doc):
     _fill_prepared_by_table(word_doc, context, images)
     _fill_objectives_clos_table(word_doc, context, images)
     _fill_weekly_theory_table(word_doc, context, cdp_document=doc)
-    _fill_weekly_practical_table(word_doc, context, cdp_document=doc)
-    _fill_assessment_plan_table(word_doc, context, cdp_document=doc)
+    from apps.cdp_builder.cdp_practical_lab import cdp_requires_practical_lab_component
+
+    include_practical = cdp_requires_practical_lab_component(doc)
+    if include_practical:
+        _fill_weekly_practical_table(word_doc, context, cdp_document=doc)
+    else:
+        _remove_placeholder_paragraph(word_doc, WEEKLY_PRACTICAL_PLACEHOLDER)
+    _fill_assessment_plan_table(word_doc, context, cdp_document=doc, include_practical=include_practical)
     _fill_approved_by_table(word_doc, context, images)
     replace_placeholders_in_document(word_doc, context, images=None)
     buffer = io.BytesIO()

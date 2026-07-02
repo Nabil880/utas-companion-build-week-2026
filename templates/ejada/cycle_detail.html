@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ cycle.display_title }} · Ejada{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ cycle.display_title }}</h1>
+      <p class="muted">{{ cycle.unit }} · {{ cycle.get_branch_display }} · {{ cycle.semester }} {{ cycle.academic_year }}</p>
+      <p class="muted"><a href="{% url 'ejada:cycle_list' %}">All cycles</a></p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+          <span class="badge badge--{% if cycle.status == 'DRAFT' %}draft{% elif cycle.status == 'APPROVED_LOCKED' or cycle.status == 'ARCHIVED' %}approved{% elif cycle.status == 'STAFF_CONFIRMATION_IN_PROGRESS' %}in_progress{% else %}in_progress{% endif %}">{{ cycle.get_status_display }}</span>
+          {% if cycle.term_code %}
+            <span class="pill">Term {{ cycle.term_code }}</span>
+          {% endif %}
+        </div>
+        {% if can_issue_objectives %}
+          <form method="post" action="{% url 'ejada:cycle_issue_objectives' cycle.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn--primary">Issue objectives</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if cycle.status == 'APPROVED_LOCKED' and cycle.locked_at %}
+        <p class="muted small" style="margin-top:0.75rem; margin-bottom:0;">
+          Locked {{ cycle.locked_at|date:"M j, Y, P" }}
+          {% if cycle.locked_by %} by {{ cycle.locked_by.get_full_name|default:cycle.locked_by.username }}{% endif %}
+          {% if cycle.closure_remarks %} · {{ cycle.closure_remarks }}{% endif %}
+        </p>
+      {% elif cycle.status == 'ARCHIVED' and cycle.archived_at %}
+        <p class="muted small" style="margin-top:0.75rem; margin-bottom:0;">
+          Archived {{ cycle.archived_at|date:"M j, Y, P" }}
+          {% if cycle.archived_by %} by {{ cycle.archived_by.get_full_name|default:cycle.archived_by.username }}{% endif %}
+          {% if cycle.archive_remarks %} · {{ cycle.archive_remarks }}{% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    {% if lock_assessment %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <h2 style="margin:0 0 0.5rem; font-size: var(--text-lg);">Cycle completion</h2>
+      <p class="muted small" style="margin-top:0;">
+        Approved staff plans: <strong>{{ lock_assessment.approved_count }}</strong>
+        · Pending: <strong>{{ lock_assessment.pending_count }}</strong>
+        · Open Ejada tasks: <strong>{{ lock_assessment.open_task_count }}</strong>
+      </p>
+      {% if lock_assessment.eligible %}
+        <p class="muted small">All staff plans are approved and no open Ejada tasks remain. You may lock this cycle.</p>
+      {% elif cycle.status != 'APPROVED_LOCKED' and cycle.status != 'ARCHIVED' and lock_assessment.reasons %}
+        <p class="muted small" style="margin-bottom:0.35rem;">Lock is not available yet:</p>
+        <ul class="muted small" style="margin:0; padding-left:1.25rem;">
+          {% for reason in lock_assessment.reasons %}
+            <li>{{ reason }}</li>
+          {% endfor %}
+        </ul>
+      {% elif cycle.status == 'APPROVED_LOCKED' %}
+        <p class="muted small">This cycle is locked. Staff plans and evidence are read-only.</p>
+      {% elif cycle.status == 'ARCHIVED' %}
+        <p class="muted small">This cycle is archived and read-only.</p>
+      {% endif %}
+
+      {% if can_lock_cycle %}
+        <form method="post" action="{% url 'ejada:cycle_lock' cycle.pk %}" style="margin-top:0.75rem;">
+          {% csrf_token %}
+          <label class="form__label" for="id_closure_remarks">Closure remarks (optional)</label>
+          {{ lock_form.closure_remarks }}
+          <button type="submit" class="btn btn--primary" style="margin-top:0.5rem;">Lock cycle</button>
+        </form>
+      {% endif %}
+
+      {% if can_archive_cycle %}
+        <form method="post" action="{% url 'ejada:cycle_archive' cycle.pk %}" style="margin-top:0.75rem;">
+          {% csrf_token %}
+          <label class="form__label" for="id_archive_remarks">Archive remarks (optional)</label>
+          {{ archive_form.archive_remarks }}
+          <button type="submit" class="btn btn--secondary" style="margin-top:0.5rem;">Archive cycle</button>
+        </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="grid" style="margin-bottom: var(--space-lg);">
+      {% for card in indicator_cards %}
+      <section class="card">
+        <h3 style="margin:0 0 0.35rem; font-size: var(--text-base);">{{ card.label }}</h3>
+        <p class="pill" style="display:inline-block; margin:0;">{{ card.value }}</p>
+      </section>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Staff progress</h2>
+      </div>
+      {% if staff_plans %}
+      <ul class="list">
+        {% for plan in staff_plans %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">{{ plan.staff_profile.name }}</div>
+            <div class="muted small">{{ plan.role_template.title }}</div>
+            <div class="muted small">{{ plan.objective_count }} objective{{ plan.objective_count|pluralize }} · {{ plan.key_result_count }} key result{{ plan.key_result_count|pluralize }}</div>
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:0.5rem;">
+            <span class="badge badge--{% if plan.status == 'AWAITING_STAFF_CONFIRMATION' %}in_progress{% elif plan.status == 'APPROVED' or plan.status == 'CONFIRMED' or plan.status == 'AWAITING_HOU_APPROVAL' %}approved{% elif plan.status == 'RETURNED' %}blocked{% else %}draft{% endif %}">{{ plan.get_status_display }}</span>
+            {% if plan.status == 'AWAITING_HOU_APPROVAL' and cycle.status != 'APPROVED_LOCKED' and cycle.status != 'ARCHIVED' %}
+              <a class="btn btn--primary" href="{% url 'ejada:hou_staff_plan_review' plan.pk %}">HoU review</a>
+            {% elif plan.status == 'APPROVED' or cycle.status == 'APPROVED_LOCKED' or cycle.status == 'ARCHIVED' %}
+              <a class="btn btn--secondary" href="{% url 'ejada:hou_staff_plan_review' plan.pk %}">View approval</a>
+            {% else %}
+              <a class="btn btn--primary" href="{% url 'ejada:staff_plan_detail' plan.pk %}">Open workspace</a>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No staff plans yet. Issue objectives to create staff workspaces for your unit.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

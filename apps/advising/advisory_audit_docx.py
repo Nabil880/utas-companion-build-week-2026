@@ -18,6 +18,7 @@ from apps.accounts.models import StaffProfile
 from apps.cdp_builder.docx_template_engine import fill_docx_template, get_template_path
 
 from .advisory_audit_checks import _profile_is_probation_advisee, build_header_checklist_context
+from .advisory_audit_form_evidence import summarize_advising_session_evidence_for_samples
 from .advisory_audit_sample_checks import effective_check_display, effective_checks_for_display, sample_row_remarks
 from .advisory_audit_sampling import is_ojt_only_student, student_has_mixing_status
 from .models import AdvisingStudentProfile, AdvisoryAuditAdvisorRow
@@ -224,7 +225,7 @@ def build_advisory_audit_docx_context(
         "ojt_advisee_count": str(counts["ojt_advisee_count"]),
         "probation_advisee_count": str(counts["probation_advisee_count"]),
         "mixing_level_advisee_count": str(counts["mixing_level_advisee_count"]),
-        "meeting_records_status": "",
+        "meeting_records_status": summarize_advising_session_evidence_for_samples(advisor_row),
         "auditor_comments": (advisor_row.final_auditor_comments or "").strip(),
         "auditee_name": _staff_display_name(advisor),
         "auditee_signature": "",

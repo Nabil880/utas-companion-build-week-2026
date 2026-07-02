@@ -13,6 +13,7 @@ from apps.cdp_builder.tasks import run_cdp_ai_review_job
 from apps.platform_ai.errors import AIErrorCode, PlatformAIError
 from apps.workflows.models import Task, WorkflowInstance
 from tests.cdp_ai_v3_fixtures import openai_json_side_effect_for_approval
+from tests.test_cdp_ai_approval_baseline_context import seed_cdp_ai_baseline_for_doc
 
 User = get_user_model()
 
@@ -67,9 +68,13 @@ class CDPApprovalAIBackgroundTests(TestCase):
         t = task or self.approval_task
         return reverse("cdp_ai_approval_review", args=[d.id]) + f"?workflow_task_id={t.id}"
 
+    def _seed_baseline(self, doc=None):
+        seed_cdp_ai_baseline_for_doc(doc or self.doc, self.owner)
+
     @override_settings(OPENAI_API_KEY="sk-test", PLATFORM_AI_MODEL="gpt-4o-mini")
     @patch("apps.cdp_builder.views.run_cdp_ai_review_job_task.delay")
     def test_pc_start_returns_202_enqueues_no_sync_openai(self, mock_delay):
+        self._seed_baseline()
         mock_delay.return_value = MagicMock(id="cel-1")
         self.client.login(username="ap_pc", password="pw-pc")
         r = self.client.get(self._start_url())
@@ -84,6 +89,7 @@ class CDPApprovalAIBackgroundTests(TestCase):
     @override_settings(OPENAI_API_KEY="sk-test", PLATFORM_AI_MODEL="gpt-4o-mini")
     @patch("apps.cdp_builder.views.run_cdp_ai_review_job_task.delay")
     def test_superuser_can_start(self, mock_delay):
+        self._seed_baseline()
         mock_delay.return_value = MagicMock(id="c2")
         self.client.login(username="ap_su", password="pw-su")
         r = self.client.get(self._start_url())
@@ -100,6 +106,7 @@ class CDPApprovalAIBackgroundTests(TestCase):
     @override_settings(OPENAI_API_KEY="sk-test", PLATFORM_AI_MODEL="gpt-4o-mini")
     @patch("apps.cdp_builder.views.run_cdp_ai_review_job_task.delay")
     def test_duplicate_active_no_second_delay(self, mock_delay):
+        self._seed_baseline()
         mock_delay.return_value = MagicMock(id="x1")
         self.client.login(username="ap_pc", password="pw-pc")
         r1 = self.client.get(self._start_url())
@@ -114,6 +121,7 @@ class CDPApprovalAIBackgroundTests(TestCase):
     @override_settings(OPENAI_API_KEY="sk-test", PLATFORM_AI_MODEL="gpt-4o-mini")
     @patch("apps.cdp_builder.views.run_cdp_ai_review_job_task.delay")
     def test_completed_does_not_block_new(self, mock_delay):
+        self._seed_baseline()
         mock_delay.return_value = MagicMock(id="a1")
         self.client.login(username="ap_pc", password="pw-pc")
         r1 = self.client.get(self._start_url())

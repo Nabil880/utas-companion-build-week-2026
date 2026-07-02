@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}My Invigilation Duties · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>My Invigilation Duties</h1>
+      <p class="muted"><a href="{% url 'exams_invigilation:home' %}">Exams & Invigilation Duties</a></p>
+      {% if chart_duty_count %}
+      <p class="muted small">
+        {{ chart_duty_count }} chart-confirmed {% if chart_duty_count == 1 %}duty{% else %}duties{% endif %}
+        {% if assignment_count != chart_duty_count %}
+          · {{ assignment_count }} on detailed schedule
+        {% endif %}
+      </p>
+      {% endif %}
+    </div>
+
+    {% if published_cycles|length > 1 %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <form method="get" class="form" style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:end;">
+        <div class="form__group" style="margin:0;">
+          <label for="cycle">Cycle</label>
+          <select name="cycle" id="cycle" class="form__input" onchange="this.form.submit()">
+            <option value="">All published cycles</option>
+            {% for cycle in published_cycles %}
+              <option value="{{ cycle.pk }}" {% if selected_cycle and selected_cycle.pk == cycle.pk %}selected{% endif %}>{{ cycle.display_title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      {% if duty_items %}
+      <ul class="list">
+        {% for item in duty_items %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">
+              {% if item.course_code %}
+                {{ item.course_code }}{% if item.course_title %} — {{ item.course_title }}{% endif %}
+              {% else %}
+                Duty {{ item.duty_code }}
+              {% endif %}
+            </div>
+            <div class="muted small">
+              {% if item.exam_date %}
+                {{ item.exam_date|date:"d M Y" }}
+              {% elif item.chart_date_label %}
+                {{ item.chart_date_label }}
+              {% else %}
+                Date TBC
+              {% endif %}
+              {% if item.start_time %} · {{ item.start_time|time:"g:i A" }}{% elif item.chart_session_label %} · {{ item.chart_session_label }}{% endif %}
+              {% if item.room_number %} · Room {{ item.room_number }}{% endif %}
+              · Index {{ item.duty_code }}
+            </div>
+            <div class="muted small">
+              {% if item.role_label %}{{ item.role_label }} · {% endif %}{{ item.cycle.display_title }}
+            </div>
+          </div>
+          {% if item.display_status == "linked" %}
+            <span class="badge badge--approved">{{ display_status_labels.linked }}</span>
+          {% elif item.display_status == "standby" %}
+            <span class="badge badge--todo">{{ display_status_labels.standby }}</span>
+          {% elif item.display_status == "detail_pending" %}
+            <span class="badge badge--todo">{{ display_status_labels.detail_pending }}</span>
+          {% else %}
+            <span class="badge badge--draft">{{ display_status_labels.chart_confirmed }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No matched invigilation duties were found for your profile in published cycles.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

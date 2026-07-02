@@ -75,6 +75,45 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
    - `--fail-fast` — stop test collection after the first failing command
    - `--dry-run-tests` — print planned test commands without executing Docker; review still runs
    - `--llm` — optional LLM enrichment after rule-based review (falls back if API key missing or call fails)
+   - `--collect-smoke` — run host-side Playwright smoke tests before review (requires `--smoke` and `--role`)
+   - `--smoke <preset>` — smoke preset from `agent_control/smoke_presets.json`
+   - `--role <persona>` — smoke persona (`lecturer`, `pc`, `registrar`, `hr`, `hou`)
+   - `--base-url` — app URL for smoke (default `http://localhost:8000`)
+   - `--dry-run-smoke` — print planned Playwright command without executing
+
+   **Playwright smoke (Phase 2B):**
+
+   Install smoke dependencies (host-side, once per machine):
+
+   ```bash
+   cd agent_control/smoke
+   npm ci
+   ```
+
+   **Browser:** smoke tests default to **system Microsoft Edge** (`SMOKE_BROWSER_CHANNEL=msedge`). No `npx playwright install` is required on Windows when Edge is installed. Optional: set `SMOKE_BROWSER_CHANNEL=chrome` for Google Chrome, or `chromium` with `npx playwright install chromium` for bundled browsers.
+
+   Start local app and seed synthetic users:
+
+   ```bash
+   docker compose up -d db redis web
+   docker compose exec web python manage.py migrate
+   docker compose exec web python manage.py seed_roles
+   docker compose exec web python manage.py seed_smoke_users
+   ```
+
+   Collect smoke output only:
+
+   ```bash
+   python agent_control/scripts/collect_smoke_output.py --run agent_control/runs/<run-id> --smoke dashboard --role lecturer
+   ```
+
+   Combined review + smoke:
+
+   ```bash
+   python agent_control/scripts/run_review.py --run agent_control/runs/<run-id> --collect-smoke --smoke dashboard --role lecturer --print-summary
+   ```
+
+   **Smoke safety:** synthetic `@smoke.invalid` users only; localhost base URL by default; non-local URLs refused unless `SMOKE_ALLOW_REMOTE_BASE_URL=1`; screenshots may contain local data — do not commit run smoke artifacts.
 
    **Advanced git/review-only flow:**
 
@@ -89,7 +128,9 @@ Repo-local developer automation for Nabil's Cursor implementation loop. This is 
 
    - `compact_summary.md` — quick decision and finding counts
    - `review_decision.md` — full findings and governance index
-   - `run_metadata.json` — run-level CLI context (modules, test labels, reviewer mode, flags); written by `run_review.py`
+   - `run_metadata.json` — run-level CLI context (modules, test labels, smoke fields, reviewer mode, flags); written by `run_review.py`
+   - `optional_smoke_output.md` — Playwright smoke summary (when `--collect-smoke` is used)
+   - `smoke/` — screenshots, manifest, stdout log from smoke collection
    - `next_cursor_prompt.md` — only when decision is `FIX REQUIRED`
 
 ## Decisions
@@ -123,15 +164,16 @@ agent_control/
   agents/          Role prompts (future LLM system prompts)
   templates/       Scaffold templates for new runs
   scripts/         Host-runnable Python (stdlib only)
+  smoke/           Host-side Playwright project (npm)
   runs/            One folder per task (local; see .gitignore)
   tests/           unittest suite
 ```
 
 ## Phase 0 scope
 
-**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` (Phase 0B), chained test collection + review (Phase 0C), module test presets (Phase 0D), optional LLM reviewer (Phase 1A), structured `next_cursor_prompt.md` generation (Phase 1B), run metadata persistence and FIX REQUIRED demo fixture (Phase 1C).
+**Included:** git context collection, deterministic rule checks, markdown outputs, `init_run.py`, `run_review.py` one-command wrapper (Phase 0A), `collect_test_output.py` (Phase 0B), chained test collection + review (Phase 0C), module test presets (Phase 0D), optional LLM reviewer (Phase 1A), structured `next_cursor_prompt.md` generation (Phase 1B), run metadata persistence and FIX REQUIRED demo fixture (Phase 1C), minimal Playwright smoke infrastructure (Phase 2B).
 
-**Not included:** OpenAI Python SDK dependency (uses existing `requests`), Playwright, GitHub Actions, Docker auto-run, Django integration, auto-merge/push/commit.
+**Not included:** GitHub Actions, Docker auto-run, Django integration beyond guarded `seed_smoke_users`, auto-merge/push/commit, role-matrix dashboard smokes (Phase 2C), module deep-page smokes (Phase 2D), UI contract text rules (Phase 2E).
 
 ## Tests
 

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Ejada · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Ejada</h1>
+      <p class="muted">Start the current performance cycle for your unit, issue objectives, and track staff assessments.</p>
+    </div>
+
+    {% if can_create %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      {% if can_start_current %}
+        <form method="post" action="{% url 'ejada:cycle_start_current' %}" style="margin-bottom: var(--space);">
+          {% csrf_token %}
+          <button type="submit" class="btn btn--primary">Start current Ejada cycle</button>
+        </form>
+        {% if current_cycle_config %}
+          <p class="muted small" style="margin:0;">
+            Current term: {{ current_cycle_config.auto_title }} · {{ current_cycle_config.semester_label }}
+          </p>
+        {% endif %}
+      {% else %}
+        <p class="muted" style="margin:0 0 var(--space);">
+          Current Ejada cycle is not configured. Please contact an administrator.
+        </p>
+      {% endif %}
+      <p class="muted small" style="margin:{% if can_start_current %} var(--space-sm){% else %} 0{% endif %} 0 0;">
+        <a href="{% url 'ejada:cycle_create' %}">Manual cycle setup</a> (admin fallback)
+      </p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Cycles</h2>
+      </div>
+      {% if cycles %}
+      <ul class="list">
+        {% for cycle in cycles %}
+        <li class="list__row">
+          <div>
+            <div class="list__title">
+              <a href="{% url 'ejada:cycle_detail' cycle.pk %}">{{ cycle.display_title }}</a>
+            </div>
+            <div class="muted small">{{ cycle.unit }} · {{ cycle.get_branch_display }} · {{ cycle.semester }} {{ cycle.academic_year }}</div>
+            <div class="muted small">Created {{ cycle.created_at|date:"d M Y, g:i A" }}</div>
+          </div>
+          <span class="badge badge--draft">{{ cycle.get_status_display }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No Ejada cycles yet. Start the current cycle to prepare objectives and staff workspaces for your unit.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

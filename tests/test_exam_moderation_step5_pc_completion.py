@@ -219,6 +219,29 @@ class ExamModerationStep5PcCompletionTests(TestCase):
         req.save(update_fields=["tos_prepared_by_signature", "tos_moderated_by_signature"])
         return req
 
+    def _submitted_to_pc_with_shared_moderator_signature(self):
+        """Matches moderator package sign: one artifact for ToS moderated + Step 5."""
+        req = self._submitted_to_pc_ready_for_package()
+        shared = req.tos_moderated_by_signature
+        req.moderation_form_moderator_signature = shared
+        req.save(update_fields=["moderation_form_moderator_signature"])
+        return req
+
+    def test_pc_return_succeeds_when_moderator_signatures_share_one_artifact(self):
+        req = self._submitted_to_pc_with_shared_moderator_signature()
+        shared_id = req.moderation_form_moderator_signature_id
+        self.client.login(username="s5p_pc", password="pw-s5p")
+        r = self.client.post(
+            reverse("exam_moderation_pc_return_for_correction", args=[req.pk]),
+            {"pc_return_remarks": "Please revise section 2."},
+        )
+        self.assertEqual(r.status_code, 302, msg=getattr(r, "content", b""))
+        req.refresh_from_db()
+        self.assertEqual(req.status, "RETURNED_FOR_REVISION")
+        self.assertIsNone(req.moderation_form_moderator_signature_id)
+        self.assertIsNone(req.tos_moderated_by_signature_id)
+        self.assertFalse(Artifact.objects.filter(pk=shared_id).exists())
+
     def test_pc_can_save_and_sign_step5_and_package_complete(self):
         req = self._submitted_to_pc_ready_for_package()
         self.client.login(username="s5p_pc", password="pw-s5p")
@@ -398,7 +421,7 @@ class ExamModerationStep5PcCompletionTests(TestCase):
         post[f"mf5_pc_ck_{first_key}"] = "NO"
         r = self.client.post(reverse("exam_moderation_pc_sign_package", args=[req.pk]), post, follow=True)
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "All required Program Coordinator checklist items must be marked Yes before final approval.")
+        self.assertContains(r, "must be marked Yes")
 
     def test_pc_package_sign_sets_moderation_approved_and_approved_at(self):
         req = self._submitted_to_pc_ready_for_package()

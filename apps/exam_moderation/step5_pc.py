@@ -68,6 +68,30 @@ def parse_pc_checklist_from_post(post) -> dict[str, str]:
     return out
 
 
+def pc_checklist_signoff_error_message(pc_checklist: dict[str, str]) -> str | None:
+    """Human-readable error when PC checklist blocks sign-off, or None if OK."""
+    missing = [k for k in MODERATION_FORM_PC_CHECKLIST_KEYS if not pc_checklist.get(k)]
+    if missing:
+        labels = [MODERATION_FORM_PC_CHECKLIST_LABELS[k] for k in missing]
+        if len(labels) == 1:
+            return (
+                "Before approving, mark Yes for every Program Coordinator checklist item. "
+                f"Still unanswered: {labels[0]}"
+            )
+        return (
+            "Before approving, mark Yes for every Program Coordinator checklist item. "
+            "Still unanswered: " + "; ".join(labels)
+        )
+    non_yes = [k for k in MODERATION_FORM_PC_CHECKLIST_KEYS if pc_checklist.get(k) != "YES"]
+    if non_yes:
+        labels = [MODERATION_FORM_PC_CHECKLIST_LABELS[k] for k in non_yes]
+        return (
+            "All Program Coordinator checklist items must be marked Yes before final approval. "
+            "Review: " + "; ".join(labels)
+        )
+    return None
+
+
 def build_step5_pc_template_context(
     request: HttpRequest,
     req: ExamModerationRequest,

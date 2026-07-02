@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}{{ cycle.display_name }} · Final Year Projects{% endblock %}
+{% block content %}
+  <style>
+    .fyp-spec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    @media (max-width: 900px) {
+      .fyp-spec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .fyp-spec-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-spec-card {
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      min-height: 0;
+    }
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ cycle.display_name }}</h1>
+      <p class="muted">{{ cycle.unit }} · {{ cycle.get_branch_display }}</p>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+      {% if show_cycle_status %}
+      <p style="margin:0;"><span class="badge badge--{{ cycle_status_badge }}">{{ cycle_status_label }}</span></p>
+      {% endif %}
+      {% if can_delete or can_archive or can_purge %}
+      <p style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.35rem;">
+        {% if can_delete %}
+          <a class="btn btn--small" href="{% url 'final_year_projects:cycle_delete' cycle.pk %}">Delete cycle</a>
+        {% endif %}
+        {% if can_archive %}
+          <a class="btn btn--small" href="{% url 'final_year_projects:cycle_archive' cycle.pk %}">Archive cycle</a>
+        {% endif %}
+        {% if can_purge %}
+          <a class="btn btn--small btn--danger" href="{% url 'final_year_projects:cycle_purge' cycle.pk %}">Purge test cycle</a>
+        {% endif %}
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Deadlines</h2></div>
+      <div style="display:grid; gap:0.75rem; margin-top:0.5rem;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem 1rem;">
+          <span class="muted small" style="min-width:11rem;">Proposal deadline</span>
+          <span>
+            {% if cycle.proposal_deadline %}
+              {{ cycle.proposal_deadline|date:"j M Y" }}
+            {% else %}
+              <span class="muted">Not set</span>
+            {% endif %}
+          </span>
+          {% if can_edit_deadlines %}
+            <a class="btn btn--small{% if not cycle.proposal_deadline %} btn--primary{% endif %}" href="{% url 'final_year_projects:cycle_proposal_deadline' cycle.pk %}">
+              {% if cycle.proposal_deadline %}Update proposal deadline{% else %}Set proposal deadline{% endif %}
+            </a>
+          {% endif %}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem 1rem;">
+          <span class="muted small" style="min-width:11rem;">Head of Unit review deadline</span>
+          <span>
+            {% if cycle.hou_review_deadline %}
+              {{ cycle.hou_review_deadline|date:"j M Y" }}
+            {% else %}
+              <span class="muted">Not set</span>
+            {% endif %}
+          </span>
+          {% if can_edit_deadlines %}
+            <a class="btn btn--small{% if not cycle.hou_review_deadline %} btn--primary{% endif %}" href="{% url 'final_year_projects:cycle_hou_deadline' cycle.pk %}">
+              {% if cycle.hou_review_deadline %}Update HoU review deadline{% else %}Set HoU review deadline{% endif %}
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if cycle_action_cards %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Cycle actions</h2></div>
+      <p class="muted small" style="margin:0 0 var(--space-md);">Operational tools for this FYP cycle.</p>
+      <div class="fyp-spec-grid" style="margin-top: var(--space-md);">
+        {% for card in cycle_action_cards %}
+        <div class="card fyp-spec-card">
+          <h3 style="margin:0; font-size:1rem;">{{ card.title }}{% if card.badge %} <span class="pill">{{ card.badge }}</span>{% endif %}</h3>
+          <p class="muted small" style="margin:0;">{{ card.description }}</p>
+          <a class="btn btn--small btn--primary" href="{{ card.url }}" style="margin-top:0.35rem;">Open</a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Specializations</h2></div>
+      <p class="muted small">Open a specialization dashboard for proposals and workspaces.</p>
+      {% if specialization_cards %}
+        <div class="fyp-spec-grid" style="margin-top: var(--space-md);">
+          {% for row in specialization_cards %}
+            <div class="card fyp-spec-card">
+              <h3 style="margin:0; font-size:1rem;">{{ row.template.specialization }}</h3>
+              <p class="muted small" style="margin:0;">{{ row.progress_percent }}% progress</p>
+              {% if row.progress_label %}
+              <p class="muted small" style="margin:0;">{{ row.progress_label }}</p>
+              {% endif %}
+              <p class="muted small" style="margin:0;">{{ row.counts_line }}</p>
+              <a class="btn btn--small btn--primary" href="{{ row.dashboard_url }}" style="margin-top:0.35rem;">Open Dashboard</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted">No specialization dashboards visible in your scope.</p>
+      {% endif %}
+    </div>
+
+    {% if can_admin_setup %}
+    <div class="card">
+      <div class="card__head"><h2>Admin tools</h2></div>
+      <p class="muted small">Support-only legacy template configuration. Not part of the normal FYP cycle workflow.</p>
+      <p style="margin-top:0.5rem;"><a class="btn btn--small" href="{% url 'final_year_projects:list' %}">Legacy template list</a></p>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

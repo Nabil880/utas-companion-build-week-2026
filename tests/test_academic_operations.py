@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.accounts.role_policy import (
     user_may_create_academic_operations_task_department,
     user_may_create_academic_operations_task_unit,
@@ -121,6 +122,7 @@ class AcademicOperationsModelAndServiceTests(TestCase):
             title="Dept task",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.manager,
         )
         defaults.update(kwargs)
@@ -131,6 +133,7 @@ class AcademicOperationsModelAndServiceTests(TestCase):
             title="Unit task",
             scope_type=am.OperationsTask.SCOPE_UNIT,
             target_unit=UNIT_CE,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.manager,
         )
         defaults.update(kwargs)

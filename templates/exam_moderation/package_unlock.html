@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Unlock submission files · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Enter shared package key</h1>
+      <p class="muted">{{ request_obj.course_code }} — {{ request_obj.course_title }}</p>
+    </div>
+
+    <div class="card">
+      {% if already_unlocked %}
+        <p class="muted small">Submission files are unlocked for this session. Use the review page to view or download files.</p>
+        <p style="margin-top: var(--space);">
+          <a class="btn btn--primary" href="{{ cancel_url }}">Back to review</a>
+        </p>
+      {% else %}
+        <p class="muted small">
+          Enter the shared package access key from the lecturer. One unlock opens all active encrypted submission files for this moderation request.
+        </p>
+
+        {% if unlock_error %}
+          <p class="muted small" style="color:#b91c1c; margin-top:0.75rem;">{{ unlock_error }}</p>
+        {% endif %}
+
+        <form method="post" class="form" style="margin-top: var(--space); max-width: 28rem;">
+          {% csrf_token %}
+          {{ unlock_form.access_key.label_tag }}
+          {{ unlock_form.access_key }}
+          {% if unlock_form.access_key.help_text %}
+            <p class="muted small" style="margin-top:0.35rem;">{{ unlock_form.access_key.help_text }}</p>
+          {% endif %}
+          <div style="margin-top: var(--space); display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="submit" class="btn btn--primary">Unlock submission files</button>
+            <a class="btn btn--ghost" href="{{ cancel_url }}">Back</a>
+          </div>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

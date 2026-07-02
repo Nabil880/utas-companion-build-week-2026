@@ -10,6 +10,7 @@ from django.test import TestCase, Client
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 from apps.academic_operations.forms import OperationsTaskForm
@@ -234,6 +235,7 @@ class AcademicOperationsPhase2Tests(TestCase):
             title="Keep me",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.coord_dept,
         )
         pk = t.id
@@ -252,6 +254,7 @@ class AcademicOperationsPhase2Tests(TestCase):
             title="Foreign",
             scope_type=am.OperationsTask.SCOPE_UNIT,
             target_unit=UNIT_ME,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.manager,
         )
         c = Client()
@@ -275,12 +278,14 @@ class AcademicOperationsPhase2Tests(TestCase):
             title="M1",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.manager,
         )
         t2 = am.OperationsTask.objects.create(
             title="M2",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_PSC,
+            target_branch=UtasBranch.MUSCAT,
             created_by=self.manager,
         )
         qs = services.list_manageable_tasks_for_user(self.coord_dept)

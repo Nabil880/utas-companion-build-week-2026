@@ -9,8 +9,11 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
+from apps.academic_operations import services as acad_services
 from apps.dashboard.audit_scope import get_audit_logs_for_user
+from apps.workflows.audit_log import resolve_audit_scope
 from apps.workflows.models import AuditLog
 
 User = get_user_model()
@@ -156,6 +159,26 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
         )
         self.assertEqual(log.actor, self.coord_dept)
         self.assertEqual(log.after.get("title"), "Created via audit test")
+        self.assertEqual(log.scope_branch, UtasBranch.MUSCAT)
+        self.assertEqual(log.scope_department, DEPT_EAT)
+        self.assertEqual(log.scope_unit, "")
+
+    def test_unit_task_create_writes_scope_branch_and_unit(self):
+        c = Client()
+        c.login(username="aud_cu", password="pw")
+        c.post(
+            reverse("academic_operations_create"),
+            _unit_task_post({"title": "Unit scoped audit task"}),
+        )
+        t = am.OperationsTask.objects.get(title="Unit scoped audit task")
+        log = AuditLog.objects.get(
+            action="ACADEMIC_OPS_TASK_CREATED",
+            entity_type="OperationsTask",
+            entity_id=str(t.pk),
+        )
+        self.assertEqual(log.scope_branch, UtasBranch.MUSCAT)
+        self.assertEqual(log.scope_unit, UNIT_CE)
+        self.assertEqual(log.scope_department, "")
 
     def test_task_edit_logs_updated(self):
         c = Client()
@@ -210,6 +233,8 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
         )
         self.assertEqual(log.before.get("status"), am.OperationsTask.STATUS_NEW)
         self.assertEqual(log.after.get("status"), am.OperationsTask.STATUS_IN_PROGRESS)
+        self.assertEqual(log.scope_branch, UtasBranch.MUSCAT)
+        self.assertEqual(log.scope_department, DEPT_EAT)
 
     def test_coordinator_post_update_logs(self):
         c = Client()
@@ -228,6 +253,7 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
             entity_id=str(t.id),
         )
         self.assertIn("update_id", log.after or {})
+        self.assertEqual(log.scope_branch, UtasBranch.MUSCAT)
 
     def test_acknowledgement_logs(self):
         c = Client()
@@ -249,6 +275,8 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
             entity_id=str(t.id),
         )
         self.assertEqual(log.after.get("acknowledged_by_id"), self.staff_ce.id)
+        self.assertEqual(log.scope_branch, UtasBranch.MUSCAT)
+        self.assertEqual(log.scope_unit, UNIT_CE)
 
     def test_template_create_edit_deactivate_logs(self):
         c = Client()
@@ -258,13 +286,13 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
             _dept_template_post({"title": "Tpl audit"}),
         )
         tmpl = am.OperationsTaskTemplate.objects.get(title="Tpl audit")
-        self.assertTrue(
-            AuditLog.objects.filter(
-                action="ACADEMIC_OPS_TEMPLATE_CREATED",
-                entity_type="OperationsTaskTemplate",
-                entity_id=str(tmpl.id),
-            ).exists()
+        created_log = AuditLog.objects.get(
+            action="ACADEMIC_OPS_TEMPLATE_CREATED",
+            entity_type="OperationsTaskTemplate",
+            entity_id=str(tmpl.id),
         )
+        self.assertEqual(created_log.scope_branch, UtasBranch.MUSCAT)
+        self.assertEqual(created_log.scope_department, DEPT_EAT)
         c.post(
             reverse("academic_operations_template_edit", args=[tmpl.id]),
             _dept_template_post({"title": "Tpl audit renamed"}),
@@ -273,6 +301,7 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
             AuditLog.objects.filter(
                 action="ACADEMIC_OPS_TEMPLATE_UPDATED",
                 entity_id=str(tmpl.id),
+                scope_branch=UtasBranch.MUSCAT,
             ).exists()
         )
         c.post(
@@ -302,6 +331,7 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
             description="",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
             target_unit="",
             priority=am.OperationsTask.PRIORITY_MEDIUM,
             default_requires_acknowledgement=False,
@@ -340,6 +370,8 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
             action="ACADEMIC_OPS_BATCH_TASKS_GENERATED"
         ).latest("created_at")
         self.assertEqual(log.entity_type, "OperationsTaskTemplate")
+        self.assertEqual(log.scope_branch, UtasBranch.MUSCAT)
+        self.assertEqual(log.scope_department, DEPT_EAT)
         meta = log.after or {}
         self.assertEqual(meta.get("created_count"), 1)
         self.assertEqual(meta.get("skipped_count"), 0)
@@ -448,3 +480,182 @@ class AcademicOperationsCentralAuditLogTests(TestCase):
         )
         ids = {x.id for x in get_audit_logs_for_user(self.staff_ce, limit=500)}
         self.assertNotIn(log.id, ids)
+
+
+class AcademicOperationsCentralAuditScopeBS3CTests(TestCase):
+    """BS-3C: populated AuditLog scope fields and branch-scoped dashboard visibility."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.r_ops_d, _ = Role.objects.get_or_create(
+            key="OPERATIONS_COORDINATOR_DEPARTMENT",
+            defaults={"name": "Ops dept"},
+        )
+        cls.r_hou, _ = Role.objects.get_or_create(
+            key="HOU", defaults={"name": "Head of Unit"}
+        )
+        cls.r_lect, _ = Role.objects.get_or_create(
+            key="LECTURER", defaults={"name": "Lecturer"}
+        )
+        cls.superuser = User.objects.create_superuser(
+            username="aud_su_b3c", email="aud_su_b3c@e.com", password="pw"
+        )
+        cls.coord_muscat = User.objects.create_user(
+            username="aud_cm_b3c", email="aud_cm_b3c@e.com", password="pw"
+        )
+        cls.coord_nizwa = User.objects.create_user(
+            username="aud_cn_b3c", email="aud_cn_b3c@e.com", password="pw"
+        )
+        cls.hou_muscat = User.objects.create_user(
+            username="aud_hou_b3c", email="aud_hou_b3c@e.com", password="pw"
+        )
+        StaffProfile.objects.create(
+            user=cls.coord_muscat,
+            name="Muscat Coord",
+            email=cls.coord_muscat.email,
+            role=cls.r_ops_d,
+            department=DEPT_EAT,
+            branch=UtasBranch.MUSCAT,
+        )
+        StaffProfile.objects.create(
+            user=cls.coord_nizwa,
+            name="Nizwa Coord",
+            email=cls.coord_nizwa.email,
+            role=cls.r_ops_d,
+            department=DEPT_EAT,
+            branch=UtasBranch.NIZWA,
+        )
+        StaffProfile.objects.create(
+            user=cls.hou_muscat,
+            name="Muscat HoU",
+            email=cls.hou_muscat.email,
+            role=cls.r_hou,
+            department=DEPT_EAT,
+            unit=UNIT_CE,
+            branch=UtasBranch.MUSCAT,
+        )
+
+    def _log_task_created(self, task, actor):
+        acad_services.log_academic_operations_audit(
+            actor,
+            "ACADEMIC_OPS_TASK_CREATED",
+            "OperationsTask",
+            task.pk,
+            after=acad_services.compact_operations_task_audit_fields(task),
+        )
+
+    def test_resolve_audit_scope_department_task(self):
+        task = am.OperationsTask.objects.create(
+            title="Resolver dept",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch=UtasBranch.NIZWA,
+            created_by=self.coord_nizwa,
+        )
+        scope = resolve_audit_scope("OperationsTask", task.pk)
+        self.assertEqual(scope.branch, UtasBranch.NIZWA)
+        self.assertEqual(scope.department, DEPT_EAT)
+        self.assertEqual(scope.unit, "")
+
+    def test_resolve_audit_scope_blank_branch(self):
+        task = am.OperationsTask.objects.create(
+            title="Resolver legacy",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch="",
+            created_by=self.coord_muscat,
+        )
+        scope = resolve_audit_scope("OperationsTask", task.pk)
+        self.assertEqual(scope.branch, "")
+
+    def test_muscat_coordinator_cannot_see_nizwa_audit_row(self):
+        nizwa_task = am.OperationsTask.objects.create(
+            title="Nizwa audit scope",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch=UtasBranch.NIZWA,
+            created_by=self.coord_nizwa,
+        )
+        self._log_task_created(nizwa_task, self.coord_nizwa)
+        log = AuditLog.objects.get(
+            action="ACADEMIC_OPS_TASK_CREATED",
+            entity_id=str(nizwa_task.pk),
+        )
+        muscat_ids = {x.id for x in get_audit_logs_for_user(self.coord_muscat, limit=500)}
+        self.assertNotIn(log.id, muscat_ids)
+
+    def test_muscat_hou_cannot_see_nizwa_unit_audit_row(self):
+        nizwa_task = am.OperationsTask.objects.create(
+            title="Nizwa unit audit",
+            scope_type=am.OperationsTask.SCOPE_UNIT,
+            target_unit=UNIT_CE,
+            target_branch=UtasBranch.NIZWA,
+            created_by=self.coord_nizwa,
+        )
+        self._log_task_created(nizwa_task, self.coord_nizwa)
+        log = AuditLog.objects.get(
+            action="ACADEMIC_OPS_TASK_CREATED",
+            entity_id=str(nizwa_task.pk),
+        )
+        hou_ids = {x.id for x in get_audit_logs_for_user(self.hou_muscat, limit=500)}
+        self.assertNotIn(log.id, hou_ids)
+
+    def test_superuser_sees_both_branch_audit_rows(self):
+        muscat_task = am.OperationsTask.objects.create(
+            title="Muscat SU",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch=UtasBranch.MUSCAT,
+            created_by=self.coord_muscat,
+        )
+        nizwa_task = am.OperationsTask.objects.create(
+            title="Nizwa SU",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch=UtasBranch.NIZWA,
+            created_by=self.coord_nizwa,
+        )
+        self._log_task_created(muscat_task, self.coord_muscat)
+        self._log_task_created(nizwa_task, self.coord_nizwa)
+        ids = {x.id for x in get_audit_logs_for_user(self.superuser, limit=500)}
+        self.assertIn(
+            AuditLog.objects.get(entity_id=str(muscat_task.pk)).id,
+            ids,
+        )
+        self.assertIn(
+            AuditLog.objects.get(entity_id=str(nizwa_task.pk)).id,
+            ids,
+        )
+
+    def test_legacy_blank_branch_audit_row_conservative(self):
+        legacy = am.OperationsTask.objects.create(
+            title="Legacy audit",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch="",
+            created_by=self.coord_muscat,
+        )
+        acad_services.log_academic_operations_audit(
+            self.coord_muscat,
+            "ACADEMIC_OPS_TASK_CREATED",
+            "OperationsTask",
+            legacy.pk,
+            after=acad_services.compact_operations_task_audit_fields(legacy),
+        )
+        log = AuditLog.objects.get(entity_id=str(legacy.pk))
+        self.assertEqual(log.scope_branch, "")
+        # Normal staff cannot see legacy task; audit list must not crash.
+        list(get_audit_logs_for_user(self.coord_muscat, limit=50))
+
+    def test_compact_after_json_includes_target_branch(self):
+        task = am.OperationsTask.objects.create(
+            title="Compact JSON",
+            scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
+            target_department=DEPT_EAT,
+            target_branch=UtasBranch.SOHAR,
+            created_by=self.coord_muscat,
+        )
+        compact = acad_services.compact_operations_task_audit_fields(task)
+        self.assertEqual(compact["target_branch"], UtasBranch.SOHAR)
+        self.assertIn("title", compact)
+        self.assertIn("status", compact)

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}By staff · {{ cycle.display_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>By staff</h1>
+      <p class="muted">{{ cycle.display_title }}</p>
+      <p class="muted"><a href="{% url 'exams_invigilation:home' %}">Exams & Invigilation Duties</a></p>
+    </div>
+
+    <div class="card">
+      {% if groups %}
+      <ul class="list">
+        {% for group in groups %}
+        <li class="list__row" style="display:block;">
+          <div class="list__title" style="margin-bottom:0.5rem;">{{ group.display_name }}</div>
+          <ul class="list">
+            {% for assignment in group.assignments %}
+            {% with duty=assignment.exam_duty session=duty.session %}
+            <li class="list__row">
+              <div>
+                <div class="muted small">
+                  {{ session.exam_date|date:"d M Y"|default:"Date TBC" }}
+                  {% if session.start_time %} · {{ session.start_time|time:"g:i A" }}{% endif %}
+                  {% if duty.room_number %} · Room {{ duty.room_number }}{% endif %}
+                  {% if duty.exam_index %} · Index {{ duty.exam_index }}{% endif %}
+                </div>
+                <div class="muted small">{{ duty.course_code }}{% if duty.course_title %} — {{ duty.course_title }}{% endif %} · {{ assignment.get_role_display }}</div>
+              </div>
+            </li>
+            {% endwith %}
+            {% endfor %}
+          </ul>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No active invigilation duties are available for this cycle.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

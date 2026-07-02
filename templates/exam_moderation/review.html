@@ -9,12 +9,18 @@
       {% if not moderator_view and viewer_is_pc and pc_review_banner_show %}
         <p class="muted small" style="margin-top:0.5rem;">{{ pc_review_banner_message }}</p>
       {% endif %}
+      {% if not moderator_view and viewer_is_pc and pc_assignee_is_deputy %}
+        <p class="muted small" style="margin-top:0.5rem;">
+          <span class="badge">Deputy Program Coordinator assigned: {{ current_pc_assignee_name }}</span>
+        </p>
+      {% endif %}
       {% if not moderator_view and viewer_is_pc and request_obj.status == "MODERATION_APPROVED" %}
         <p class="muted small" style="margin-top:0.5rem;">Moderation is approved (Step 4 and Step 5 signed by the Program Coordinator).</p>
         <p style="margin-top:0.75rem;">
           <a class="btn btn--secondary" href="{% url 'exam_moderation_tos_docx_export' request_obj.pk %}">Download ToS (DOCX)</a>
           <a class="btn btn--secondary" href="{% url 'exam_moderation_moderation_form_docx_export' request_obj.pk %}">Download Moderation Form (DOCX)</a>
-          {% if exam_paper_v1_links.uploaded %}
+          {% include "exam_moderation/partials/approved_exports.html" %}
+          {% if exam_paper_v1_links.uploaded and not request_has_secure_exam_storage %}
             <a class="btn btn--secondary" href="{% url 'exam_moderation_exam_paper_signed_pdf_export' request_obj.pk %}">Download signed exam paper (PDF)</a>
           {% endif %}
         </p>
@@ -24,13 +30,39 @@
         <p style="margin-top:0.75rem;">
           <a class="btn btn--secondary" href="{% url 'exam_moderation_tos_docx_export' request_obj.pk %}">Download ToS (DOCX)</a>
           <a class="btn btn--secondary" href="{% url 'exam_moderation_moderation_form_docx_export' request_obj.pk %}">Download Moderation Form (DOCX)</a>
-          {% if exam_paper_v1_links.uploaded %}
+          {% include "exam_moderation/partials/approved_exports.html" %}
+          {% if exam_paper_v1_links.uploaded and not request_has_secure_exam_storage %}
             <a class="btn btn--secondary" href="{% url 'exam_moderation_exam_paper_signed_pdf_export' request_obj.pk %}">Download signed exam paper (PDF)</a>
           {% endif %}
         </p>
       {% endif %}
+      {% if final_export_show_card %}
+        {% include "exam_moderation/partials/final_export_card.html" %}
+      {% endif %}
 
     </div>
+
+    {% if not moderator_view and can_delegate_pc %}
+    <div class="card card--accent2" style="margin-bottom:var(--space-lg);">
+      <div class="card__head"><h2>Delegate Program Coordinator review</h2></div>
+      <p class="muted" style="margin-top:0;">Delegate this Program Coordinator review to a Deputy Program Coordinator.</p>
+      {% if deputy_pc_users %}
+      <form method="post" action="{% url 'exam_moderation_assign_deputy_pc' request_obj.pk %}" class="form">
+        {% csrf_token %}
+        <label for="id-deputy-pc-user">Deputy Program Coordinator</label>
+        <select class="form__select" id="id-deputy-pc-user" name="deputy_pc_user" required>
+          <option value="">— Select —</option>
+          {% for u in deputy_pc_users %}
+          <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn--secondary">Assign Deputy PC</button>
+      </form>
+      {% else %}
+      <p class="muted">No Deputy Program Coordinators are available in this branch.</p>
+      {% endif %}
+    </div>
+    {% endif %}
 
     <div class="card">
       <div class="card__head">
@@ -100,19 +132,45 @@
 
       {% include "exam_moderation/partials/review_readonly_mapping_tos.html" %}
 
-      {% include "exam_moderation/partials/secure_key_handoff_recipient.html" %}
-      {% include "exam_moderation/partials/exam_paper_access_key_panel.html" %}
+      {% if package_unlock_available and not secure_uploads_purged %}
+        <div class="card" style="margin-top: var(--space);">
+          <div class="card__head">
+            <h2>Submission file access</h2>
+          </div>
+          <p class="muted small">
+            Enter the shared package access key from the lecturer to unlock all encrypted submission files.
+          </p>
+          <p style="margin-top:0.75rem;">
+            {% if package_session_unlocked %}
+              <span class="muted small">Files unlocked for this session.</span>
+            {% else %}
+              <a class="btn btn--primary btn--small" href="{{ package_unlock_url }}">Unlock submission files</a>
+            {% endif %}
+          </p>
+        </div>
+      {% endif %}
 
       <div class="card__head" style="margin-top:var(--space-lg);">
         <h2>Submission files</h2>
       </div>
+      {% if secure_uploads_purged %}
+        <p class="muted small">Exam uploads removed after final export.</p>
+      {% endif %}
       <div class="form" style="display:grid; gap:0.75rem;">
         <div>
           <label class="muted small">Key answers / marking scheme</label>
           <div>
             {% if key_answers_links.uploaded %}
-              {% if key_answers_links.secure_encrypted %}
-                <a class="btn btn--secondary" href="{{ key_answers_links.unlock_url }}"{% if key_answers_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>Unlock to view</a>
+              {% if key_answers_links.purged or key_answers_links.metadata_only %}
+                <span class="muted">{{ key_answers_links.display_name|default:"Removed after final export" }}</span>
+              {% elif key_answers_links.secure_encrypted %}
+                {% if package_session_unlocked or not key_answers_links.needs_package_unlock %}
+                  <a class="btn btn--secondary" href="{{ key_answers_links.view_url }}"{% if key_answers_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
+                {% elif key_answers_links.needs_package_unlock %}
+                  <a class="btn btn--secondary" href="{{ key_answers_links.package_unlock_url }}">Unlock to view</a>
+                {% else %}
+                  <a class="btn btn--secondary" href="{{ key_answers_links.unlock_url }}">Unlock to view</a>
+                {% endif %}
               {% else %}
                 <a class="btn btn--secondary" href="{{ key_answers_links.view_url }}"{% if key_answers_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
               {% endif %}
@@ -125,8 +183,16 @@
           <label class="muted small">Exam paper — Version 1</label>
           <div>
             {% if exam_paper_v1_links.uploaded %}
-              {% if exam_paper_v1_links.secure_encrypted %}
-                <a class="btn btn--secondary" href="{{ exam_paper_v1_links.unlock_url }}"{% if exam_paper_v1_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>Unlock to view</a>
+              {% if exam_paper_v1_links.purged or exam_paper_v1_links.metadata_only %}
+                <span class="muted">{{ exam_paper_v1_links.display_name|default:"Removed after final export" }}</span>
+              {% elif exam_paper_v1_links.secure_encrypted %}
+                {% if package_session_unlocked or not exam_paper_v1_links.needs_package_unlock %}
+                  <a class="btn btn--secondary" href="{{ exam_paper_v1_links.view_url }}"{% if exam_paper_v1_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
+                {% elif exam_paper_v1_links.needs_package_unlock %}
+                  <a class="btn btn--secondary" href="{{ exam_paper_v1_links.package_unlock_url }}">Unlock to view</a>
+                {% else %}
+                  <a class="btn btn--secondary" href="{{ exam_paper_v1_links.unlock_url }}">Unlock to view</a>
+                {% endif %}
               {% else %}
                 <a class="btn btn--secondary" href="{{ exam_paper_v1_links.view_url }}"{% if exam_paper_v1_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
               {% endif %}
@@ -139,8 +205,16 @@
           <label class="muted small">Exam paper — Version 2</label>
           <div>
             {% if exam_paper_v2_links.uploaded %}
-              {% if exam_paper_v2_links.secure_encrypted %}
-                <a class="btn btn--secondary" href="{{ exam_paper_v2_links.unlock_url }}"{% if exam_paper_v2_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>Unlock to view</a>
+              {% if exam_paper_v2_links.purged or exam_paper_v2_links.metadata_only %}
+                <span class="muted">{{ exam_paper_v2_links.display_name|default:"Removed after final export" }}</span>
+              {% elif exam_paper_v2_links.secure_encrypted %}
+                {% if package_session_unlocked or not exam_paper_v2_links.needs_package_unlock %}
+                  <a class="btn btn--secondary" href="{{ exam_paper_v2_links.view_url }}"{% if exam_paper_v2_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
+                {% elif exam_paper_v2_links.needs_package_unlock %}
+                  <a class="btn btn--secondary" href="{{ exam_paper_v2_links.package_unlock_url }}">Unlock to view</a>
+                {% else %}
+                  <a class="btn btn--secondary" href="{{ exam_paper_v2_links.unlock_url }}">Unlock to view</a>
+                {% endif %}
               {% else %}
                 <a class="btn btn--secondary" href="{{ exam_paper_v2_links.view_url }}"{% if exam_paper_v2_links.open_in_new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}>View</a>
               {% endif %}

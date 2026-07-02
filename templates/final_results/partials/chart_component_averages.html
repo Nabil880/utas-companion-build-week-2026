@@ -1,0 +1,18 @@
+{# Component average bars: rows[{label,value_display,max_display,included_count,percent}] #}
+{% if rows %}
+  <div data-grade-chart style="display:flex; flex-direction:column; gap:0.55rem;">
+    {% for row in rows %}
+      <div>
+        <div style="display:flex; justify-content:space-between; gap:0.5rem; font-size:0.85rem; margin-bottom:0.2rem;">
+          <span style="font-weight:600;">{{ row.label }}</span>
+          <span class="muted small">Avg {{ row.value_display }} / {{ row.max_display }} · n={{ row.included_count }}</span>
+        </div>
+        <div style="background: color-mix(in srgb, var(--surface, #fff) 80%, #e5e7eb 20%); border:1px solid var(--border, #e5e7eb); height: 14px; border-radius: 999px; overflow:hidden;">
+          <div style="height:100%; width: {{ row.percent }}%; background: #3b82f6;"></div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <p class="muted small" style="margin:0;">Not enough completed marks to show this chart.</p>
+{% endif %}

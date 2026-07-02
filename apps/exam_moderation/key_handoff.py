@@ -1,7 +1,8 @@
 """
-In-app secure access-key handoff (EM-SEC-2).
+Legacy in-app secure access-key handoff (EM-SEC-2).
 
-Plaintext keys exist only transiently during envelope creation and one-time pickup.
+Retired in EM-SEC-4D. Revocation helpers remain for historical grant cleanup.
+New uploads use ExamModerationPackageSecret (EM-SEC-4B).
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from django.utils import timezone
 
 from .models import SecureExamPaper, SecureExamPaperAccessGrant, SecureExamPaperKeyHandoff
 from .paper_access import exam_paper_version_from_kind
-from .secure_papers import SecurePaperAccessError, seal_access_key_for_handoff, unseal_access_key_from_handoff
+from .secure_papers import SecurePaperAccessError
 
 if TYPE_CHECKING:
     from .models import ExamModerationRequest
@@ -101,46 +102,18 @@ def create_key_handoff(
     created_by: User,
     access_key: str,
 ) -> SecureExamPaperKeyHandoff:
-    handoff = SecureExamPaperKeyHandoff.objects.create(
-        moderation_request=req,
-        secure_exam_paper=paper,
-        access_grant=grant,
-        recipient=recipient,
-        created_by=created_by,
-        role=role,
-        status=SecureExamPaperKeyHandoff.STATUS_PENDING,
-        paper_version=paper.version,
+    """Retired (EM-SEC-4D). Do not call for new secure uploads."""
+    raise RuntimeError(
+        "In-app key handoff is retired. Use ExamModerationPackageSecret instead."
     )
-    nonce, sealed = seal_access_key_for_handoff(access_key, handoff.pk)
-    handoff.sealed_nonce = nonce
-    handoff.sealed_key_blob = sealed
-    handoff.save(update_fields=["sealed_nonce", "sealed_key_blob"])
-    return handoff
 
 
 @transaction.atomic
 def pickup_handoff_key(handoff: SecureExamPaperKeyHandoff) -> str:
-    if handoff.status != SecureExamPaperKeyHandoff.STATUS_PENDING:
-        raise SecurePaperAccessError("This secure key is no longer available.")
-    if not handoff.sealed_nonce or not handoff.sealed_key_blob:
-        raise SecurePaperAccessError("This secure key is no longer available.")
-    if handoff.access_grant.status != SecureExamPaperAccessGrant.STATUS_ACTIVE:
-        raise SecurePaperAccessError("This secure key is no longer available.")
-    if not handoff.secure_exam_paper.is_active:
-        raise SecurePaperAccessError("This secure key is no longer available.")
-
-    access_key = unseal_access_key_from_handoff(
-        bytes(handoff.sealed_nonce),
-        bytes(handoff.sealed_key_blob),
-        handoff.pk,
+    """Retired (EM-SEC-4D). Historical pickup is not permitted."""
+    raise SecurePaperAccessError(
+        "In-app key handoff has been retired. Use the shared package key provided by the lecturer."
     )
-    now = timezone.now()
-    handoff.status = SecureExamPaperKeyHandoff.STATUS_PICKED_UP
-    handoff.picked_up_at = now
-    handoff.sealed_nonce = None
-    handoff.sealed_key_blob = None
-    handoff.save(update_fields=["status", "picked_up_at", "sealed_nonce", "sealed_key_blob"])
-    return access_key
 
 
 def latest_handoff_for_paper_role(
@@ -158,76 +131,13 @@ def latest_handoff_for_paper_role(
 
 
 def build_lecturer_handoff_status(req: ExamModerationRequest) -> list[dict]:
-    """Status rows for lecturer edit page (no key material)."""
-    rows: list[dict] = []
-    for version in (
-        SecureExamPaper.VERSION_EXAM_1,
-        SecureExamPaper.VERSION_EXAM_2,
-        SecureExamPaper.VERSION_KEY_ANSWERS,
-    ):
-        from .paper_access import get_active_secure_paper
-
-        paper = get_active_secure_paper(req, version)
-        if not paper:
-            continue
-        handoff = latest_handoff_for_paper_role(
-            paper, SecureExamPaperAccessGrant.ROLE_MODERATOR
-        )
-        if not handoff:
-            rows.append(
-                {
-                    "label": secure_document_label(version),
-                    "status_code": "none",
-                    "status_label": "No in-app handoff (assign moderator or re-upload)",
-                    "recipient_label": "",
-                }
-            )
-            continue
-        recipient_label = ""
-        if req.moderator_id:
-            recipient_label = getattr(
-                getattr(req.moderator, "staff_profile", None), "name", None
-            ) or req.moderator.get_username()
-        rows.append(
-            {
-                "label": secure_document_label(version),
-                "status_code": handoff.status.lower(),
-                "status_label": HANDOFF_STATUS_LABELS.get(handoff.status, handoff.status),
-                "recipient_label": recipient_label,
-            }
-        )
-    return rows
+    """Retired (EM-SEC-4D)."""
+    return []
 
 
 def build_recipient_handoff_cards(user: User, req: ExamModerationRequest) -> list[dict]:
-    from django.urls import reverse
-
-    pending = SecureExamPaperKeyHandoff.objects.filter(
-        moderation_request=req,
-        recipient=user,
-        status=SecureExamPaperKeyHandoff.STATUS_PENDING,
-    ).select_related("secure_exam_paper")
-    cards: list[dict] = []
-    for handoff in pending:
-        if not user_may_pickup_handoff(user, req, handoff):
-            continue
-        file_kind = file_kind_from_version(handoff.paper_version)
-        cards.append(
-            {
-                "handoff_id": handoff.pk,
-                "label": secure_document_label(handoff.paper_version),
-                "file_kind": file_kind,
-                "pickup_url": reverse(
-                    "exam_moderation_key_handoff_pickup",
-                    args=[req.pk, file_kind, handoff.pk],
-                ),
-                "unlock_url": reverse(
-                    "exam_moderation_exam_paper_unlock",
-                    args=[req.pk, file_kind],
-                ),
-            }
-        )
-    return cards
+    """Retired (EM-SEC-4D)."""
+    return []
 
 
 def handoff_audit_payload(handoff: SecureExamPaperKeyHandoff, req: ExamModerationRequest) -> dict:

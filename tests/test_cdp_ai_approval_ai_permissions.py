@@ -12,6 +12,7 @@ from apps.cdp_builder.models import CDPDocument
 from apps.cdp_builder.tasks import run_cdp_ai_review_job
 from apps.workflows.models import Task, WorkflowInstance
 from tests.cdp_ai_v3_fixtures import openai_json_side_effect_for_approval
+from tests.test_cdp_ai_approval_baseline_context import seed_cdp_ai_baseline_for_doc
 
 User = get_user_model()
 
@@ -67,6 +68,7 @@ class CDPApprovalAIAuthorizationTests(TestCase):
     @patch("apps.platform_ai.client.call_openai_chat_text")
     @patch("apps.cdp_builder.views.run_cdp_ai_review_job_task.delay")
     def test_assigned_pc_gets_202_and_worker_calls_openai(self, mock_delay, mock_text, mock_ai):
+        seed_cdp_ai_baseline_for_doc(self.doc, self.owner)
         mock_delay.return_value = MagicMock(id="perm-task-1")
         self.client.login(username="cdp_pc", password="pw-pc")
         r = self.client.get(self._ai_url())
@@ -91,6 +93,7 @@ class CDPApprovalAIAuthorizationTests(TestCase):
     @override_settings(OPENAI_API_KEY="sk-test", PLATFORM_AI_MODEL="gpt-4o-mini")
     @patch("apps.cdp_builder.views.run_cdp_ai_review_job_task.delay")
     def test_superuser_gets_202(self, mock_delay):
+        seed_cdp_ai_baseline_for_doc(self.doc, self.owner)
         mock_delay.return_value = MagicMock(id="perm-su")
         self.client.login(username="cdp_su", password="pw-su")
         r = self.client.get(self._ai_url())

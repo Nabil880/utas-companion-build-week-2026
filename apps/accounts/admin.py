@@ -4,7 +4,15 @@ from django.contrib import admin
 from django.utils.safestring import mark_safe
 
 from .forms import StaffProfileAdminForm
-from .models import Committee, CommitteeMembership, Role, UserRole, StaffProfile
+from .models import (
+    Committee,
+    CommitteeDefinition,
+    CommitteeMembership,
+    Role,
+    StaffProfile,
+    UserRole,
+    UserSavedSignature,
+)
 from .staff_org import staff_org_json_payload
 
 @admin.register(Role)
@@ -43,7 +51,7 @@ class StaffProfileAdmin(admin.ModelAdmin):
                 )
             },
         ),
-        ("Office", {"fields": ("office", "extension")}),
+        ("Office", {"fields": ("office", "extension", "mobile_number")}),
         ("DOCX signatures", {"fields": ("signature_image",)}),
         ("First login", {"fields": ("initial_code",)}),
     )
@@ -58,9 +66,26 @@ class StaffProfileAdmin(admin.ModelAdmin):
         return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
 
 
+@admin.register(CommitteeDefinition)
+class CommitteeDefinitionAdmin(admin.ModelAdmin):
+    list_display = ("key", "display_name", "definition_kind", "default_scope_level", "active", "sort_order")
+    list_filter = ("definition_kind", "default_scope_level", "active")
+    search_fields = ("key", "display_name")
+    ordering = ("sort_order", "display_name")
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Committee)
 class CommitteeAdmin(admin.ModelAdmin):
-    list_display = ("name", "scope_level", "branch", "unit", "department", "active")
+    list_display = ("name", "definition", "scope_level", "branch", "unit", "department", "active")
     list_filter = ("scope_level", "active", "branch", "department", "unit")
     search_fields = ("name", "branch", "unit", "department")
 
@@ -70,3 +95,15 @@ class CommitteeMembershipAdmin(admin.ModelAdmin):
     list_display = ("committee", "staff_profile", "role")
     list_filter = ("committee", "role")
     search_fields = ("committee__name", "staff_profile__name", "staff_profile__email")
+
+
+@admin.register(UserSavedSignature)
+class UserSavedSignatureAdmin(admin.ModelAdmin):
+    list_display = ("user", "source_type", "is_active", "created_at", "updated_at", "last_used_at")
+    list_filter = ("is_active", "source_type")
+    search_fields = ("user__username", "user__email")
+    raw_id_fields = ("user", "created_by", "updated_by")
+    readonly_fields = ("created_at", "updated_at", "last_used_at")
+
+    def has_add_permission(self, request):
+        return False

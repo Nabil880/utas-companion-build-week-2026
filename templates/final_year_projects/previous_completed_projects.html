@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        Browse completed FYP projects from previous semesters to support proposal review and avoid
+        repeating work already completed by previous groups.
+      </p>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+      {% if read_only %}
+      <p class="muted small">Read-only view for your role.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small" style="margin:0;">
+        Default scope: last {{ lookback }} FYP semesters (Spring and Fall only; Summer excluded).
+        {% if lookback_labels %}
+        Included terms: {{ lookback_labels|join:", " }}.
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Filters</h2></div>
+      <form method="get" style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: var(--space-md);">
+        <div>
+          <label class="small muted" for="id_academic_year">Academic year</label>
+          <input class="input" id="id_academic_year" type="text" name="academic_year" value="{{ filters.academic_year }}">
+        </div>
+        <div>
+          <label class="small muted" for="id_semester">Semester</label>
+          <input class="input" id="id_semester" type="text" name="semester" value="{{ filters.semester }}" placeholder="S1 or S2">
+        </div>
+        <div>
+          <label class="small muted" for="id_specialization">Specialization</label>
+          <input class="input" id="id_specialization" type="text" name="specialization" value="{{ filters.specialization }}">
+        </div>
+        <div>
+          <label class="small muted" for="id_level">Level</label>
+          <select class="input" id="id_level" name="level">
+            <option value="">All levels</option>
+            {% for value, label in level_choices %}
+              <option value="{{ value }}"{% if filters.level == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="small muted" for="id_supervisor">Supervisor</label>
+          <input class="input" id="id_supervisor" type="text" name="supervisor" value="{{ filters.supervisor }}">
+        </div>
+        <div>
+          <label class="small muted" for="id_keyword">Keyword</label>
+          <input class="input" id="id_keyword" type="text" name="keyword" value="{{ filters.keyword }}">
+        </div>
+        <div style="grid-column: 1 / -1; display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="submit" class="btn btn--small btn--primary">Apply filters</button>
+          <a class="btn btn--small" href="{% url 'final_year_projects:previous_completed_projects' %}">Reset</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card__head" style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+        <h2>Completed projects</h2>
+        <span class="muted small">{{ result_count }} result{{ result_count|pluralize }}</span>
+      </div>
+      {% if grouped_sections %}
+      {% for section in grouped_sections %}
+      <div style="margin-top: var(--space-lg);">
+        <h3 style="margin:0 0 0.5rem; font-size:1rem;">{{ section.specialization }}</h3>
+        {% for term in section.term_sections %}
+        <p class="muted small" style="margin:0 0 0.35rem;">{{ term.term_label }}</p>
+        <div style="overflow-x:auto; margin-bottom: var(--space-md);">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Level</th>
+                <th>Supervisor</th>
+                <th>Students</th>
+                <th>Cycle</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in term.rows %}
+              <tr>
+                <td>{{ row.title }}</td>
+                <td>{{ row.get_level_display }}</td>
+                <td>{{ row.supervisor_name|default:"—" }}</td>
+                <td>{{ row.student_count }}</td>
+                <td>{% if row.source_cycle %}{{ row.source_cycle.display_name }}{% else %}—{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      {% elif rows %}
+      <div style="overflow-x:auto; margin-top: var(--space-md);">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Specialization</th>
+              <th>Level</th>
+              <th>Semester</th>
+              <th>Supervisor</th>
+              <th>Students</th>
+              <th>Cycle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td>{{ row.title }}</td>
+              <td>{{ row.specialization }}</td>
+              <td>{{ row.get_level_display }}</td>
+              <td>{{ row.semester_label|default:row.semester }} · {{ row.academic_year }}</td>
+              <td>{{ row.supervisor_name|default:"—" }}</td>
+              <td>{{ row.student_count }}</td>
+              <td>{% if row.source_cycle %}{{ row.source_cycle.display_name }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted" style="margin-top: var(--space-md);">No completed projects match your scope and filters.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

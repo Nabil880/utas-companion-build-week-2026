@@ -13,6 +13,7 @@ from .models import (
 class OperationsTaskAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "target_branch",
         "scope_type",
         "target_department",
         "target_unit",
@@ -24,8 +25,8 @@ class OperationsTaskAdmin(admin.ModelAdmin):
         "created_by",
         "created_at",
     )
-    list_filter = ("scope_type", "priority", "status", "is_active")
-    search_fields = ("title", "description", "target_department", "target_unit")
+    list_filter = ("target_branch", "scope_type", "priority", "status", "is_active")
+    search_fields = ("title", "description", "target_branch", "target_department", "target_unit")
     raw_id_fields = ("created_by", "updated_by", "source_template")
     readonly_fields = ("created_at", "updated_at", "generation_metadata_json")
 
@@ -34,6 +35,7 @@ class OperationsTaskAdmin(admin.ModelAdmin):
 class OperationsTaskTemplateAdmin(admin.ModelAdmin):
     list_display = (
         "title",
+        "target_branch",
         "scope_type",
         "planning_anchor_type",
         "target_department",
@@ -43,8 +45,15 @@ class OperationsTaskTemplateAdmin(admin.ModelAdmin):
         "sort_order",
         "created_by",
     )
-    list_filter = ("scope_type", "priority", "is_active", "planning_anchor_type")
-    search_fields = ("title", "description", "target_department", "target_unit", "recommended_week_label")
+    list_filter = ("target_branch", "scope_type", "priority", "is_active", "planning_anchor_type")
+    search_fields = (
+        "title",
+        "description",
+        "target_branch",
+        "target_department",
+        "target_unit",
+        "recommended_week_label",
+    )
     raw_id_fields = ("created_by", "updated_by")
     readonly_fields = ("created_at", "updated_at")
 

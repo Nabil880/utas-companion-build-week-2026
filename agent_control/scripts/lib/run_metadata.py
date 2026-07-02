@@ -35,6 +35,11 @@ class RunInvocationMetadata:
     dry_run_tests: bool = False
     append_test_output: bool = False
     fail_fast: bool = False
+    collect_smoke: bool = False
+    smoke_preset: str = ""
+    smoke_role: str = ""
+    smoke_base_url: str = ""
+    dry_run_smoke: bool = False
 
 
 @dataclass
@@ -53,6 +58,12 @@ class RunMetadata:
     append_test_output: bool = False
     fail_fast: bool = False
     final_decision: str | None = None
+    collect_smoke: bool = False
+    smoke_preset: str = ""
+    smoke_role: str = ""
+    smoke_base_url: str = ""
+    dry_run_smoke: bool = False
+    smoke_exit_code: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -61,6 +72,8 @@ class RunMetadata:
 def build_run_metadata(
     invocation: RunInvocationMetadata,
     composite: CompositeReviewResult,
+    *,
+    smoke_exit_code: int | None = None,
 ) -> RunMetadata:
     return RunMetadata(
         run_id=invocation.run_id,
@@ -77,6 +90,12 @@ def build_run_metadata(
         append_test_output=invocation.append_test_output,
         fail_fast=invocation.fail_fast,
         final_decision=composite.final_decision.value,
+        collect_smoke=invocation.collect_smoke,
+        smoke_preset=invocation.smoke_preset,
+        smoke_role=invocation.smoke_role,
+        smoke_base_url=invocation.smoke_base_url,
+        dry_run_smoke=invocation.dry_run_smoke,
+        smoke_exit_code=smoke_exit_code,
     )
 
 

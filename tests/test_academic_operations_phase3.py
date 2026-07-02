@@ -9,6 +9,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.academic_operations import services
 
@@ -42,6 +43,8 @@ class AcademicOperationsPhase3Tests(TestCase):
             role=cls.role_lecturer,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
 
     def test_lecturer_sees_only_visible_department_or_unit_tasks(self):
@@ -50,18 +53,21 @@ class AcademicOperationsPhase3Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         t_unit = am.OperationsTask.objects.create(
             title="CE only",
             scope_type=am.OperationsTask.SCOPE_UNIT,
             target_unit=UNIT_CE,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         t_other = am.OperationsTask.objects.create(
             title="PSC",
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_PSC,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         vis = list(services.list_visible_tasks_for_user(self.lecturer).values_list("id", flat=True))
         self.assertIn(t_ok.id, vis)
@@ -139,6 +145,7 @@ class AcademicOperationsPhase3Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_EAT,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p3_lecturer", password="pw")
@@ -158,6 +165,7 @@ class AcademicOperationsPhase3Tests(TestCase):
             scope_type=am.OperationsTask.SCOPE_DEPARTMENT,
             target_department=DEPT_PSC,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p3_lecturer", password="pw")
@@ -171,6 +179,7 @@ class AcademicOperationsPhase3Tests(TestCase):
             target_department=DEPT_EAT,
             requires_acknowledgement=True,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p3_lecturer", password="pw")
@@ -193,6 +202,7 @@ class AcademicOperationsPhase3Tests(TestCase):
             target_department=DEPT_EAT,
             requires_acknowledgement=False,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         c = Client()
         c.login(username="p3_lecturer", password="pw")
@@ -218,6 +228,7 @@ class AcademicOperationsPhase3Tests(TestCase):
             target_department=DEPT_EAT,
             is_active=False,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         d = services.bucket_visible_tasks_for_user(
             self.lecturer, reference_date=date(2026, 1, 1)
@@ -234,6 +245,7 @@ class AcademicOperationsPhase3Tests(TestCase):
             target_department=DEPT_EAT,
             requires_acknowledgement=False,
             created_by=self.manager,
+            target_branch=UtasBranch.MUSCAT,
         )
         self.assertEqual(
             services.get_task_ack_state(self.lecturer, t),

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assessment summary</h2></div>
+      <p class="muted small" style="margin:0;">Status: <strong>{{ summary.status_label }}</strong></p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Students assessed: <strong>{{ summary.assessed_students }}</strong> / <strong>{{ summary.assigned_students }}</strong></p>
+      {% if summary.plan_pending_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ summary.plan_pending_note }}</p>
+      {% endif %}
+      {% if supervisor_assessment_excluded_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ supervisor_assessment_excluded_note }}</p>
+      {% endif %}
+      {% if assessment and assessment.comments %}
+      <p style="margin:0.75rem 0 0;"><strong>Comments</strong></p>
+      <p class="muted small" style="margin:0; white-space:pre-wrap;">{{ assessment.comments }}</p>
+      {% endif %}
+      {% if assessment and assessment.finalized_by %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Finalized by {{ assessment.finalized_by.get_full_name|default:assessment.finalized_by.username }}{% if assessment.finalized_at %} · {{ assessment.finalized_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+    </div>
+
+    {% if mark_rows %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Student marks</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th>
+            <th>Student Name</th>
+            <th>Task No. 1 / 8</th>
+            <th>Task No. 2 / 8</th>
+            <th>Task No. 3 / 8</th>
+            <th>Task No. 4 / 8</th>
+            <th>Final Report / 8</th>
+            <th>Total / 40</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in mark_rows %}
+          <tr>
+            <td>{{ row.student_id_snapshot }}</td>
+            <td>{{ row.student_name_snapshot }}</td>
+            <td>{% if row.task_1_mark is not None %}{{ row.task_1_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{% if row.task_2_mark is not None %}{{ row.task_2_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{% if row.task_3_mark is not None %}{{ row.task_3_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{% if row.task_4_mark is not None %}{{ row.task_4_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{% if row.final_report_mark is not None %}{{ row.final_report_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{{ row.total_mark }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small">No supervisor assessment marks recorded yet.</p>
+      {% if can_enter %}
+      <p style="margin:0.75rem 0 0;"><a class="btn btn--primary" href="{{ edit_url }}">Enter supervisor assessment marks</a></p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if can_edit %}
+    <div class="card">
+      <a class="btn" href="{{ edit_url }}">Edit draft assessment</a>
+    </div>
+    {% endif %}
+
+    {% if can_export_supervisor_mark_list %}
+    <div class="card">
+      <a class="btn" href="{{ supervisor_mark_list_export_url }}">Download Supervisor Mark List</a>
+    </div>
+    {% elif show_supervisor_mark_list_pending_note %}
+    <p class="muted small" style="margin:0;">Supervisor Mark List will be available after supervisor assessment is finalized.</p>
+    {% endif %}
+  </div>
+{% endblock %}

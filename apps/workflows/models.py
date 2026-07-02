@@ -9,6 +9,7 @@ class WorkflowInstance(models.Model):
         ("FINAL_RESULTS", "Course Grade Analysis"),
         ("FYP_TEMPLATE", "Final Year Projects"),
         ("ADVISORY_AUDIT", "Advisory Audit"),
+        ("EJADA", "Ejada"),
     ]
     STATUSES = [
         ("DRAFT", "Draft"),
@@ -68,4 +69,9 @@ class AuditLog(models.Model):
     entity_id = models.CharField(max_length=64)
     before = models.JSONField(null=True, blank=True)
     after = models.JSONField(null=True, blank=True)
+    scope_branch = models.CharField(max_length=32, blank=True, default="", db_index=True)
+    scope_unit = models.CharField(max_length=255, blank=True, default="")
+    scope_department = models.CharField(max_length=255, blank=True, default="")
+    scope_course_code = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    scope_specialization = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)

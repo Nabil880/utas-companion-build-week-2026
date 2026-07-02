@@ -41,7 +41,7 @@ def build_pc_review_banner_context(req: ExamModerationRequest) -> dict:
         "pc_review_banner_show": True,
         "pc_review_banner_message": (
             "The moderator has sent this moderation package for your review. "
-            "Use the document access keys below to open submission files, then complete "
-            "Step 4 (ToS) and Step 5 before final approval."
+            "Use the shared package access key from the lecturer to unlock submission files, "
+            "then complete Step 4 (ToS) and Step 5 before final approval."
         ),
     }

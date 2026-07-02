@@ -41,7 +41,7 @@
                   {% endif %}
                 </div>
                 <div class="muted small">
-                  Submitted by {{ req.created_by.get_full_name|default:req.created_by.username }}{% if req.semester or req.academic_year %} · {{ req.semester }} · {{ req.academic_year }}{% endif %} · {{ req.template_used_for }} · {{ req.updated_at|date:"d M Y, g:i A" }}
+                  Submitted by {{ req.created_by.get_full_name|default:req.created_by.username }}{% if req.branch %} · {{ req.branch_display }}{% endif %}{% if req.semester or req.academic_year %} · {{ req.semester }} · {{ req.academic_year }}{% endif %} · {{ req.template_used_for }} · {{ req.updated_at|date:"d M Y, g:i A" }}
                 </div>
               </div>
               <div style="display:flex; align-items:center; gap: 0.5rem; flex-wrap: wrap;">

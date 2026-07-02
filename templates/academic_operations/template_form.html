@@ -9,6 +9,9 @@
       <p class="muted">Offsets (days) apply from the <strong>base date</strong> when you run batch generation. Leave blank to set dates later on each generated task only if you supply them manually (batch uses offsets only when set).</p>
       <form method="post" class="form" action="">
         {% csrf_token %}
+        {% if form.creator_branch_hint %}
+          <p class="muted small" style="margin-bottom:1rem;">Branch: <strong>{{ form.creator_branch_hint }}</strong> (from your staff profile)</p>
+        {% endif %}
         {% if form.non_field_errors %}
           <ul class="form__errors">
             {% for err in form.non_field_errors %}

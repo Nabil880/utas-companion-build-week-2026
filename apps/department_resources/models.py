@@ -6,6 +6,8 @@ from datetime import datetime
 from django.conf import settings
 from django.db import models
 
+from apps.accounts.utas_branches import UtasBranch
+
 
 def department_resource_upload_to(_instance, filename: str) -> str:
     now = datetime.now()
@@ -16,6 +18,13 @@ def department_resource_upload_to(_instance, filename: str) -> str:
 class DepartmentResourceSection(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
+    branch = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        db_index=True,
+    )
     sort_order = models.IntegerField(default=0)
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(

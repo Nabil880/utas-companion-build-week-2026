@@ -17,7 +17,8 @@
               <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Semester</th>
               <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Course</th>
               <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Title</th>
-              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Lecturer</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Course coordinator</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Course lecturer(s)</th>
               <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">A %</th>
               <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">A justification</th>
               <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Fail %</th>
@@ -36,6 +37,7 @@
                     <a href="{% url 'final_results_offering_detail' o.pk %}">{{ o.course.code }}</a>
                   </td>
                   <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ o.course.title }}</td>
+                  <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.coordinator_display }}</td>
                   <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.lecturer_display }}</td>
                   <td style="padding:0.35rem; border-bottom:1px solid var(--border);">
                     {% if m.evaluated %}{{ m.high_a_percentage_display }}{% else %}—{% endif %}

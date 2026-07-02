@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+    </div>
+
+    <div class="card">
+      <form method="post" action="{{ form_action }}" class="form">
+        {% csrf_token %}
+        {% for field in form %}
+        <div>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="form__error">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+
+        {% if attendance_rows %}
+        <div style="margin-top: var(--space-lg);">
+          <h3 style="margin:0 0 0.75rem;">Student attendance</h3>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Student name</th>
+                <th>Attendance</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in attendance_rows %}
+              <tr>
+                <td>{{ row.proposal_student.student_id }}</td>
+                <td>{{ row.proposal_student.student_name }}</td>
+                <td>
+                  {% if can_edit_attendance %}
+                  <select name="attendance_status_{{ row.proposal_student_id }}">
+                    {% for value, label in attendance_status_choices %}
+                    <option value="{{ value }}"{% if row.attendance_status == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                  {% else %}
+                  {% for value, label in attendance_status_choices %}{% if row.attendance_status == value %}{{ label }}{% endif %}{% endfor %}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if can_edit_attendance %}
+                  <input type="text" name="attendance_notes_{{ row.proposal_student_id }}" value="{{ row.notes }}" maxlength="500" />
+                  {% else %}
+                  {{ row.notes|default:"—" }}
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn--primary">{{ submit_label }}</button>
+        {% if entry %}
+        <a class="btn" href="{{ detail_url|default:workspace_url }}">Cancel</a>
+        {% else %}
+        <a class="btn" href="{{ workspace_url }}">Cancel</a>
+        {% endif %}
+      </form>
+      {% if can_finalize and entry %}
+      <form method="post" action="{{ detail_url }}" style="margin-top: var(--space-md);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="finalize" />
+        <p class="muted small">Finalize this entry when the supervisor record is complete.</p>
+        <button type="submit" class="btn">Finalize entry</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

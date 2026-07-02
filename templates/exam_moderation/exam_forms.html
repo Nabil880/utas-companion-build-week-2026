@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Exam forms export · {{ request_obj.course_code }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Exam forms export</h1>
+      <p class="muted">{{ request_obj.course_code }} — {{ request_obj.course_title }} · {{ request_obj.semester }} · {{ request_obj.academic_year }}</p>
+      <p class="muted small">Generate the exam envelope cover, student attendance/signature list, and door list after uploading the Class Absent List PDF.</p>
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--ghost" href="{% url 'exam_moderation_edit' request_obj.pk %}">Back to moderation package</a>
+      </p>
+    </div>
+
+    {% if not templates_available %}
+      <div class="card" style="border-color:#c96a6a; margin-bottom:var(--space-lg);">
+        <p style="margin:0;">Exam form templates are not installed on this server. Ask an administrator to add the template pack under <code>media/exam_moderation_templates/exam forms/</code>.</p>
+      </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom:var(--space-lg);">
+      <h2 style="margin-top:0;">Progress</h2>
+      <ol class="muted small" style="margin:0; padding-left:1.25rem;">
+        <li{% if step_upload_done %} style="color:var(--text);"{% endif %}>Upload Class Absent List PDF</li>
+        <li{% if step_attendance_done %} style="color:var(--text);"{% endif %}>Review and confirm student list</li>
+        <li>Enter exam details and download forms</li>
+      </ol>
+    </div>
+
+    <div class="card" style="margin-bottom:var(--space-lg);">
+      <h2 style="margin-top:0;">Step 1 — Upload Class Absent List PDF</h2>
+      <p class="muted small">Upload the Class Absent List PDF for this exam. The system will extract student numbers, student names, and sections so you can review the student list before generating the exam forms.</p>
+      {% if summary.row_count %}
+        <p class="muted small" style="margin-top:0.75rem;">Students found: {{ summary.row_count }}{% if summary.course_code %} · PDF course {{ summary.course_code }}{% endif %}.</p>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data" class="form" style="margin-top:var(--space);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="upload_pdf">
+        <div class="form__group">
+          <label for="id_pdf_file">Class Absent List PDF</label>
+          <input type="file" name="pdf_file" id="id_pdf_file" accept="application/pdf,.pdf" class="form__input" required>
+        </div>
+        <button type="submit" class="btn btn--primary" {% if not templates_available %}disabled{% endif %}>Upload and extract students</button>
+      </form>
+    </div>
+
+    {% if step_upload_done and students %}
+      <div class="card" style="margin-bottom:var(--space-lg); overflow-x:auto;">
+        <h2 style="margin-top:0;">Step 2 — Review extracted students</h2>
+        <p class="muted small">Review the extracted students below, then confirm the student list.</p>
+        <form method="post" class="form" style="margin-top:var(--space);">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="confirm_attendance">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+            <thead>
+              <tr>
+                <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Sec.</th>
+                <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Student ID</th>
+                <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Name</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in students %}
+                <tr>
+                  <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.section_number|default:"—" }}</td>
+                  <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.student_number }}</td>
+                  <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.student_name }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p style="margin-top:var(--space);">
+            <button type="submit" class="btn btn--primary">Confirm student list</button>
+          </p>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if step_attendance_done %}
+      <script type="application/json" id="em-invigilator-choices">{{ invigilator_staff_choices_json|safe }}</script>
+      <div class="card">
+        <h2 style="margin-top:0;">Step 3 — Exam details and download</h2>
+        <p class="muted small">Review autofilled values, enter hall/time/duration and any contacts, then download a ZIP containing all three exam forms{% if total_student_count > 30 %} (attendance and door lists split into pages of 30){% endif %}.</p>
+        <p class="muted small" style="margin-top:0.5rem;">Confirmed students: <strong>{{ confirmed_student_count }}</strong>.</p>
+        <form method="post" class="form" style="margin-top:var(--space); display:grid; gap:var(--space); grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="download">
+          {% for field in manual_form %}
+            {% if field.name != "invigilator_1_staff_id" and field.name != "invigilator_2_staff_id" %}
+              <div class="form__group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                {{ field }}
+                {% if field.errors %}
+                  <div class="muted small" style="color:#c96a6a;">{{ field.errors|join:", " }}</div>
+                {% endif %}
+                {% if field.name == "clinic_phone" or field.name == "college_emergency_phone" %}
+                  <p class="muted small" style="margin-top:0.25rem;">Leave blank to use the active exam contact setting, if available.</p>
+                {% endif %}
+              </div>
+            {% endif %}
+          {% endfor %}
+
+          <div
+            class="form__searchable-select"
+            x-data="{
+              items: [],
+              query: '',
+              selected: '{{ invigilator_initial_1.id|escapejs }}',
+              selectedLabel: '{{ invigilator_initial_1.label|escapejs }}',
+              open: false,
+              get filtered() {
+                const q = this.query.toLowerCase().trim();
+                if (!q) return this.items;
+                return this.items.filter(item => item.label.toLowerCase().includes(q));
+              }
+            }"
+            x-init="items = JSON.parse(document.getElementById('em-invigilator-choices').textContent)"
+            @click.outside="open = false"
+          >
+            <label for="em-invigilator-1-search">First invigilator</label>
+            <input type="hidden" name="invigilator_1_staff_id" :value="selected" />
+            <input
+              id="em-invigilator-1-search"
+              type="text"
+              class="form__input"
+              autocomplete="off"
+              placeholder="Search by name…"
+              :value="selected ? selectedLabel : query"
+              @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+              @focus="open = true"
+            />
+            <ul
+              class="form__searchable-list"
+              x-show="open"
+              x-transition
+              x-cloak
+              style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+            >
+              <template x-for="item in filtered" :key="item.id">
+                <li>
+                  <button
+                    type="button"
+                    class="form__searchable-option"
+                    @click="selected = String(item.id); selectedLabel = item.label; query = ''; open = false"
+                    x-text="item.label"
+                  ></button>
+                </li>
+              </template>
+              <template x-if="filtered.length === 0">
+                <li class="form__searchable-empty" x-text="query ? 'No matching staff member' : 'Type to search'"></li>
+              </template>
+            </ul>
+            {% if manual_form.invigilator_1_staff_id.errors %}
+              <div class="muted small" style="color:#c96a6a;">{{ manual_form.invigilator_1_staff_id.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div
+            class="form__searchable-select"
+            x-data="{
+              items: [],
+              query: '',
+              selected: '{{ invigilator_initial_2.id|escapejs }}',
+              selectedLabel: '{{ invigilator_initial_2.label|escapejs }}',
+              open: false,
+              get filtered() {
+                const q = this.query.toLowerCase().trim();
+                if (!q) return this.items;
+                return this.items.filter(item => item.label.toLowerCase().includes(q));
+              }
+            }"
+            x-init="items = JSON.parse(document.getElementById('em-invigilator-choices').textContent)"
+            @click.outside="open = false"
+          >
+            <label for="em-invigilator-2-search">Second invigilator</label>
+            <input type="hidden" name="invigilator_2_staff_id" :value="selected" />
+            <input
+              id="em-invigilator-2-search"
+              type="text"
+              class="form__input"
+              autocomplete="off"
+              placeholder="Search by name…"
+              :value="selected ? selectedLabel : query"
+              @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+              @focus="open = true"
+            />
+            <ul
+              class="form__searchable-list"
+              x-show="open"
+              x-transition
+              x-cloak
+              style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+            >
+              <template x-for="item in filtered" :key="item.id">
+                <li>
+                  <button
+                    type="button"
+                    class="form__searchable-option"
+                    @click="selected = String(item.id); selectedLabel = item.label; query = ''; open = false"
+                    x-text="item.label"
+                  ></button>
+                </li>
+              </template>
+              <template x-if="filtered.length === 0">
+                <li class="form__searchable-empty" x-text="query ? 'No matching staff member' : 'Type to search'"></li>
+              </template>
+            </ul>
+            {% if manual_form.invigilator_2_staff_id.errors %}
+              <div class="muted small" style="color:#c96a6a;">{{ manual_form.invigilator_2_staff_id.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div style="grid-column:1 / -1; margin-top:var(--space);">
+            <button type="submit" class="btn btn--primary" {% if not templates_available %}disabled{% endif %}>Download exam forms (ZIP)</button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

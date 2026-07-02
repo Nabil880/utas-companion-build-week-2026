@@ -10,6 +10,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from apps.accounts.models import Role, StaffProfile
+from apps.accounts.utas_branches import UtasBranch
 from apps.academic_operations import models as am
 from apps.catalog.models import AcademicTermSequence
 
@@ -36,6 +37,8 @@ class TemplateBatchFeedbackTests(TestCase):
             role=cls.r_ops_d,
             department=DEPT_EAT,
             unit=UNIT_CE,
+            # Branch required after BS-3 Academic Operations branch scoping.
+            branch=UtasBranch.MUSCAT,
         )
         cls.term = AcademicTermSequence.objects.create(
             term_label="FB Term",
@@ -62,6 +65,7 @@ class TemplateBatchFeedbackTests(TestCase):
             sort_order=1,
             created_by=cls.coord,
             updated_by=cls.coord,
+            target_branch=UtasBranch.MUSCAT,
         )
         cls.tmpl2 = am.OperationsTaskTemplate.objects.create(
             title="Tpl B",
@@ -80,6 +84,7 @@ class TemplateBatchFeedbackTests(TestCase):
             sort_order=2,
             created_by=cls.coord,
             updated_by=cls.coord,
+            target_branch=UtasBranch.MUSCAT,
         )
 
     def _post_payload(self, template_ids):

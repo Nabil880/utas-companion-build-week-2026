@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Exam contact settings · Exams & Invigilation Duties{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Exam contact settings</h1>
+      <p class="muted">Maintain clinic, emergency, and exam office contact numbers for exam forms in your branch and unit.</p>
+      <p class="muted">
+        <a href="{% url 'exams_invigilation:home' %}">Module home</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; justify-content:space-between;">
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+          <span class="muted small">Filter:</span>
+          <a class="btn{% if not status_filter %} btn--primary{% endif %}" href="{% url 'exams_invigilation:exam_contact_settings_list' %}">All</a>
+          <a class="btn{% if status_filter == 'active' %} btn--primary{% endif %}" href="{% url 'exams_invigilation:exam_contact_settings_list' %}?status=active">Active</a>
+          <a class="btn{% if status_filter == 'archived' %} btn--primary{% endif %}" href="{% url 'exams_invigilation:exam_contact_settings_list' %}?status=archived">Archived</a>
+        </div>
+        {% if can_add %}
+        <a class="btn btn--primary" href="{% url 'exams_invigilation:exam_contact_settings_create' %}">Add contact setting</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      {% if contact_settings %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Branch</th>
+              <th>Unit</th>
+              <th>Department</th>
+              <th>Contact type</th>
+              <th>Display label</th>
+              <th>Phone number</th>
+              <th>Alternate phone</th>
+              <th>Status</th>
+              <th>Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for setting in contact_settings %}
+            <tr>
+              <td>{{ setting.get_branch_display }}</td>
+              <td>{{ setting.unit }}</td>
+              <td>{{ setting.department|default:"—" }}</td>
+              <td>{{ setting.get_contact_type_display }}</td>
+              <td>{{ setting.display_label }}</td>
+              <td>{{ setting.phone_number }}</td>
+              <td>{{ setting.alternate_phone_number|default:"—" }}</td>
+              <td>
+                <span class="badge {% if setting.is_active %}badge--approved{% else %}badge--draft{% endif %}">
+                  {% if setting.is_active %}Active{% else %}Archived{% endif %}
+                </span>
+              </td>
+              <td class="small">{{ setting.updated_at|date:"d M Y H:i" }}</td>
+              <td>
+                <a class="btn" href="{% url 'exams_invigilation:exam_contact_settings_edit' setting.pk %}">Edit</a>
+                {% if setting.is_active %}
+                <form method="post" action="{% url 'exams_invigilation:exam_contact_settings_archive' setting.pk %}" style="display:inline; margin-left:0.25rem;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn">Archive</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted">No exam contact settings found{% if status_filter %} with status “{{ status_filter }}”{% endif %}.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

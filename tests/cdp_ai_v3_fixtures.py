@@ -173,6 +173,79 @@ def approver_review_v3_ok() -> dict:
     return validate_approver_review_v3(d)
 
 
+def followup_review_ok(*, improvement_percent: int = 80) -> dict:
+    from apps.cdp_builder.ai_review_followup_schema import validate_followup_review_v1
+
+    d = {
+        "schema_version": "cdp_ai_followup_review_v1",
+        "review_summary": "Several previous concerns appear to have been addressed.",
+        "improvement_percent": improvement_percent,
+        "suggestions_addressed": [
+            {
+                "area": "theory_weekly_plan",
+                "original_issue": "Week 2 CLO claim is thin.",
+                "status": "addressed",
+                "evidence": "Week 2 now names a formative quiz.",
+                "notes": "",
+            }
+        ],
+        "remaining_suggestions": [
+            {
+                "area": "assessment_plan",
+                "issue": "Midterm CLO mapping still vague.",
+                "suggested_fix": "Name assessed CLOs explicitly.",
+            }
+        ],
+        "strengths": ["Assessment alignment is stronger."],
+        "guidance": "Tighten midterm CLO mapping before submission.",
+    }
+    return validate_followup_review_v1(d)
+
+
+def followup_review_no_lab_ok() -> dict:
+    """Follow-up result for no-lab courses: practical items marked not applicable."""
+    from apps.cdp_builder.ai_review_followup_schema import validate_followup_review_v1
+
+    d = {
+        "schema_version": "cdp_ai_followup_review_v1",
+        "review_summary": "Earlier practical concerns no longer apply for this course type.",
+        "improvement_percent": 90,
+        "suggestions_addressed": [
+            {
+                "area": "practical_weekly_plan",
+                "original_issue": "Practical weekly distribution was missing.",
+                "status": "no_longer_applicable",
+                "evidence": "This course type has no lab/practical component.",
+                "notes": "",
+            }
+        ],
+        "remaining_suggestions": [
+            {
+                "area": "assessment_plan",
+                "issue": "Midterm CLO mapping still vague.",
+                "suggested_fix": "Name assessed CLOs explicitly.",
+            }
+        ],
+        "strengths": ["Theory weekly plan is clearer."],
+        "guidance": "Tighten midterm CLO mapping before submission.",
+    }
+    return validate_followup_review_v1(d)
+
+
+def openai_json_side_effect_for_followup_no_lab():
+    def _side_effect(messages, **kwargs):
+        return followup_review_no_lab_ok(), "gpt-test-followup-nolab"
+
+    return _side_effect
+
+
+def openai_json_side_effect_for_followup(*, improvement_percent: int = 80):
+    def _side_effect(messages, **kwargs):
+        return followup_review_ok(improvement_percent=improvement_percent), "gpt-test-followup"
+
+    return _side_effect
+
+
 def openai_json_side_effect_for_owner(*, theory_rows: int | None = None, practical_rows: int | None = None):
     """Return call_openai_chat_json side_effect for OWNER_REVIEW (5 calls)."""
 

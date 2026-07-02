@@ -1,0 +1,87 @@
+{% extends "final_year_projects/external_final_base.html" %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Final presentation / poster marks</h1>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }}</p>
+      <p class="muted small" style="margin:0;">Assessor: {{ assessor_name }} · {{ schedule_label }}</p>
+    </div>
+
+    {% if not marks_enabled and not read_only %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <p class="muted small" style="margin:0;">{{ date_gate_message }}</p>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% if mark_rows %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th><th>Student Name</th>
+              <th>Technical Skills / 8</th><th>Questions &amp; Answers / 10</th>
+              <th>Communication Skills / 3</th><th>Time Management / 1</th>
+              <th>Objective Achievement / 3</th><th>Poster / 5</th><th>Total / 30</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in mark_rows %}
+            <tr>
+              <td>{{ row.student_id_snapshot }}</td><td>{{ row.student_name_snapshot }}</td>
+              {% if read_only or not marks_enabled %}
+              <td>{% if row.technical_skills_mark is not None %}{{ row.technical_skills_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% if row.questions_answers_mark is not None %}{{ row.questions_answers_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% if row.communication_skills_mark is not None %}{{ row.communication_skills_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% if row.time_management_mark is not None %}{{ row.time_management_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% if row.objective_achievement_mark is not None %}{{ row.objective_achievement_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{% if row.poster_mark is not None %}{{ row.poster_mark }}{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>{{ row.total_mark }}</td>
+              {% else %}
+              <td><input class="form__input" type="number" step="0.01" min="0" max="8" name="student_{{ row.proposal_student_id }}_technical_skills_mark" value="{{ row.technical_skills_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="10" name="student_{{ row.proposal_student_id }}_questions_answers_mark" value="{{ row.questions_answers_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="3" name="student_{{ row.proposal_student_id }}_communication_skills_mark" value="{{ row.communication_skills_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="1" name="student_{{ row.proposal_student_id }}_time_management_mark" value="{{ row.time_management_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="3" name="student_{{ row.proposal_student_id }}_objective_achievement_mark" value="{{ row.objective_achievement_mark|default_if_none:'' }}" /></td>
+              <td><input class="form__input" type="number" step="0.01" min="0" max="5" name="student_{{ row.proposal_student_id }}_poster_mark" value="{{ row.poster_mark|default_if_none:'' }}" /></td>
+              <td>{{ row.total_mark }}</td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+
+        <div style="margin-top: var(--space-md);">
+          <label for="panel_comments">Panel comments</label>
+          {% if read_only or not marks_enabled %}
+          <p class="muted small" style="white-space:pre-wrap;">{{ submission.panel_comments|default:"—" }}</p>
+          {% else %}
+          <textarea class="form__input" id="panel_comments" name="panel_comments" rows="3">{{ submission.panel_comments }}</textarea>
+          {% endif %}
+        </div>
+
+        {% if read_only %}
+        {% if submission.signature_name %}
+        <p class="muted small" style="margin-top: var(--space-md);">Signed by <strong>{{ submission.signature_name }}</strong>{% if submission.signed_at %} · {{ submission.signed_at|date:"Y-m-d H:i" }}{% endif %}</p>
+        {% endif %}
+        {% elif marks_enabled %}
+        <div style="margin-top: var(--space-md);">
+          <label for="signature_name">Signature / typed attestation</label>
+          <input class="form__input" id="signature_name" name="signature_name" value="{{ submission.signature_name }}" />
+        </div>
+        <div style="margin-top: var(--space-md);">
+          <label><input type="checkbox" name="signature_confirm" value="1" /> I confirm these marks and comments are accurate.</label>
+        </div>
+        <div style="margin-top: var(--space-md);">
+          <button type="submit" name="action" value="save_draft" class="btn btn--primary">Save draft</button>
+          {% if can_submit %}
+          <button type="submit" name="action" value="submit" class="btn">Sign and submit</button>
+          {% endif %}
+        </div>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+{% endblock %}

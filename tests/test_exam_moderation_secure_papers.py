@@ -1,4 +1,4 @@
-"""EM-SEC-1: secure exam paper encryption, grants, unlock, and audit."""
+"""EM-SEC-1 / EM-SEC-4B: secure exam paper encryption and package secret."""
 
 import json
 
@@ -14,18 +14,22 @@ from apps.exam_moderation.models import (
     SecureExamPaperAccessGrant,
 )
 from apps.exam_moderation.paper_access import (
+    create_access_grant,
     get_active_secure_paper,
     revoke_access_grants_for_request,
     store_encrypted_exam_paper_upload,
 )
+from apps.exam_moderation.package_secret import generate_package_secret, rotate_package_secret
 from apps.exam_moderation.secure_papers import (
     SecurePaperAccessError,
     decrypt_exam_file_with_access_key,
     encrypt_exam_file,
     fingerprint_access_key,
     generate_access_secret,
+    storage_unwrap_dek,
     verify_access_key,
 )
+from apps.exam_moderation.view_helpers_secure import SESSION_PACKAGE_UNLOCK
 from apps.workflows.models import AuditLog
 
 User = get_user_model()
@@ -129,55 +133,45 @@ class SecureExamPaperIntegrationTests(TestCase):
             status="DRAFT",
         )
 
-    def test_key_answers_upload_creates_encrypted_paper_and_grant(self):
-        paper, key = store_encrypted_exam_paper_upload(
+    def _upload(self, version=1, body=PDF):
+        return store_encrypted_exam_paper_upload(
             self.req,
-            version=SecureExamPaper.VERSION_KEY_ANSWERS,
-            plain_bytes=PDF,
-            original_filename="marking.pdf",
+            version=version,
+            plain_bytes=body,
+            original_filename="exam.pdf",
             content_type="application/pdf",
             uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
         )
+
+    def test_key_answers_upload_creates_encrypted_paper(self):
+        paper = self._upload(version=SecureExamPaper.VERSION_KEY_ANSWERS)
         self.assertEqual(paper.version, SecureExamPaper.VERSION_KEY_ANSWERS)
-        self.assertTrue(key)
         from apps.exam_moderation.paper_access import has_key_answers
 
         self.assertTrue(has_key_answers(self.req))
+        self.assertFalse(SecureExamPaperAccessGrant.objects.filter(secure_paper=paper).exists())
 
-    def test_upload_creates_encrypted_paper_and_grant(self):
-        paper, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+    def test_upload_creates_encrypted_paper_without_grant(self):
+        paper = self._upload()
         self.assertTrue(paper.encrypted_file.name)
-        grant = SecureExamPaperAccessGrant.objects.get(
-            secure_paper=paper, role=SecureExamPaperAccessGrant.ROLE_MODERATOR
-        )
-        self.assertEqual(grant.status, "ACTIVE")
-        self.assertTrue(grant.key_fingerprint)
-        self.assertNotIn(key, grant.key_fingerprint)
+        self.assertFalse(SecureExamPaperAccessGrant.objects.filter(secure_paper=paper).exists())
         self.assertTrue(get_active_secure_paper(self.req, 1))
 
     def test_new_grant_after_revoke(self):
-        paper, key1 = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
+        paper = self._upload()
+        dek = storage_unwrap_dek(
+            bytes(paper.storage_wrap_nonce),
+            bytes(paper.storage_wrapped_dek),
+            paper.pk,
         )
-        grant1 = SecureExamPaperAccessGrant.objects.filter(secure_paper=paper).first()
+        grant1, key1 = create_access_grant(
+            paper,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            recipient=self.moderator,
+            created_by=self.owner,
+            dek=dek,
+            create_handoff=False,
+        )
         revoke_access_grants_for_request(
             self.req,
             revoked_by=self.moderator,
@@ -185,15 +179,19 @@ class SecureExamPaperIntegrationTests(TestCase):
         )
         grant1.refresh_from_db()
         self.assertEqual(grant1.status, "REVOKED")
-        paper2, key2 = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF + b"v2",
-            original_filename="exam2.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
+        paper2 = self._upload(body=PDF + b"v2")
+        dek2 = storage_unwrap_dek(
+            bytes(paper2.storage_wrap_nonce),
+            bytes(paper2.storage_wrapped_dek),
+            paper2.pk,
+        )
+        _grant2, key2 = create_access_grant(
+            paper2,
+            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
+            recipient=self.moderator,
+            created_by=self.owner,
+            dek=dek2,
+            create_handoff=False,
         )
         self.assertNotEqual(key1, key2)
         self.assertNotEqual(paper.pk, paper2.pk)
@@ -206,24 +204,13 @@ class SecureExamPaperIntegrationTests(TestCase):
             )
 
     def test_moderator_unlock_view_flow(self):
-        _paper, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.req.status = "MODERATOR_ASSIGNED"
         self.req.save(update_fields=["status"])
 
         self.client.login(username="sec_em_mod", password="sec-pass")
-        unlock_url = reverse(
-            "exam_moderation_exam_paper_unlock",
-            args=[self.req.pk, "exam_paper_v1"],
-        )
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
         bad = self.client.post(unlock_url, {"access_key": "not-the-key"})
         self.assertEqual(bad.status_code, 200)
         self.assertContains(bad, "Access denied")
@@ -238,38 +225,17 @@ class SecureExamPaperIntegrationTests(TestCase):
         self.assertIn(b"%PDF", view_resp.content)
 
     def test_unassigned_user_forbidden_even_with_key(self):
-        paper, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.req.status = "MODERATOR_ASSIGNED"
         self.req.save(update_fields=["status"])
-        grant = SecureExamPaperAccessGrant.objects.get(secure_paper=paper)
         self.client.login(username="sec_em_other", password="sec-pass")
-        unlock_url = reverse(
-            "exam_moderation_exam_paper_unlock",
-            args=[self.req.pk, "exam_paper_v1"],
-        )
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
         resp = self.client.post(unlock_url, {"access_key": key})
         self.assertEqual(resp.status_code, 403)
 
     def test_audit_events_never_contain_key_or_content(self):
-        store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload()
         AuditLog.objects.create(
             actor=self.owner,
             action="EXAM_PAPER_ENCRYPTED_UPLOADED",
@@ -288,91 +254,21 @@ class SecureExamPaperIntegrationTests(TestCase):
             self.assertNotIn("%PDF", blob)
             self.assertNotIn("access_key", blob.lower())
 
-    def test_upload_stashes_one_time_key_in_session(self):
-        from apps.exam_moderation.view_helpers_secure import (
-            SESSION_ONE_TIME_KEYS,
-            stash_one_time_access_key,
-        )
-
-        session = self.client.session
-        paper, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
-        stash_one_time_access_key(
-            session,
-            paper_id=paper.pk,
-            version=1,
-            filename="exam.pdf",
-            role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            access_key=key,
-        )
-        keys = session.get(SESSION_ONE_TIME_KEYS) or []
-        self.assertEqual(len(keys), 1)
-        self.assertIn("access_key", keys[0])
-        self.assertNotIn(
-            keys[0]["access_key"],
-            SecureExamPaperAccessGrant.objects.values_list("key_fingerprint", flat=True),
-        )
-
-    def test_pc_review_issues_separate_keys_from_moderator(self):
-        from apps.exam_moderation.models import SecureExamPaperKeyHandoff
-        from apps.exam_moderation.secure_papers import unseal_access_key_from_handoff
-
-        store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
-        mod_grant = SecureExamPaperAccessGrant.objects.get(
-            role=SecureExamPaperAccessGrant.ROLE_MODERATOR
-        )
+    def test_pc_and_moderator_share_package_key(self):
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.req.status = "SUBMITTED_TO_PROGRAM_COORDINATOR"
         self.req.save(update_fields=["status"])
 
         self.client.login(username="sec_em_pc", password="sec-pass")
-        review_url = reverse("exam_moderation_review", args=[self.req.pk])
-        self.assertEqual(self.client.get(review_url).status_code, 200)
-        pc_handoff = SecureExamPaperKeyHandoff.objects.get(
-            role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,
-            status=SecureExamPaperKeyHandoff.STATUS_PENDING,
-        )
-        pc_grant = SecureExamPaperAccessGrant.objects.get(
-            role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR, status="ACTIVE"
-        )
-        pc_key = unseal_access_key_from_handoff(
-            bytes(pc_handoff.sealed_nonce),
-            bytes(pc_handoff.sealed_key_blob),
-            pc_handoff.pk,
-        )
-        pickup_url = reverse(
-            "exam_moderation_key_handoff_pickup",
-            args=[self.req.pk, "exam_paper_v1", pc_handoff.pk],
-        )
-        pickup_resp = self.client.post(pickup_url)
-        self.assertEqual(pickup_resp.status_code, 200)
-        self.assertContains(pickup_resp, "Go to unlock page")
-        unlock_url = reverse(
-            "exam_moderation_exam_paper_unlock",
-            args=[self.req.pk, "exam_paper_v1"],
-        )
-        bad_mod = self.client.post(unlock_url, {"access_key": "wrong"})
-        self.assertEqual(bad_mod.status_code, 200)
-        self.assertContains(bad_mod, "Access denied")
-        ok = self.client.post(unlock_url, {"access_key": pc_key})
-        self.assertEqual(ok.status_code, 302)
-        self.assertNotEqual(mod_grant.key_fingerprint, pc_grant.key_fingerprint)
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
+        self.assertEqual(self.client.post(unlock_url, {"access_key": key}).status_code, 302)
+
+        self.client.logout()
+        self.req.status = "MODERATOR_ASSIGNED"
+        self.req.save(update_fields=["status"])
+        self.client.login(username="sec_em_mod", password="sec-pass")
+        self.assertEqual(self.client.post(unlock_url, {"access_key": key}).status_code, 302)
 
     def test_superuser_assigned_as_pc_may_unlock(self):
         su = User.objects.create_superuser(
@@ -382,25 +278,14 @@ class SecureExamPaperIntegrationTests(TestCase):
         )
         self.req.program_coordinator = su
         self.req.save(update_fields=["program_coordinator"])
-        _paper, pc_key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_PROGRAM_COORDINATOR,
-            reviewer=su,
-        )
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.req.status = "SUBMITTED_TO_PROGRAM_COORDINATOR"
         self.req.save(update_fields=["status"])
         self.client.login(username="sec_em_su_pc", password="sec-pass")
-        unlock_url = reverse(
-            "exam_moderation_exam_paper_unlock",
-            args=[self.req.pk, "exam_paper_v1"],
-        )
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
         self.assertEqual(self.client.get(unlock_url).status_code, 200)
-        ok = self.client.post(unlock_url, {"access_key": pc_key})
+        ok = self.client.post(unlock_url, {"access_key": key})
         self.assertEqual(ok.status_code, 302)
 
     def test_list_detail_still_load(self):
@@ -414,7 +299,7 @@ class SecureExamPaperIntegrationTests(TestCase):
 
 @override_settings(SECRET_KEY="test-secret-key-for-exam-paper-storage-wrap")
 class SecureExamPaperStabilizationTests(TestCase):
-    """EM-SEC-1.1 regression coverage."""
+    """EM-SEC-1.1 / EM-SEC-4B regression coverage."""
 
     def setUp(self):
         self.owner = User.objects.create_user(
@@ -453,184 +338,109 @@ class SecureExamPaperStabilizationTests(TestCase):
             status="MODERATOR_ASSIGNED",
         )
 
-    def test_v1_key_does_not_unlock_v2(self):
-        _, key_v1 = store_encrypted_exam_paper_upload(
+    def _upload(self, version=1, body=PDF):
+        return store_encrypted_exam_paper_upload(
             self.req,
-            version=SecureExamPaper.VERSION_EXAM_1,
-            plain_bytes=PDF,
-            original_filename="v1.pdf",
+            version=version,
+            plain_bytes=body,
+            original_filename="exam.pdf",
             content_type="application/pdf",
             uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
         )
-        store_encrypted_exam_paper_upload(
-            self.req,
-            version=SecureExamPaper.VERSION_EXAM_2,
-            plain_bytes=PDF + b"v2",
-            original_filename="v2.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
-        paper_v2 = get_active_secure_paper(self.req, SecureExamPaper.VERSION_EXAM_2)
-        grant_v2 = SecureExamPaperAccessGrant.objects.filter(
-            secure_paper=paper_v2, role=SecureExamPaperAccessGrant.ROLE_MODERATOR, status="ACTIVE"
-        ).first()
+
+    def test_package_key_unlocks_v1_and_v2(self):
+        self._upload(SecureExamPaper.VERSION_EXAM_1)
+        self._upload(SecureExamPaper.VERSION_EXAM_2, PDF + b"v2")
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.client.login(username="stab_mod", password="stab-pass")
-        unlock_v2 = reverse("exam_moderation_exam_paper_unlock", args=[self.req.pk, "exam_paper_v2"])
-        bad = self.client.post(unlock_v2, {"access_key": key_v1})
-        self.assertEqual(bad.status_code, 200)
-        self.assertContains(bad, "Access denied")
-        with self.assertRaises(SecurePaperAccessError):
-            decrypt_exam_file_with_access_key(
-                grant_v2,
-                paper_v2,
-                key_v1,
-                paper_v2.encrypted_file.read(),
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
+        self.assertEqual(self.client.post(unlock_url, {"access_key": key}).status_code, 302)
+        for kind in ("exam_paper_v1", "exam_paper_v2"):
+            view_url = reverse(
+                "exam_moderation_submission_file_view",
+                args=[self.req.pk, kind],
             )
+            self.assertEqual(self.client.get(view_url).status_code, 200)
 
     def test_replace_v1_does_not_affect_v2(self):
-        store_encrypted_exam_paper_upload(
-            self.req,
-            version=SecureExamPaper.VERSION_EXAM_2,
-            plain_bytes=PDF + b"v2-only",
-            original_filename="v2.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload(SecureExamPaper.VERSION_EXAM_2, PDF + b"v2-only")
         paper_v2_id = get_active_secure_paper(self.req, SecureExamPaper.VERSION_EXAM_2).pk
-        _, key_v1a = store_encrypted_exam_paper_upload(
-            self.req,
-            version=SecureExamPaper.VERSION_EXAM_1,
-            plain_bytes=PDF,
-            original_filename="v1a.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
-        _, key_v1b = store_encrypted_exam_paper_upload(
-            self.req,
-            version=SecureExamPaper.VERSION_EXAM_1,
-            plain_bytes=PDF + b"v1b",
-            original_filename="v1b.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
-        self.assertNotEqual(key_v1a, key_v1b)
+        self._upload(SecureExamPaper.VERSION_EXAM_1, PDF)
+        self._upload(SecureExamPaper.VERSION_EXAM_1, PDF + b"v1b")
         self.assertEqual(
             get_active_secure_paper(self.req, SecureExamPaper.VERSION_EXAM_2).pk, paper_v2_id
         )
 
     def test_owner_cannot_unlock_encrypted_paper(self):
-        _, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload()
+        generate_package_secret(self.req, created_by=self.owner)
         self.client.login(username="stab_owner", password="stab-pass")
-        unlock_url = reverse("exam_moderation_exam_paper_unlock", args=[self.req.pk, "exam_paper_v1"])
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
+        self.assertEqual(self.client.get(unlock_url).status_code, 403)
+
+    def test_superuser_not_assigned_cannot_unlock(self):
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
+        self.client.login(username="stab_su", password="stab-pass")
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
         self.assertEqual(self.client.get(unlock_url).status_code, 403)
         self.assertEqual(self.client.post(unlock_url, {"access_key": key}).status_code, 403)
 
-    def test_superuser_not_assigned_cannot_unlock(self):
-        _, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
-        self.client.login(username="stab_su", password="stab-pass")
-        unlock_url = reverse("exam_moderation_exam_paper_unlock", args=[self.req.pk, "exam_paper_v1"])
-        self.assertEqual(self.client.get(unlock_url).status_code, 403)
-
-    def test_unlock_stores_paper_id_not_key_in_session(self):
-        _, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+    def test_unlock_stores_generation_not_key_in_session(self):
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.client.login(username="stab_mod", password="stab-pass")
-        unlock_url = reverse("exam_moderation_exam_paper_unlock", args=[self.req.pk, "exam_paper_v1"])
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
         self.client.post(unlock_url, {"access_key": key})
         session_blob = str(dict(self.client.session))
         self.assertNotIn(key, session_blob)
-        from apps.exam_moderation.view_helpers_secure import SESSION_UNLOCKED_PAPER_IDS
+        bag = self.client.session.get(SESSION_PACKAGE_UNLOCK) or {}
+        entry = bag.get(f"{self.req.pk}:{self.moderator.id}")
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.get("generation"), 1)
 
-        paper = get_active_secure_paper(self.req, 1)
-        self.assertIn(paper.pk, self.client.session.get(SESSION_UNLOCKED_PAPER_IDS) or [])
-
-    def test_moderator_return_revokes_grants(self):
-        _, key = store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+    def test_moderator_return_clears_package_session(self):
+        self._upload()
+        _, key = generate_package_secret(self.req, created_by=self.owner)
         self.client.login(username="stab_mod", password="stab-pass")
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
+        self.client.post(unlock_url, {"access_key": key})
         return_url = reverse("exam_moderation_moderator_return_to_lecturer", args=[self.req.pk])
         from apps.exam_moderation.step5_moderator import MODERATION_FORM_CHECKLIST_KEYS
 
         checklist = {f"mf5_ck_{k}": "YES" for k in MODERATION_FORM_CHECKLIST_KEYS}
-        self.client.post(
-            return_url,
-            {"remarks": "Please revise.", **checklist},
-        )
-        grant = SecureExamPaperAccessGrant.objects.filter(
-            role=SecureExamPaperAccessGrant.ROLE_MODERATOR
-        ).first()
-        self.assertEqual(grant.status, "REVOKED")
-        unlock_url = reverse("exam_moderation_exam_paper_unlock", args=[self.req.pk, "exam_paper_v1"])
-        bad = self.client.post(unlock_url, {"access_key": key})
-        self.assertIn(bad.status_code, {200, 403})
-        if bad.status_code == 200:
-            self.assertContains(bad, "Access denied")
+        self.client.post(return_url, {"remarks": "Please revise.", **checklist})
+        bag = self.client.session.get(SESSION_PACKAGE_UNLOCK) or {}
+        self.assertNotIn(f"{self.req.pk}:{self.moderator.id}", bag)
         self.assertTrue(
-            AuditLog.objects.filter(action="EXAM_PAPER_ACCESS_REVOKED_ON_RETURN").exists()
+            AuditLog.objects.filter(action="EXAM_MODERATION_MODERATOR_RETURNED_TO_LECTURER").exists()
         )
 
     def test_denied_unlock_audit_has_no_key(self):
-        store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload()
+        generate_package_secret(self.req, created_by=self.owner)
         self.client.login(username="stab_mod", password="stab-pass")
-        unlock_url = reverse("exam_moderation_exam_paper_unlock", args=[self.req.pk, "exam_paper_v1"])
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
         self.client.post(unlock_url, {"access_key": "not-valid"})
-        log = AuditLog.objects.filter(action="EXAM_PAPER_ACCESS_DENIED").latest("id")
+        log = AuditLog.objects.filter(action="EXAM_PACKAGE_UNLOCK_DENIED").latest("id")
         blob = json.dumps({"after": log.after, "before": log.before})
         self.assertNotIn("not-valid", blob)
         self.assertNotIn("access_key", blob.lower())
+
+    def test_rotation_invalidates_unlock(self):
+        self._upload()
+        _, key1 = generate_package_secret(self.req, created_by=self.owner)
+        self.client.login(username="stab_mod", password="stab-pass")
+        unlock_url = reverse("exam_moderation_package_unlock", args=[self.req.pk])
+        self.client.post(unlock_url, {"access_key": key1})
+        _, key2 = rotate_package_secret(self.req, rotated_by=self.owner)
+        view_url = reverse(
+            "exam_moderation_submission_file_view",
+            args=[self.req.pk, "exam_paper_v1"],
+        )
+        self.assertEqual(self.client.get(view_url).status_code, 302)
+        self.client.post(unlock_url, {"access_key": key2})
+        self.assertEqual(self.client.get(view_url).status_code, 200)
 
     def test_legacy_artifact_view_without_unlock(self):
         from apps.artifacts.models import Artifact
@@ -653,16 +463,7 @@ class SecureExamPaperStabilizationTests(TestCase):
     def test_edit_page_no_media_url_for_encrypted_paper(self):
         self.req.status = "DRAFT"
         self.req.save(update_fields=["status"])
-        store_encrypted_exam_paper_upload(
-            self.req,
-            version=1,
-            plain_bytes=PDF,
-            original_filename="exam.pdf",
-            content_type="application/pdf",
-            uploaded_by=self.owner,
-            reviewer_role=SecureExamPaperAccessGrant.ROLE_MODERATOR,
-            reviewer=self.moderator,
-        )
+        self._upload()
         self.client.login(username="stab_owner", password="stab-pass")
         resp = self.client.get(reverse("exam_moderation_edit", args=[self.req.pk]))
         self.assertEqual(resp.status_code, 200)

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{{ workspace_url }}">Project workspace</a>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ workspace.title }} · {{ template.specialization }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assessment summary</h2></div>
+      <p class="muted small" style="margin:0;">Status: <strong>{{ summary.status_label }}</strong></p>
+      {% if summary.schedule_label %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Schedule: <strong>{{ summary.schedule_label }}</strong></p>
+      {% endif %}
+      {% if summary.plan_pending_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ summary.plan_pending_note }}</p>
+      {% endif %}
+      {% if interim_presentation_excluded_note %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ interim_presentation_excluded_note }}</p>
+      {% endif %}
+      {% if assessment and assessment.panel_comments %}
+      <p style="margin:0.75rem 0 0;"><strong>Merged panel comments</strong></p>
+      <p class="muted small" style="margin:0; white-space:pre-wrap;">{{ assessment.panel_comments }}</p>
+      {% endif %}
+      {% if assessment and assessment.finalized_by %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Finalized by {{ assessment.finalized_by.get_full_name|default:assessment.finalized_by.username }}{% if assessment.finalized_at %} · {{ assessment.finalized_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+    </div>
+
+    {% if mark_rows %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Final averaged marks</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Student ID</th><th>Student Name</th>
+            <th>Technical Skills / 3</th><th>Questions &amp; Answers / 3</th>
+            <th>Communication Skills / 2</th><th>Time Management / 1</th>
+            <th>Progress / 1</th><th>Total / 10</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in mark_rows %}
+          <tr>
+            <td>{{ row.student_id_snapshot }}</td><td>{{ row.student_name_snapshot }}</td>
+            <td>{{ row.technical_skills_mark }}</td><td>{{ row.questions_answers_mark }}</td>
+            <td>{{ row.communication_skills_mark }}</td><td>{{ row.time_management_mark }}</td>
+            <td>{{ row.progress_mark }}</td><td>{{ row.total_mark }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      {% if can_manage %}
+      <a class="btn" href="{{ setup_url }}">Interim presentation setup</a>
+      {% if not assignment %}
+      <a class="btn btn--primary" href="{{ assign_url }}">Assign interim panel</a>
+      {% elif can_view_assignment %}
+      <a class="btn btn--primary" href="{{ assignment_detail_url }}">Manage assignment</a>
+      {% endif %}
+      {% endif %}
+      {% if can_export_interim_presentation_marks %}
+      <p style="margin:0.75rem 0 0;">
+        <a class="btn" href="{{ interim_presentation_marks_export_url }}">Download Interim Presentation Marks</a>
+      </p>
+      {% elif show_interim_presentation_marks_pending_note %}
+      <p class="muted small" style="margin:0.75rem 0 0;">Interim Presentation Marks will be available after interim marks are finalized.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

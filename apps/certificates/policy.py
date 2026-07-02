@@ -1,6 +1,8 @@
 """
-Certificates & Recognition: visibility and scoping (uses StaffProfile + effective role).
-Unit matching follows the same normalization idea as apps.dashboard.audit_scope.
+Certificates & Recognition: visibility and scoping (StaffProfile branch + unit/dept snapshots).
+
+Branch boundary uses CertificateRequest.branch_snapshot only — not inferred from
+unit_snapshot, department_snapshot, or requester profile at review time.
 """
 
 from __future__ import annotations
@@ -8,6 +10,7 @@ from __future__ import annotations
 from django.contrib.auth.models import AbstractBaseUser
 from django.db.models import QuerySet
 
+from apps.accounts.committee_branch_scope import branches_equivalent, normalize_branch_value
 from apps.accounts.models import StaffProfile
 from apps.accounts.role_policy import (
     has_staff_profile,
@@ -26,7 +29,33 @@ def _units_equivalent(norm_a: str, norm_b: str) -> bool:
     return norm_a == norm_b or norm_a in norm_b or norm_b in norm_a
 
 
+def get_user_branch(user: AbstractBaseUser | None) -> str:
+    """Recognized UtasBranch value from the user's staff profile, or ""."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return ""
+    if getattr(user, "is_superuser", False):
+        return ""
+    try:
+        profile = user.staff_profile
+    except StaffProfile.DoesNotExist:
+        return ""
+    return normalize_branch_value(profile.branch)
+
+
+def request_branch_matches_user(user: AbstractBaseUser, req: CertificateRequest) -> bool:
+    """True when request.branch_snapshot matches the user's StaffProfile.branch."""
+    req_branch = normalize_branch_value(req.branch_snapshot)
+    if not req_branch:
+        return False
+    user_branch = get_user_branch(user)
+    if not user_branch:
+        return False
+    return branches_equivalent(req_branch, user_branch)
+
+
 def _request_visible_to_hou(user: AbstractBaseUser, req: CertificateRequest) -> bool:
+    if not request_branch_matches_user(user, req):
+        return False
     try:
         profile = user.staff_profile
     except StaffProfile.DoesNotExist:
@@ -36,6 +65,8 @@ def _request_visible_to_hou(user: AbstractBaseUser, req: CertificateRequest) -> 
 
 
 def _request_visible_to_hod(user: AbstractBaseUser, req: CertificateRequest) -> bool:
+    if not request_branch_matches_user(user, req):
+        return False
     try:
         profile = user.staff_profile
     except StaffProfile.DoesNotExist:
@@ -45,8 +76,30 @@ def _request_visible_to_hod(user: AbstractBaseUser, req: CertificateRequest) -> 
     return bool(dept and snap and dept == snap)
 
 
+def user_is_request_hou_reviewer(user: AbstractBaseUser, req: CertificateRequest) -> bool:
+    """HoU may review when status and branch+unit scope match."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if req.status != CertificateRequest.Status.SUBMITTED_TO_HOU:
+        return False
+    if not user_effective_role_in(user, "HOU"):
+        return False
+    return _request_visible_to_hou(user, req)
+
+
+def user_is_request_hod_reviewer(user: AbstractBaseUser, req: CertificateRequest) -> bool:
+    """HoD may review when status and branch+department scope match."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if req.status != CertificateRequest.Status.HOU_APPROVED_PENDING_HOD:
+        return False
+    if not user_effective_role_in(user, "HOD"):
+        return False
+    return _request_visible_to_hod(user, req)
+
+
 def visible_request_ids_for_org_scoped_roles(user: AbstractBaseUser) -> list[int]:
-    """PKs of requests a HoU/HoD may see (org match)."""
+    """PKs of requests a HoU/HoD may see (branch + org match)."""
     if not has_staff_profile(user):
         return []
 
@@ -58,6 +111,10 @@ def visible_request_ids_for_org_scoped_roles(user: AbstractBaseUser) -> list[int
     if not role_keys:
         return []
 
+    user_branch = get_user_branch(user)
+    if not user_branch:
+        return []
+
     try:
         profile = user.staff_profile
     except StaffProfile.DoesNotExist:
@@ -67,9 +124,13 @@ def visible_request_ids_for_org_scoped_roles(user: AbstractBaseUser) -> list[int
     hod_target_norm = (profile.department or "").strip().lower()
 
     out: list[int] = []
-    for pk, unit_snap, dept_snap in CertificateRequest.objects.values_list(
-        "pk", "unit_snapshot", "department_snapshot"
+    for pk, branch_snap, unit_snap, dept_snap in CertificateRequest.objects.values_list(
+        "pk", "branch_snapshot", "unit_snapshot", "department_snapshot"
     ).iterator():
+        if not normalize_branch_value(branch_snap):
+            continue
+        if not branches_equivalent(branch_snap, user_branch):
+            continue
         ok = False
         if "HOU" in role_keys and hou_target:
             ok = ok or _units_equivalent(hou_target, _normalize_unit(unit_snap or ""))
@@ -143,35 +204,31 @@ def user_can_submit_certificate_request(user: AbstractBaseUser | None, req: Cert
 
 
 def user_can_hou_review_certificate(user: AbstractBaseUser | None, req: CertificateRequest) -> bool:
-    """Approve or return when status is SUBMITTED_TO_HOU (same-unit HoU, or superuser override)."""
+    """Approve or return when status is SUBMITTED_TO_HOU (same branch+unit HoU, or superuser)."""
     if not user or not getattr(user, "is_authenticated", False):
         return False
     if req.status != CertificateRequest.Status.SUBMITTED_TO_HOU:
         return False
     if user.is_superuser:
         return True
-    if not user_effective_role_in(user, "HOU"):
-        return False
-    return _request_visible_to_hou(user, req)
+    return user_is_request_hou_reviewer(user, req)
 
 
 def user_can_hod_review_certificate(user: AbstractBaseUser | None, req: CertificateRequest) -> bool:
-    """Approve or return when status is HOU_APPROVED_PENDING_HOD (same-dept HoD, or superuser)."""
+    """Approve or return when status is HOU_APPROVED_PENDING_HOD (same branch+dept HoD, or superuser)."""
     if not user or not getattr(user, "is_authenticated", False):
         return False
     if req.status != CertificateRequest.Status.HOU_APPROVED_PENDING_HOD:
         return False
     if user.is_superuser:
         return True
-    if not user_effective_role_in(user, "HOD"):
-        return False
-    return _request_visible_to_hod(user, req)
+    return user_is_request_hod_reviewer(user, req)
 
 
 def certificates_dashboard_attention_count(user: AbstractBaseUser | None) -> int:
     """
     Badge count for dashboard tile: HR sees open work on own requests;
-    HoU sees same-unit SUBMITTED_TO_HOU; HoD sees same-dept pending-HoD count (Phase 1 may be 0).
+    HoU sees same-branch+unit SUBMITTED_TO_HOU; HoD sees same-branch+dept pending-HoD.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return 0
@@ -196,22 +253,28 @@ def certificates_dashboard_attention_count(user: AbstractBaseUser | None) -> int
             ],
         ).count()
 
-    if user_effective_role_in(user, "HOU"):
+    user_branch = get_user_branch(user)
+
+    if user_effective_role_in(user, "HOU") and user_branch:
         try:
             profile = user.staff_profile
         except StaffProfile.DoesNotExist:
             profile = None
         if profile:
             hou_target = _normalize_unit((profile.unit or "").strip())
-            for rid, us, st in CertificateRequest.objects.values_list(
-                "pk", "unit_snapshot", "status"
+            for _rid, branch_snap, us, st in CertificateRequest.objects.values_list(
+                "pk", "branch_snapshot", "unit_snapshot", "status"
             ).iterator():
                 if st != CertificateRequest.Status.SUBMITTED_TO_HOU:
+                    continue
+                if not normalize_branch_value(branch_snap):
+                    continue
+                if not branches_equivalent(branch_snap, user_branch):
                     continue
                 if _units_equivalent(hou_target, _normalize_unit(us or "")):
                     n += 1
 
-    if user_effective_role_in(user, "HOD"):
+    if user_effective_role_in(user, "HOD") and user_branch:
         try:
             profile = user.staff_profile
         except StaffProfile.DoesNotExist:
@@ -219,16 +282,23 @@ def certificates_dashboard_attention_count(user: AbstractBaseUser | None) -> int
         if profile:
             hod_raw = (profile.department or "").strip()
             if hod_raw:
-                n += CertificateRequest.objects.filter(
-                    status=CertificateRequest.Status.HOU_APPROVED_PENDING_HOD,
-                    department_snapshot__iexact=hod_raw,
-                ).count()
+                for _rid, branch_snap, dept_snap, st in CertificateRequest.objects.values_list(
+                    "pk", "branch_snapshot", "department_snapshot", "status"
+                ).iterator():
+                    if st != CertificateRequest.Status.HOU_APPROVED_PENDING_HOD:
+                        continue
+                    if not normalize_branch_value(branch_snap):
+                        continue
+                    if not branches_equivalent(branch_snap, user_branch):
+                        continue
+                    if hod_raw.lower() == (dept_snap or "").strip().lower():
+                        n += 1
 
     return n
 
 
 def hod_pending_dashboard_items(user: AbstractBaseUser | None):
-    """HoD queue: HOU_APPROVED_PENDING_HOD same department."""
+    """HoD queue: HOU_APPROVED_PENDING_HOD same branch and department."""
     if not user or not getattr(user, "is_authenticated", False):
         return []
     if user.is_superuser:
@@ -236,6 +306,9 @@ def hod_pending_dashboard_items(user: AbstractBaseUser | None):
     if not user_effective_role_in(user, "HOD"):
         return []
     if not has_staff_profile(user):
+        return []
+    user_branch = get_user_branch(user)
+    if not user_branch:
         return []
     try:
         profile = user.staff_profile
@@ -250,6 +323,10 @@ def hod_pending_dashboard_items(user: AbstractBaseUser | None):
         status=CertificateRequest.Status.HOU_APPROVED_PENDING_HOD,
         department_snapshot__iexact=hod_raw,
     ).select_related("created_by").order_by("-updated_at")[:50]:
+        if not normalize_branch_value(req.branch_snapshot):
+            continue
+        if not branches_equivalent(req.branch_snapshot, user_branch):
+            continue
         ts = req.updated_at
         rows.append(
             (
@@ -315,7 +392,8 @@ def superuser_certificate_dashboard_items(user: AbstractBaseUser | None):
 
 def hou_submitted_dashboard_items(user: AbstractBaseUser | None):
     """
-    (timestamp, payload dict) for dashboard My Tasks merge — SUBMITTED_TO_HOU same unit as HoU only.
+    (timestamp, payload dict) for dashboard My Tasks merge — SUBMITTED_TO_HOU same
+    branch and unit as HoU only.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return []
@@ -324,6 +402,9 @@ def hou_submitted_dashboard_items(user: AbstractBaseUser | None):
     if not user_effective_role_in(user, "HOU"):
         return []
     if not has_staff_profile(user):
+        return []
+    user_branch = get_user_branch(user)
+    if not user_branch:
         return []
     try:
         profile = user.staff_profile
@@ -337,6 +418,10 @@ def hou_submitted_dashboard_items(user: AbstractBaseUser | None):
     for req in CertificateRequest.objects.filter(
         status=CertificateRequest.Status.SUBMITTED_TO_HOU
     ).select_related("created_by").order_by("-updated_at")[:50]:
+        if not normalize_branch_value(req.branch_snapshot):
+            continue
+        if not branches_equivalent(req.branch_snapshot, user_branch):
+            continue
         if not _units_equivalent(hou_target, _normalize_unit(req.unit_snapshot or "")):
             continue
         ts = req.updated_at
@@ -354,8 +439,8 @@ def hou_submitted_dashboard_items(user: AbstractBaseUser | None):
 
 def user_can_certificate_preview_docx(user: AbstractBaseUser | None, req: CertificateRequest) -> bool:
     """
-    Generate or download a preview DOCX: HoU (same unit, SUBMITTED_TO_HOU),
-    HoD (same department, HOU_APPROVED_PENDING_HOD), or superuser.
+    Generate or download a preview DOCX: HoU (same branch+unit, SUBMITTED_TO_HOU),
+    HoD (same branch+department, HOU_APPROVED_PENDING_HOD), or superuser.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return False
@@ -364,9 +449,9 @@ def user_can_certificate_preview_docx(user: AbstractBaseUser | None, req: Certif
     if user.is_superuser:
         return True
     if req.status == CertificateRequest.Status.SUBMITTED_TO_HOU:
-        return user_effective_role_in(user, "HOU") and _request_visible_to_hou(user, req)
+        return user_is_request_hou_reviewer(user, req)
     if req.status == CertificateRequest.Status.HOU_APPROVED_PENDING_HOD:
-        return user_effective_role_in(user, "HOD") and _request_visible_to_hod(user, req)
+        return user_is_request_hod_reviewer(user, req)
     return False
 
 

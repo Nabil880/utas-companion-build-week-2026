@@ -1,0 +1,89 @@
+<details class="card workspace-collapse" id="cgpa-calculator">
+  <summary class="card__head" style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-sm);">
+    <h2 style="margin:0;">CGPA Calculator</h2>
+    <span class="workspace-collapse__hint">
+      {% if cgpa_calculator_result and not cgpa_calculator_error and cgpa_calculator_result.semester_gpa is not None %}
+        Sem GPA {{ cgpa_calculator_result.semester_gpa }}
+      {% elif cgpa_calculator_rows %}
+        {{ cgpa_calculator_rows|length }} course{{ cgpa_calculator_rows|length|pluralize }}
+      {% else %}
+        No GPA-counting registrations
+      {% endif %}
+    </span>
+    <span class="card__chevron">▼</span>
+  </summary>
+  <div class="workspace-collapse__body">
+    <p class="muted small" style="margin-top:0;">
+      This calculator is for advising scenarios only and does not update official grades or transcript records.
+    </p>
+
+    {% if cgpa_calculator_rows %}
+      <form method="post" class="form" style="margin-top:var(--space);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="cgpa_calculate">
+        <table class="workspace-history-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Course</th>
+              <th>Credits</th>
+              <th>Expected grade</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in cgpa_calculator_rows %}
+              <tr>
+                <td><strong>{{ row.course_code }}</strong></td>
+                <td>{{ row.course_title|default:"—" }}</td>
+                <td>{{ row.credit_hours }}</td>
+                <td>
+                  <select name="{{ row.grade_field_name }}" class="form__input" style="min-width:6rem;">
+                    <option value="">Select…</option>
+                    {% for letter in cgpa_grade_choices %}
+                      <option value="{{ letter }}" {% if row.selected_grade == letter %}selected{% endif %}>{{ letter }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p style="margin-top:var(--space);">
+          <button type="submit" class="btn btn--primary">Calculate</button>
+        </p>
+      </form>
+    {% else %}
+      <p class="muted" style="margin-top:var(--space);">
+        No GPA-counting current registrations are loaded. Import a timetable for this advisee to use the calculator.
+      </p>
+    {% endif %}
+
+    {% if cgpa_calculator_error %}
+      <div class="workspace-warning" style="margin-top:var(--space);">{{ cgpa_calculator_error }}</div>
+    {% endif %}
+
+    {% if cgpa_calculator_result and not cgpa_calculator_error %}
+      {% if cgpa_calculator_result.warnings %}
+        <div class="workspace-warning" style="margin-top:var(--space);">
+          {% for warning in cgpa_calculator_result.warnings %}
+            <div>{{ warning }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <div class="workspace-subgrid" style="margin-top:var(--space);">
+        <div class="card" style="margin:0;">
+          <div class="muted small">Expected Semester GPA</div>
+          <div style="font-weight:800;">{% if cgpa_calculator_result.semester_gpa is not None %}{{ cgpa_calculator_result.semester_gpa }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="card" style="margin:0;">
+          <div class="muted small">Expected Level CGPA</div>
+          <div style="font-weight:800;">{% if cgpa_calculator_result.level_cgpa is not None %}{{ cgpa_calculator_result.level_cgpa }}{% else %}—{% endif %}</div>
+        </div>
+        <div class="card" style="margin:0;">
+          <div class="muted small">Expected Overall CGPA</div>
+          <div style="font-weight:800;">{% if cgpa_calculator_result.overall_cgpa is not None %}{{ cgpa_calculator_result.overall_cgpa }}{% else %}—{% endif %}</div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</details>

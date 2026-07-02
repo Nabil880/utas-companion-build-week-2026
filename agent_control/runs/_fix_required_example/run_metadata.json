@@ -1,21 +1,22 @@
 {
   "run_id": "_fix_required_example",
   "reviewer_mode": "rule_based_only",
-  "collect_tests": true,
-  "modules": [
-    "advising"
-  ],
-  "test_labels": [
-    "tests.test_advisory_audit",
-    "tests.test_advising_dashboard"
-  ],
-  "check": true,
-  "makemigrations_check": true,
+  "collect_tests": false,
+  "modules": [],
+  "test_labels": [],
+  "check": false,
+  "makemigrations_check": false,
   "llm_requested": false,
   "llm_used": false,
   "no_git": true,
-  "dry_run_tests": true,
+  "dry_run_tests": false,
   "append_test_output": false,
   "fail_fast": false,
-  "final_decision": "FIX REQUIRED"
+  "final_decision": "FIX REQUIRED",
+  "collect_smoke": false,
+  "smoke_preset": "",
+  "smoke_role": "",
+  "smoke_base_url": "",
+  "dry_run_smoke": false,
+  "smoke_exit_code": null
 }

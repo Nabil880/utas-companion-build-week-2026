@@ -14,8 +14,8 @@
     <div class="page__header">
       <h1>{{ template.specialization }}</h1>
       <p class="muted">{{ template.unit }} · {{ template.get_branch_display }} · {{ template.semester }} {{ template.academic_year }}</p>
-      <p class="muted"><a href="{% url 'final_year_projects:list' %}">All templates</a>
-        {% if can_edit %}· <a href="{% url 'final_year_projects:edit' template.pk %}">Edit settings</a>{% endif %}
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a> · <a href="{% url 'final_year_projects:list' %}">All templates</a>
+        {% if can_edit %}· <a href="{% url 'final_year_projects:edit' template.pk %}">Legacy template setup</a>{% endif %}
       </p>
     </div>
 
@@ -165,10 +165,9 @@
     </div>
     {% endif %}
 
-    {% if fyp_hou_approval and template.hou_approved_at %}
-    <div class="card" style="margin-bottom: var(--space-lg); border-left: 4px solid #2d6a4f;">
-      <div class="card__head"><h2>Locked after Head of Unit approval</h2></div>
-      <p class="muted small">This template was approved by the Head of Unit. Template setup, proposals, and panel decisions are locked. Student assignment on approved proposals remains available for supervisors and coordinators.</p>
+    {% if fyp_hou_approval and template.hou_approved_at and show_post_approval_correction_notice %}
+    <div class="card" style="margin-bottom: var(--space-lg); border-left: 4px solid var(--color-accent, #2d6a4f);">
+      <p class="muted small" style="margin:0;">This template has Head of Unit–approved proposals. Post-approval corrections follow the correction-request workflow and are recorded in the audit log.</p>
     </div>
     {% endif %}
 
@@ -217,6 +216,7 @@
       </div>
     </details>
 
+    {% if fyp_panel_review %}
     <details class="card fyp-detail-collapse" style="margin-bottom: var(--space-lg);">
       <summary class="card__head card__head--expandable">
         <h2>Panel members by level</h2>
@@ -249,6 +249,7 @@
         </ul>
       </div>
     </details>
+    {% endif %}
 
     {% if fyp_advanced_workflow %}
     <div class="card" style="margin-top: var(--space-lg);">

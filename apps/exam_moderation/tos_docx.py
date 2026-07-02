@@ -13,6 +13,7 @@ from django.utils.formats import date_format
 
 from apps.cdp_builder.docx_template_engine import get_template_path, replace_placeholders_in_document
 
+from .footer_context import build_exam_moderation_footer_context
 from .models import ExamModerationRequest
 from .moderation_form_header import creator_branch_display
 
@@ -427,6 +428,8 @@ def build_tos_docx_context(req: ExamModerationRequest) -> tuple[dict[str, str], 
         text["tos_hots_marks"] = str(cs.get("hotsMarks", "") or "")
         text["tos_lots_ratio"] = str(cs.get("lotsRatio", "") or "")
         text["tos_hots_ratio"] = str(cs.get("hotsRatio", "") or "")
+
+    text.update(build_exam_moderation_footer_context(req, report_code="TOS"))
 
     images: dict[str, bytes] = {}
     prep = _read_artifact_bytes(req.tos_prepared_by_signature)

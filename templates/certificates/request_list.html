@@ -26,6 +26,7 @@
                 <div class="list__title">
                   <a href="{% url 'certificates:detail' req.pk %}">{{ req.reference_number|default:"(pending ref)" }}</a>
                   {% if req.event_name %} — {{ req.event_name }}{% endif %}
+                  {% if req.branch_snapshot %}<span class="badge">{{ req.get_branch_snapshot_display }}</span>{% endif %}
                 </div>
                 <div class="muted small">
                   {{ req.get_certificate_type_display|default:"—" }} · {{ req.get_category_display|default:"—" }} · Unit: {{ req.unit_snapshot|default:"—" }} · Dept: {{ req.department_snapshot|default:"—" }}

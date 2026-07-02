@@ -4,16 +4,18 @@ from dataclasses import dataclass
 import re
 
 
-TERM_ORDER = ("FALL", "SPRING", "SUMMER")
+# Institutional calendar order within each year: Spring → Summer → Fall.
+TERM_ORDER = ("SPRING", "SUMMER", "FALL")
 TERM_LABELS = {
     "FALL": "Fall",
     "SPRING": "Spring",
     "SUMMER": "Summer",
 }
 
-ANCHOR_YEAR = 2021
-ANCHOR_TERM_CODE = "SUMMER"
-ANCHOR_SEMESTER_NUMBER = 58
+# Verified anchor: Spring 2026 = semester 69 (UTAS institutional numbering).
+ANCHOR_YEAR = 2026
+ANCHOR_TERM_CODE = "SPRING"
+ANCHOR_SEMESTER_NUMBER = 69
 
 
 @dataclass(frozen=True)

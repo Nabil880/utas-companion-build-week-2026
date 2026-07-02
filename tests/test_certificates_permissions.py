@@ -10,6 +10,8 @@ from django.urls import reverse
 from apps.accounts.models import Role, StaffProfile
 from apps.certificates.models import CertificateRecipient, CertificateRequest
 
+from tests.certificates_test_helpers import ensure_saved_signature
+
 User = get_user_model()
 
 U = "Computer Engineering"
@@ -46,6 +48,8 @@ class CertificatesCreatePermissionTests(TestCase):
         cls.user_su = User.objects.create_superuser(
             "perm_su", "permsu@example.com", "testpass123"
         )
+
+        ensure_saved_signature(cls.user_hou)
 
     def test_hou_sees_create_request_button_on_list(self):
         c = Client()

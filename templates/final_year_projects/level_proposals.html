@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}My Level Proposals · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>My Level Proposals</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+    </div>
+
+    <div class="card">
+      {% if coordinator_rows %}
+        <ul class="list">
+          {% for row in coordinator_rows %}
+            <li class="list__row" style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+              <div>
+                <div class="list__title">
+                  <a href="{% url 'final_year_projects:detail' row.template.pk %}">{{ row.template.specialization }} · {{ row.template.semester }} {{ row.template.academic_year }}</a>
+                </div>
+                <div class="muted small">{{ row.template.unit }} · {{ row.template.get_branch_display }} · {{ row.get_level_display }}</div>
+              </div>
+              <span class="badge badge--{{ row.template.status|lower }}">{{ row.template.get_status_display }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">You are not assigned as a level Project Coordinator on any visible FYP template yet.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

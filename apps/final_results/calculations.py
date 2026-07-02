@@ -52,6 +52,18 @@ class ResultDistribution:
     grade_counts: tuple[tuple[str, int], ...]
 
 
+@dataclass(frozen=True)
+class OfferingMarksReadiness:
+    roster_count: int
+    ready_count: int
+    incomplete_count: int
+    all_ready: bool
+    theory_ready: bool
+    lab_ready: bool
+    theory_missing_components: tuple[str, ...]
+    lab_missing_components: tuple[str, ...]
+
+
 def _round_score(value: Decimal) -> Decimal:
     return value.quantize(ROUNDING_QUANTUM, rounding=ROUNDING_MODE)
 
@@ -99,6 +111,67 @@ def _activity_average(values: list[Decimal]) -> Decimal:
     if not values:
         return Decimal("0")
     return sum(values, Decimal("0")) / Decimal(len(values))
+
+
+def row_has_lab_gaps(row: ComputedResultRow, theory_labels: set[str]) -> bool:
+    return any(label not in theory_labels for label in row.missing_components)
+
+
+def row_has_theory_gaps(row: ComputedResultRow, theory_labels: set[str]) -> bool:
+    return any(label in theory_labels for label in row.missing_components)
+
+
+def summarize_offering_marks_readiness(
+    offering: FinalResultsOffering,
+    result_rows: list[ComputedResultRow] | None = None,
+) -> OfferingMarksReadiness:
+    if result_rows is None:
+        result_rows = calculate_offering_results(offering)
+    scheme = ensure_assessment_scheme(offering)
+    theory_labels = {component.label for component in get_active_theory_components(scheme)}
+    lab_enabled = bool(scheme.get("lab_enabled")) and bool(
+        ((scheme.get("components") or {}).get("lab") or {}).get("enabled")
+    )
+
+    theory_missing: set[str] = set()
+    lab_missing: set[str] = set()
+    ready_count = 0
+    for row in result_rows:
+        if row.is_ready:
+            ready_count += 1
+            continue
+        for label in row.missing_components:
+            if label in theory_labels:
+                theory_missing.add(label)
+            else:
+                lab_missing.add(label)
+
+    roster_count = len(result_rows)
+    incomplete_count = roster_count - ready_count
+    theory_ready = not theory_missing
+    lab_ready = (not lab_enabled) or not lab_missing
+    all_ready = roster_count > 0 and ready_count == roster_count
+
+    return OfferingMarksReadiness(
+        roster_count=roster_count,
+        ready_count=ready_count,
+        incomplete_count=incomplete_count,
+        all_ready=all_ready,
+        theory_ready=theory_ready,
+        lab_ready=lab_ready,
+        theory_missing_components=tuple(sorted(theory_missing)),
+        lab_missing_components=tuple(sorted(lab_missing, key=_lab_missing_sort_key)),
+    )
+
+
+def _lab_missing_sort_key(label: str) -> tuple[int, str]:
+    if label.startswith("Activity "):
+        try:
+            return (0, f"{int(label.split(' ', 1)[1]):04d}")
+        except (IndexError, ValueError):
+            pass
+    order = {"Lab Mid Assessment": 1, "Lab Final Assessment": 2}
+    return (order.get(label, 3), label)
 
 
 def calculate_offering_results(offering: FinalResultsOffering) -> list[ComputedResultRow]:

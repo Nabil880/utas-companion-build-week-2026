@@ -1,6 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+from apps.accounts.utas_branches import UtasBranch
+
 
 class ExamModerationRequest(models.Model):
     STATUS_CHOICES = [
@@ -69,6 +71,20 @@ class ExamModerationRequest(models.Model):
         null=True,
         blank=True,
         related_name="exam_moderation_source_for",
+    )
+    source_cdp = models.ForeignKey(
+        "cdp_builder.CDPDocument",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="exam_moderation_requests",
+    )
+    branch = models.CharField(
+        max_length=32,
+        choices=UtasBranch.choices,
+        blank=True,
+        default="",
+        help_text="Delivery branch snapshot from the approved source CDP when applicable.",
     )
 
     semester = models.CharField(max_length=32)
@@ -148,6 +164,49 @@ class ExamModerationRequest(models.Model):
     moderator_assigned_at = models.DateTimeField(null=True, blank=True)
     returned_at = models.DateTimeField(null=True, blank=True)
     approved_at = models.DateTimeField(null=True, blank=True)
+
+    final_export_available_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Final package download window (24h after PC approval) for lecturer and HoU.",
+    )
+    final_export_downloaded_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="First final package download timestamp (any actor).",
+    )
+    final_export_downloaded_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    final_export_lecturer_downloaded_at = models.DateTimeField(null=True, blank=True)
+    final_export_lecturer_downloaded_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    final_export_hou_downloaded_at = models.DateTimeField(null=True, blank=True)
+    final_export_hou_downloaded_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    final_export_expired_at = models.DateTimeField(null=True, blank=True)
+    secure_uploads_purged_at = models.DateTimeField(null=True, blank=True)
+    secure_uploads_purged_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
 
     # Step 5 Moderation Form (foundation): lecturer-entered; moderator/PC completion later
     date_of_examination = models.DateField(
@@ -231,6 +290,13 @@ class ExamModerationRequest(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def branch_display(self) -> str:
+        """Human-readable delivery branch when persisted on the request."""
+        b = (self.branch or "").strip()
+        if not b:
+            return ""
+        return self.get_branch_display()
 
     class Meta:
         ordering = ["-updated_at"]
@@ -395,6 +461,8 @@ class SecureExamPaper(models.Model):
     aad_context = models.CharField(max_length=255)
     storage_wrap_nonce = models.BinaryField(max_length=12)
     storage_wrapped_dek = models.BinaryField()
+    access_wrap_nonce = models.BinaryField(max_length=12, null=True, blank=True)
+    access_wrapped_dek = models.BinaryField(null=True, blank=True)
     uploaded_by = models.ForeignKey(
         User,
         on_delete=models.PROTECT,
@@ -403,6 +471,11 @@ class SecureExamPaper(models.Model):
     uploaded_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
     superseded_at = models.DateTimeField(null=True, blank=True)
+    purged_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When ciphertext was removed after lecturer final export (EM-SEC-4C).",
+    )
 
     class Meta:
         ordering = ["-uploaded_at"]
@@ -417,7 +490,71 @@ class SecureExamPaper(models.Model):
         return f"Secure paper v{self.version} for request {self.moderation_request_id}"
 
 
+class ExamModerationPackageSecret(models.Model):
+    """Shared package access secret (EM-SEC-4B). Plaintext never persisted."""
+
+    ACCESS_SHARED_SECRET = "SHARED_SECRET"
+    ACCESS_LEGACY_GRANT = "LEGACY_GRANT"
+    ACCESS_MODEL_CHOICES = [
+        (ACCESS_SHARED_SECRET, "Shared package secret"),
+        (ACCESS_LEGACY_GRANT, "Legacy per-grant keys"),
+    ]
+
+    moderation_request = models.OneToOneField(
+        ExamModerationRequest,
+        on_delete=models.CASCADE,
+        related_name="package_secret",
+    )
+    salt = models.BinaryField(max_length=32)
+    key_fingerprint = models.CharField(max_length=64)
+    generation = models.PositiveIntegerField(default=1)
+    access_model = models.CharField(
+        max_length=32,
+        choices=ACCESS_MODEL_CHOICES,
+        default=ACCESS_SHARED_SECRET,
+    )
+    server_wrap_seal_nonce = models.BinaryField(
+        max_length=12,
+        null=True,
+        blank=True,
+        help_text="Server-sealed copy of shared secret for upload re-wrap only (not plaintext).",
+    )
+    server_wrap_sealed_secret = models.BinaryField(
+        null=True,
+        blank=True,
+        help_text="Server-sealed copy of shared secret for upload re-wrap only (not plaintext).",
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="exam_moderation_package_secrets_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    rotated_at = models.DateTimeField(null=True, blank=True)
+    owner_key_revealed_at = models.DateTimeField(null=True, blank=True)
+    owner_key_revealed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="exam_moderation_package_secrets_acknowledged",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Package secret gen {self.generation} for request {self.moderation_request_id}"
+
+
 class SecureExamPaperAccessGrant(models.Model):
+    """
+    Legacy per-file access grant (EM-SEC-1 / EM-SEC-2).
+
+    Retained for historical audit compatibility. New requests use
+    ExamModerationPackageSecret (EM-SEC-4B shared package secret).
+    """
+
     ROLE_LECTURER_OWNER = "LECTURER_OWNER"
     ROLE_MODERATOR = "MODERATOR"
     ROLE_PROGRAM_COORDINATOR = "PROGRAM_COORDINATOR"
@@ -480,7 +617,12 @@ class SecureExamPaperAccessGrant(models.Model):
 
 
 class SecureExamPaperKeyHandoff(models.Model):
-    """In-app sealed access-key delivery (EM-SEC-2). Plaintext keys never persisted."""
+    """
+    Legacy EM-SEC-2 in-app key handoff model.
+
+    Retained for historical audit compatibility. New requests use
+    ExamModerationPackageSecret. In-app pickup was retired in EM-SEC-4D.
+    """
 
     STATUS_PENDING = "PENDING"
     STATUS_PICKED_UP = "PICKED_UP"
@@ -550,4 +692,51 @@ class SecureExamPaperKeyHandoff(models.Model):
 
     def __str__(self):
         return f"Handoff {self.pk} ({self.role}, {self.status})"
+
+
+class ExamModerationExamFormsExport(models.Model):
+    """ClassAbsentList-driven export pack for approved exam moderation (envelope, attendance, door list)."""
+
+    STATUS_UPLOAD_REQUIRED = "UPLOAD_REQUIRED"
+    STATUS_ROSTER_PARSED = "ROSTER_PARSED"
+    STATUS_ATTENDANCE_CONFIRMED = "ATTENDANCE_CONFIRMED"
+    STATUS_CHOICES = [
+        (STATUS_UPLOAD_REQUIRED, "Upload class absent list"),
+        (STATUS_ROSTER_PARSED, "Review student attendance"),
+        (STATUS_ATTENDANCE_CONFIRMED, "Ready to export"),
+    ]
+
+    moderation_request = models.OneToOneField(
+        ExamModerationRequest,
+        on_delete=models.CASCADE,
+        related_name="exam_forms_export",
+    )
+    status = models.CharField(
+        max_length=32,
+        choices=STATUS_CHOICES,
+        default=STATUS_UPLOAD_REQUIRED,
+    )
+    classabsentlist_artifact = models.ForeignKey(
+        "artifacts.Artifact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="exam_moderation_exam_forms_absentlist",
+    )
+    parsed_summary_json = models.JSONField(default=dict, blank=True)
+    students_json = models.JSONField(default=list, blank=True)
+    manual_fields_json = models.JSONField(default=dict, blank=True)
+    attendance_confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="exam_moderation_exam_forms_exports_created",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"Exam forms export · {self.moderation_request_id} · {self.status}"
 
