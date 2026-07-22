@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Staff Timetable · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="staff-timetable-header">
+      <div class="staff-timetable-header__meta">
+        <h1>Staff Timetable</h1>
+        <p class="muted" style="margin:0;">
+          {{ timetable.term.term_label }} · {{ timetable.get_branch_display }} · {{ timetable.unit|default:"—" }}
+        </p>
+        <p style="margin:0.35rem 0 0;"><span class="pill">{{ timetable.get_status_display }}</span></p>
+        {% if timetable.status == "RETURNED" and timetable.review_remarks %}
+          <p class="muted small" style="margin:0.35rem 0 0; color:#b91c1c;">Returned remarks: {{ timetable.review_remarks }}</p>
+        {% endif %}
+      </div>
+      <div class="staff-timetable-header__actions">
+        <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_detail' timetable.pk %}">View</a>
+        <a class="btn btn--ghost" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+      </div>
+    </div>
+
+    <form method="post" class="form">
+      {% csrf_token %}
+
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Assigned courses</h2>
+        </div>
+        {% if course_rows %}
+          <div style="padding: 0 var(--space) var(--space); overflow-x:auto;">
+            <table class="table" style="width:100%;">
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Role</th>
+                  <th>{{ hours_column_label|default:"Theory hours" }}</th>
+                  <th>Sections handled</th>
+                  <th>Course hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in course_rows %}
+                  <tr>
+                    <td>
+                      <strong>{{ row.display_code|default:row.offering.course.code }}</strong>
+                      <div class="muted small">{{ row.offering.course.title }}</div>
+                    </td>
+                    <td>
+                      {% for role in row.roles %}
+                        <span class="badge badge--approved">{{ role }}</span>
+                      {% empty %}
+                        <span class="muted">—</span>
+                      {% endfor %}
+                    </td>
+                    <td>
+                      {% if row.practical_hours_missing %}
+                        <span class="muted small">{{ practical_hours_not_configured_label }}</span>
+                      {% else %}
+                        {{ row.contact_hours }}
+                      {% endif %}
+                    </td>
+                    <td>
+                      <input
+                        class="form__input"
+                        type="text"
+                        name="sections_{{ row.offering.pk }}"
+                        value="{{ row.sections_raw }}"
+                        placeholder="e.g. 1, 3"
+                        {% if not can_edit %}readonly{% endif %}
+                      >
+                      {% if section_errors %}
+                        {% for oid, err in section_errors.items %}
+                          {% if oid == row.offering.pk %}
+                            <div class="muted small" style="color:#b91c1c;">{{ err }}</div>
+                          {% endif %}
+                        {% endfor %}
+                      {% endif %}
+                    </td>
+                    <td>{% if row.course_hours != None %}{{ row.course_hours }}{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="muted small" style="padding: 0 var(--space) var(--space); margin:0;">
+            {{ course_hours_help }}
+          </p>
+        {% else %}
+          <p class="muted" style="padding: var(--space);">
+            No current-term courses are assigned to you. Contact your Program Coordinator before submitting a timetable.
+          </p>
+        {% endif %}
+      </div>
+
+      <div class="grid" style="margin-bottom: var(--space-lg);">
+        <div class="card" style="margin:0;">
+          <div class="card__head"><h2>Weekly workload summary</h2></div>
+          <div style="padding: 0 var(--space) var(--space);">
+            {% if weekly_workload_rows %}
+              <table class="table staff-timetable-workload-table">
+                <tbody>
+                  {% for row in weekly_workload_rows %}
+                    <tr>
+                      <td>{{ row.label }}</td>
+                      <td class="staff-timetable-workload-hours-col">{{ row.hours }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% else %}
+              <p class="muted small staff-timetable-workload-empty">No course lines or custom activities yet.</p>
+            {% endif %}
+            <p class="staff-timetable-total" style="margin-top:0.65rem;">
+              <strong>Total contact hours:</strong> {{ total_contact_hours }}
+            </p>
+            {% if weekly_workload_hours_total != None %}
+              <p class="muted small" style="margin:0.25rem 0 0;">
+                Total weekly workload hours: {{ weekly_workload_hours_total }}
+              </p>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card" style="margin:0;">
+          <div class="card__head"><h2>Time in / out</h2></div>
+          <div class="staff-timetable-days" style="padding: 0 var(--space) var(--space);">
+            <div class="form__group">
+              <label for="{{ form.sunday_time_in_out.id_for_label }}">{{ form.sunday_time_in_out.label }}</label>
+              {{ form.sunday_time_in_out }}
+            </div>
+            <div class="form__group">
+              <label for="{{ form.monday_time_in_out.id_for_label }}">{{ form.monday_time_in_out.label }}</label>
+              {{ form.monday_time_in_out }}
+            </div>
+            <div class="form__group">
+              <label for="{{ form.tuesday_time_in_out.id_for_label }}">{{ form.tuesday_time_in_out.label }}</label>
+              {{ form.tuesday_time_in_out }}
+            </div>
+            <div class="form__group">
+              <label for="{{ form.wednesday_time_in_out.id_for_label }}">{{ form.wednesday_time_in_out.label }}</label>
+              {{ form.wednesday_time_in_out }}
+            </div>
+            <div class="form__group">
+              <label for="{{ form.thursday_time_in_out.id_for_label }}">{{ form.thursday_time_in_out.label }}</label>
+              {{ form.thursday_time_in_out }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card staff-timetable-grid-placeholder">
+        <div class="card__head"><h2>Timetable Grid</h2></div>
+        <p class="muted small">
+          Place each handled section into the weekly timetable (Sunday–Thursday, 08:00–18:00, 30-minute slots).
+          {% if grid_complete %}
+            <strong>Grid placement complete.</strong>
+          {% else %}
+            <span style="color:#b91c1c;"><strong>Grid placement incomplete.</strong></span>
+            All handled sections must be placed before submit.
+          {% endif %}
+        </p>
+        <p style="padding: 0 var(--space) var(--space); margin:0;">
+          <a class="btn {% if can_edit %}btn--primary{% endif %}" href="{% url 'course_workspace:staff_timetable_grid' timetable.pk %}">
+            {% if can_edit %}Open timetable grid{% else %}View timetable grid{% endif %}
+          </a>
+        </p>
+      </div>
+
+      <div class="staff-timetable-actions">
+        {% if can_edit %}
+          <button class="btn btn--primary" type="submit" name="action" value="save">Save</button>
+          {% if can_submit %}
+            <button class="btn" type="button" id="staff-tt-edit-submit-open">Submit for approval</button>
+          {% endif %}
+        {% endif %}
+        <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_detail' timetable.pk %}">View</a>
+        <a class="btn btn--ghost" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+      </div>
+    </form>
+
+    {% if can_submit %}
+      {% url 'course_workspace:staff_timetable_submit' timetable.pk as submit_sig_action %}
+      {% include "course_workspace/partials/staff_timetable_signature_modal.html" with dialog_id="staff-tt-edit-submit-dialog" form_id="staff-tt-edit-submit-sig-form" canvas_id="staff-tt-edit-submit-canvas" clear_id="staff-tt-edit-submit-clear" data_input_id="staff-tt-edit-submit-data" file_input_id="staff-tt-edit-submit-file" form_action=submit_sig_action action_value="submit" modal_title="Sign and submit timetable" submit_label="Sign and submit" open_button_id="staff-tt-edit-submit-open" %}
+    {% endif %}
+  </div>
+{% endblock %}

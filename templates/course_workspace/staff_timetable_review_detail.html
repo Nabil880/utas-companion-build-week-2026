@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Review Staff Timetable · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="staff-timetable-header">
+      <div class="staff-timetable-header__meta">
+        <h1>Review Staff Timetable</h1>
+        <p class="muted" style="margin:0;">
+          {{ timetable.staff_profile.name }} · {{ timetable.term.term_label }}
+          · {{ timetable.get_branch_display }} · {{ timetable.unit|default:"—" }}
+          {% if timetable.specialization %} · {{ timetable.specialization }}{% endif %}
+        </p>
+        <p style="margin:0.35rem 0 0;"><span class="pill">{{ timetable.get_status_display }}</span></p>
+      </div>
+      <div class="staff-timetable-header__actions">
+        <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_reviews' %}">Back to reviews</a>
+        <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_detail' timetable.pk %}">View timetable</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Course lines</h2></div>
+      {% if line_rows %}
+        <div style="padding: 0 var(--space) var(--space); overflow-x:auto;">
+          <table class="table" style="width:100%;">
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Sections</th>
+                <th>{{ hours_column_label|default:"Theory hours" }}</th>
+                <th>Course hours</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in line_rows %}
+                <tr>
+                  <td>
+                    <strong>{{ row.display_code|default:row.offering.course.code }}</strong>
+                    <div class="muted small">{{ row.offering.course.title }}</div>
+                  </td>
+                  <td>{{ row.sections_raw }}</td>
+                  <td>{{ row.catalog_contact_hours }}</td>
+                  <td>{{ row.course_hours }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted" style="padding: var(--space);">No course lines.</p>
+      {% endif %}
+    </div>
+
+    <div class="grid" style="margin-bottom: var(--space-lg);">
+      <div class="card" style="margin:0;">
+        <div class="card__head"><h2>Weekly workload summary</h2></div>
+        <div style="padding: 0 var(--space) var(--space);">
+          {% if weekly_workload_rows %}
+            <table class="table staff-timetable-workload-table">
+              <tbody>
+                {% for row in weekly_workload_rows %}
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td class="staff-timetable-workload-hours-col">{{ row.hours }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p class="muted small staff-timetable-workload-empty">No course lines or custom activities yet.</p>
+          {% endif %}
+          <div class="staff-timetable-total" style="margin-top:0.65rem;">
+            <strong>Total contact hours:</strong> {{ total_contact_hours }}
+          </div>
+          {% if weekly_workload_hours_total != None %}
+            <p class="muted small" style="margin:0.25rem 0 0;">
+              Total weekly workload hours: {{ weekly_workload_hours_total }}
+            </p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card" style="margin:0;">
+        <div class="card__head"><h2>Time in / out</h2></div>
+        <dl class="muted staff-timetable-days" style="padding: 0 var(--space) var(--space);">
+          <div><strong>Sunday:</strong> {{ timetable.sunday_time_in_out|default:"—" }}</div>
+          <div><strong>Monday:</strong> {{ timetable.monday_time_in_out|default:"—" }}</div>
+          <div><strong>Tuesday:</strong> {{ timetable.tuesday_time_in_out|default:"—" }}</div>
+          <div><strong>Wednesday:</strong> {{ timetable.wednesday_time_in_out|default:"—" }}</div>
+          <div><strong>Thursday:</strong> {{ timetable.thursday_time_in_out|default:"—" }}</div>
+        </dl>
+      </div>
+    </div>
+
+    {% include "course_workspace/partials/staff_timetable_grid_readonly.html" %}
+
+    {% if can_act %}
+      <div class="card">
+        <form method="post" class="form" id="staff-tt-review-return-form">
+          {% csrf_token %}
+          <div class="form__group" style="padding: 0 var(--space);">
+            <label for="id_review_remarks">{{ form.review_remarks.label }}</label>
+            {{ form.review_remarks }}
+            <p class="muted small">Required when returning for revision.</p>
+          </div>
+          <div class="staff-timetable-actions" style="padding: 0 var(--space);">
+            <button class="btn btn--primary" type="button" id="staff-tt-approve-open">Approve</button>
+            <button class="btn" type="submit" name="action" value="return">Return for Revision</button>
+            <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_reviews' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+      {% url 'course_workspace:staff_timetable_review_detail' timetable.pk as approve_sig_action %}
+      {% include "course_workspace/partials/staff_timetable_signature_modal.html" with dialog_id="staff-tt-approve-dialog" form_id="staff-tt-approve-sig-form" canvas_id="staff-tt-approve-canvas" clear_id="staff-tt-approve-clear" data_input_id="staff-tt-approve-data" file_input_id="staff-tt-approve-file" form_action=approve_sig_action action_value="approve" modal_title="Sign and approve timetable" submit_label="Sign and approve" open_button_id="staff-tt-approve-open" remarks_field_id="id_review_remarks" %}
+    {% endif %}
+  </div>
+{% endblock %}

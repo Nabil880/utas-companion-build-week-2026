@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Login · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .login-beam-card{
+        position:relative;
+        overflow:hidden;
+      }
+      .login-beam-card::after{
+        content:"";
+        position:absolute;
+        inset:0;
+        border-radius:inherit;
+        pointer-events:none;
+        opacity:0;
+        background:
+          linear-gradient(90deg, transparent 0%, rgba(246,137,33,.96) 50%, transparent 100%) top left / 200% 3px no-repeat,
+          linear-gradient(180deg, transparent 0%, rgba(246,137,33,.96) 50%, transparent 100%) top right / 3px 200% no-repeat,
+          linear-gradient(270deg, transparent 0%, rgba(246,137,33,.96) 50%, transparent 100%) bottom right / 200% 3px no-repeat,
+          linear-gradient(0deg, transparent 0%, rgba(246,137,33,.96) 50%, transparent 100%) bottom left / 3px 200% no-repeat;
+        animation: login-card-beam 4s linear infinite;
+      }
+      @keyframes login-card-beam{
+        0%, 8%{
+          opacity:1;
+          background-position:-200% 0,100% -200%,200% 100%,0 200%;
+        }
+        30%{
+          opacity:1;
+          background-position:200% 0,100% 200%,-200% 100%,0 -200%;
+        }
+        31%, 100%{
+          opacity:0;
+          background-position:200% 0,100% 200%,-200% 100%,0 -200%;
+        }
+      }
+    </style>
+    <div class="card card--narrow login-beam-card">
+      <h1>Login</h1>
+      <p class="muted">Use your staff username (email prefix before @). First time? Leave password empty and sign in – you will then set your own password. After that, use that password to sign in.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <p class="muted" style="margin-top: 0.75rem; color: {% if message.tags == 'error' %}#b42318{% else %}inherit{% endif %};">
+            {{ message }}
+          </p>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post" class="form">
+        {% csrf_token %}
+        <label>Username</label>
+        <input name="username" placeholder="e.g. faculty_demo" required autofocus>
+
+        <label>Password (leave empty for first-time login)</label>
+        <input type="password" name="password" placeholder="Leave empty first time">
+
+        <button class="btn btn--primary" type="submit">Sign in</button>
+      </form>
+      <p class="muted small" style="margin-top: 1rem;">
+        <a href="{% url 'password_reset_request' %}">Forgot password?</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

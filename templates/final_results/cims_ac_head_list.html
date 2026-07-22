@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}CIMS verified results · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>CIMS verified results</h1>
+      <p class="muted">Submitted CIMS verification packages awaiting AC Head review.</p>
+    </div>
+    <div class="page-header__actions">
+      <a class="btn" href="{% url 'final_results_list' %}">Course Grade Analysis</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Filters</h2>
+    </div>
+    <form method="get" class="form" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(10rem, 1fr)); gap:0.75rem; align-items:end;">
+      <div class="form__group" style="margin:0;">
+        <label for="filter-semester">Semester</label>
+        <input id="filter-semester" type="text" name="semester" value="{{ filters.semester }}" />
+      </div>
+      <div class="form__group" style="margin:0;">
+        <label for="filter-year">Academic year</label>
+        <input id="filter-year" type="text" name="academic_year" value="{{ filters.academic_year }}" />
+      </div>
+      <div class="form__group" style="margin:0;">
+        <label for="filter-course">Course code</label>
+        <input id="filter-course" type="text" name="course_code" value="{{ filters.course_code }}" />
+      </div>
+      <div class="form__group" style="margin:0;">
+        <label for="filter-handler">Handler</label>
+        <input id="filter-handler" type="text" name="handler" value="{{ filters.handler }}" />
+      </div>
+      <div class="form__group" style="margin:0;">
+        <label for="filter-status">Status</label>
+        <select id="filter-status" name="status">
+          {% for value, label in status_choices %}
+            <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if show_branch_filter %}
+        <div class="form__group" style="margin:0;">
+          <label for="filter-branch">Branch</label>
+          <select id="filter-branch" name="branch">
+            <option value="">All branches</option>
+            {% for branch in branch_choices %}
+              <option value="{{ branch }}"{% if filters.branch == branch %} selected{% endif %}>{{ branch }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+      <div>
+        <button class="btn btn--primary" type="submit">Apply filters</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Submitted packages</h2>
+    </div>
+    {% if table_rows %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Term</th>
+              <th>Branch</th>
+              <th>Handler</th>
+              <th>Sections</th>
+              <th>PDFs</th>
+              <th>Matched</th>
+              <th>Differences</th>
+              <th>Submitted at</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in table_rows %}
+              <tr>
+                <td>
+                  <strong>{{ row.course_code }}</strong>
+                  <div class="muted small">{{ row.course_title }}</div>
+                </td>
+                <td>{{ row.semester }} · {{ row.academic_year }}</td>
+                <td>{{ row.branch_display }}</td>
+                <td>{{ row.handler_display }}</td>
+                <td>{{ row.assigned_sections_display }}</td>
+                <td>{{ row.uploaded_pdf_count }}</td>
+                <td>{{ row.matched_count }}</td>
+                <td>{{ row.differences_count }}</td>
+                <td>{% if row.submitted_at %}{{ row.submitted_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</td>
+                <td><span class="badge badge--{{ row.status_badge }}">{{ row.package.get_status_display }}</span></td>
+                <td>
+                  <a class="btn" href="{% url 'final_results_cims_package_detail' row.package.offering_id row.package.pk %}">View</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0;">No submitted CIMS verification packages are available.</p>
+    {% endif %}
+  </div>
+{% endblock %}

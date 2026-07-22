@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Course Delivery Follow-up · Week 1 setup · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Course Delivery Follow-up — Week 1 setup</h1>
+      <p class="muted">Set the Week 1 start date so bi-weekly follow-up due dates can be derived.</p>
+    </div>
+
+    <div class="card card--narrow">
+      <dl class="muted" style="display:grid; gap:0.5rem; margin-bottom: var(--space-lg);">
+        <div><strong>Course:</strong> {{ offering.course.code }} — {{ offering.course.title }}</div>
+        <div><strong>Term:</strong> {{ offering.term.term_label }}</div>
+        <div><strong>Unit:</strong> {{ offering.unit|default:"—" }}</div>
+        <div><strong>Branch:</strong> {{ offering.get_branch_display }}</div>
+      </dl>
+
+      {% if schedule %}
+        <p class="muted small" style="margin-bottom: var(--space);">
+          Current Week 1 start date: <strong>{{ schedule.week1_start_date|date:"d M Y" }}</strong>
+        </p>
+      {% endif %}
+
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div class="form__group">
+          <label for="week1_start_date">Week 1 start date</label>
+          <input
+            type="date"
+            id="week1_start_date"
+            name="week1_start_date"
+            class="form__input"
+            value="{% if schedule %}{{ schedule.week1_start_date|date:'Y-m-d' }}{% endif %}"
+            required
+          />
+        </div>
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Save Week 1 start date</button>
+          <a class="btn btn--ghost" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

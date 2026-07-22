@@ -1,0 +1,1084 @@
+{% extends "base.html" %}
+{% load exam_moderation_tags %}
+{% block title %}Edit Exam Moderation · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Exam Moderation · {{ request_obj.course_code }} — {{ request_obj.course_title }}</h1>
+      <p class="muted">{{ request_obj.semester }} · {{ request_obj.academic_year }}{% if request_obj.branch %} · {{ request_obj.branch_display }}{% endif %} · <span class="badge badge--{{ request_obj.status|lower }}">{{ request_obj.get_status_display }}</span></p>
+    </div>
+
+    {% if error %}
+      <div class="card" style="margin-bottom: var(--space); border-color:#e0a0a0;">
+        <p class="muted small">{{ error }}</p>
+      </div>
+    {% endif %}
+
+    {% if request_obj.status == "RETURNED_FOR_REVISION" and moderator_remarks %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Moderator remarks</h2></div>
+        {% for remark in moderator_remarks %}
+          <div style="margin-bottom: var(--space); padding: var(--space); background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border);">
+            <p class="muted small">{{ remark.created_at|date:"j M Y, g:i A" }} · {{ remark.created_by.get_full_name|default:remark.created_by.username }}</p>
+            <div style="white-space: pre-wrap;">{{ remark.body }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" enctype="multipart/form-data" class="form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+
+        <div class="card__head"><h2>Course Information</h2></div>
+        <div class="form" style="display:grid; gap: var(--space); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));">
+          <div>
+            <label for="{{ form.semester.id_for_label }}">Semester</label>
+            {{ form.semester }}
+          </div>
+          <div>
+            <label for="{{ form.academic_year.id_for_label }}">Academic Year</label>
+            {{ form.academic_year }}
+          </div>
+          <div>
+            <label for="{{ form.unit.id_for_label }}">Unit</label>
+            {{ form.unit }}
+          </div>
+          <div>
+            <label for="{{ form.course_code.id_for_label }}">Course Code</label>
+            {{ form.course_code }}
+          </div>
+          <div>
+            <label for="{{ form.course_title.id_for_label }}">Course Title</label>
+            {{ form.course_title }}
+          </div>
+          <div>
+            <label for="{{ form.nature_of_course.id_for_label }}">Nature of Course</label>
+            {{ form.nature_of_course }}
+          </div>
+          <div>
+            <label for="{{ form.level.id_for_label }}">Level</label>
+            {{ form.level }}
+          </div>
+          <div>
+            <label for="{{ form.specialization.id_for_label }}">Specialization</label>
+            {{ form.specialization }}
+          </div>
+          <div>
+            <label for="{{ form.template_used_for.id_for_label }}">Template is used for</label>
+            {{ form.template_used_for }}
+          </div>
+          <div>
+            <label for="{{ form.number_of_students_enrolled.id_for_label }}">Number of enrolled students</label>
+            {{ form.number_of_students_enrolled }}
+            {% if form.number_of_students_enrolled.help_text %}
+              <p class="muted small" style="margin-top:0.35rem;">{{ form.number_of_students_enrolled.help_text }}</p>
+            {% endif %}
+          </div>
+          <div>
+            <label for="{{ form.mid_sem_exam_marks.id_for_label }}">Mid Sem Exam Marks</label>
+            {{ form.mid_sem_exam_marks }}
+          </div>
+          <div>
+            <label for="{{ form.final_exam_marks.id_for_label }}">Final Exam Marks</label>
+            {{ form.final_exam_marks }}
+          </div>
+        </div>
+
+        <div class="card__head" style="margin-top:var(--space-lg);">
+          <h2>Step 1 · Course Outcomes (CLO Table)</h2>
+          <p class="muted small" style="margin-top:0.25rem;">Changing &quot;Template is used for&quot; or &quot;Included for&quot; recalculates automatically.</p>
+        </div>
+        <div class="form clo-table-wrap" style="overflow-x:auto;">
+          <table class="table table--clo">
+            <thead>
+              <tr>
+                <th class="clo-th clo-th--no">CLO No.</th>
+                <th class="clo-th clo-th--outcome">Course Learning Outcome</th>
+                <th class="clo-th clo-th--hours">Contact Hours / Outcome</th>
+                <th class="clo-th clo-th--calc">% MID</th>
+                <th class="clo-th clo-th--calc">Marks MID</th>
+                <th class="clo-th clo-th--calc">% FINAL</th>
+                <th class="clo-th clo-th--calc">Marks FINAL</th>
+                <th class="clo-th clo-th--included">Included for</th>
+                <th class="clo-th clo-th--actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for clo in clos_rows %}
+                <tr class="clo-row" data-row="{{ forloop.counter0 }}">
+                  <td class="clo-td clo-td--no">
+                    <input type="text" name="clos-{{ forloop.counter0 }}-clo_no" value="{% if clo %}{{ clo.clo_no|default:'' }}{% endif %}" class="form__input clo-no">
+                  </td>
+                  <td class="clo-td clo-td--outcome">
+                    <textarea name="clos-{{ forloop.counter0 }}-clo_text" rows="2" class="form__textarea clo-text">{% if clo %}{{ clo.clo_text|default:'' }}{% endif %}</textarea>
+                  </td>
+                  <td class="clo-td clo-td--hours">
+                    <input type="number" step="any" name="clos-{{ forloop.counter0 }}-contact_hours" value="{% if clo %}{{ clo.contact_hours|default:'' }}{% endif %}" class="form__input clo-contact">
+                  </td>
+                  <td class="clo-td clo-td--calc">{% if clo and clo.mid_weightage_exact is not None %}{{ clo.mid_weightage_exact|pct }}{% endif %}</td>
+                  <td class="clo-td clo-td--calc">{% if clo and clo.mid_marks_display is not None %}{{ clo.mid_marks_display }}{% endif %}</td>
+                  <td class="clo-td clo-td--calc">{% if clo and clo.final_weightage_exact is not None %}{{ clo.final_weightage_exact|pct }}{% endif %}</td>
+                  <td class="clo-td clo-td--calc">{% if clo and clo.final_marks_display is not None %}{{ clo.final_marks_display }}{% endif %}</td>
+                  <td class="clo-td clo-td--included">
+                    <select name="clos-{{ forloop.counter0 }}-included_for" class="form__select clo-included">
+                      <option value="MID" {% if clo and clo.included_for == "MID" %}selected{% endif %}>MID</option>
+                      <option value="FINAL" {% if clo and clo.included_for == "FINAL" %}selected{% endif %}>FINAL</option>
+                      <option value="MID_AND_FINAL" {% if not clo or clo.included_for == "MID_AND_FINAL" %}selected{% endif %}>MID &amp; FINAL</option>
+                    </select>
+                  </td>
+                  <td class="clo-td clo-td--actions">
+                    <button type="button" class="btn btn--ghost clo-remove" style="font-size:0.85rem;">Remove</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            {% if totals %}
+              <tfoot>
+                <tr>
+                  <td class="clo-td"></td>
+                  <td class="clo-td muted small"><strong>Totals</strong></td>
+                  <td class="clo-td"></td>
+                  <td class="clo-td clo-td--calc clo-td--foot">{% if totals.total_mid_weightage is not None %}{{ totals.total_mid_weightage|pct }}{% endif %}</td>
+                  <td class="clo-td clo-td--calc clo-td--foot">{% if totals.total_mid_marks_display is not None %}{{ totals.total_mid_marks_display }}{% endif %}</td>
+                  <td class="clo-td clo-td--calc clo-td--foot">{% if totals.total_final_weightage is not None %}{{ totals.total_final_weightage|pct }}{% endif %}</td>
+                  <td class="clo-td clo-td--calc clo-td--foot">{% if totals.total_final_marks_display is not None %}{{ totals.total_final_marks_display }}{% endif %}</td>
+                  <td class="clo-td"></td>
+                  <td class="clo-td"></td>
+                </tr>
+              </tfoot>
+            {% endif %}
+          </table>
+          <div style="margin-top:0.5rem;">
+            {% if next_add_blank is not None %}
+              <a href="{% url 'exam_moderation_edit' request_obj.pk %}?add_blank={{ next_add_blank }}" class="btn btn--ghost">Add CLO row</a>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="card__head" style="margin-top:var(--space-lg);">
+          <h2>Step 2 · Mapping Matrix</h2>
+          <p class="muted small" style="margin-top:0.25rem;">Map each exam question to CLOs and cognitive levels. All required columns must be completed for each row.</p>
+        </div>
+        <div class="form mm-matrix-tables">
+          <div class="mm-table-block mm-table-block--mcq">
+            <h3 style="margin:0 0 0.25rem 0;">Type of Question: <span class="muted">MULTIPLE CHOICE / TRUE OR FALSE / MATCHING</span></h3>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="min-width:7rem;">Section</th>
+                  <th>Q. No.</th>
+                  <th>CLO No.</th>
+                  <th>Cognitive Level</th>
+                  <th>Marks</th>
+                  <th style="width:7rem;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in mapping_rows_mcq_rows %}
+                  <tr class="mm-row mm-row-mcq" data-row="{{ forloop.counter0 }}">
+                    <td>
+                      {% if row %}{{ row.section_label|default:"Section A" }}{% else %}Section A{% endif %}
+                    </td>
+                    <td>
+                      <input type="text" name="mm-mcq-{{ forloop.counter0 }}-question_no" value="{% if row %}{{ row.question_no|default:'' }}{% endif %}" class="form__input">
+                    </td>
+                    <td>
+                      <select name="mm-mcq-{{ forloop.counter0 }}-clo_no" class="form__select">
+                        <option value="">Select CLO…</option>
+                        {% for clo in clos %}
+                        <option value="CLO{{ clo.clo_no }}" {% if row and row.clo_no == clo|clolabel %}selected{% endif %}>CLO{{ clo.clo_no }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <select name="mm-mcq-{{ forloop.counter0 }}-cognitive_level" class="form__select">
+                        <option value="">Select…</option>
+                        <option value="REMEMBER" {% if row and row.cognitive_level == "REMEMBER" %}selected{% endif %}>Remember</option>
+                        <option value="UNDERSTAND" {% if row and row.cognitive_level == "UNDERSTAND" %}selected{% endif %}>Understand</option>
+                        <option value="APPLY" {% if row and row.cognitive_level == "APPLY" %}selected{% endif %}>Apply</option>
+                        <option value="ANALYZE" {% if row and row.cognitive_level == "ANALYZE" %}selected{% endif %}>Analyze</option>
+                        <option value="EVALUATE" {% if row and row.cognitive_level == "EVALUATE" %}selected{% endif %}>Evaluate</option>
+                        <option value="CREATE" {% if row and row.cognitive_level == "CREATE" %}selected{% endif %}>Create</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" step="any" name="mm-mcq-{{ forloop.counter0 }}-marks" value="{% if row %}{{ row.marks|default:'' }}{% endif %}" class="form__input">
+                    </td>
+                    <td>
+                      <button type="button" class="btn btn--ghost mm-remove" data-group="mcq" style="font-size:0.85rem;">Remove</button>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <button type="button" class="btn btn--ghost mm-add" data-group="mcq">Add Question</button>
+          </div>
+
+          <div class="mm-table-block mm-table-block--short">
+            <h3 style="margin:0 0 0.25rem 0;">Type of Question: <span class="muted">SHORT ANSWERS</span></h3>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="min-width:7rem;">Section</th>
+                  <th>Q. No.</th>
+                  <th>CLO No.</th>
+                  <th>Cognitive Level</th>
+                  <th>Marks</th>
+                  <th style="width:7rem;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in mapping_rows_short_rows %}
+                  <tr class="mm-row mm-row-short" data-row="{{ forloop.counter0 }}">
+                    <td>
+                      {% if row %}{{ row.section_label|default:"Section B" }}{% else %}Section B{% endif %}
+                    </td>
+                    <td>
+                      <input type="text" name="mm-short-{{ forloop.counter0 }}-question_no" value="{% if row %}{{ row.question_no|default:'' }}{% endif %}" class="form__input">
+                    </td>
+                    <td>
+                      <select name="mm-short-{{ forloop.counter0 }}-clo_no" class="form__select">
+                        <option value="">Select CLO…</option>
+                        {% for clo in clos %}
+                        <option value="CLO{{ clo.clo_no }}" {% if row and row.clo_no == clo|clolabel %}selected{% endif %}>CLO{{ clo.clo_no }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <select name="mm-short-{{ forloop.counter0 }}-cognitive_level" class="form__select">
+                        <option value="">Select…</option>
+                        <option value="REMEMBER" {% if row and row.cognitive_level == "REMEMBER" %}selected{% endif %}>Remember</option>
+                        <option value="UNDERSTAND" {% if row and row.cognitive_level == "UNDERSTAND" %}selected{% endif %}>Understand</option>
+                        <option value="APPLY" {% if row and row.cognitive_level == "APPLY" %}selected{% endif %}>Apply</option>
+                        <option value="ANALYZE" {% if row and row.cognitive_level == "ANALYZE" %}selected{% endif %}>Analyze</option>
+                        <option value="EVALUATE" {% if row and row.cognitive_level == "EVALUATE" %}selected{% endif %}>Evaluate</option>
+                        <option value="CREATE" {% if row and row.cognitive_level == "CREATE" %}selected{% endif %}>Create</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" step="any" name="mm-short-{{ forloop.counter0 }}-marks" value="{% if row %}{{ row.marks|default:'' }}{% endif %}" class="form__input">
+                    </td>
+                    <td>
+                      <button type="button" class="btn btn--ghost mm-remove" data-group="short" style="font-size:0.85rem;">Remove</button>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <button type="button" class="btn btn--ghost mm-add" data-group="short">Add Question</button>
+          </div>
+
+          <div class="mm-table-block mm-table-block--long">
+            <h3 style="margin:0 0 0.25rem 0;">Type of Question: <span class="muted">LONG ANSWERS</span></h3>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th style="min-width:7rem;">Section</th>
+                  <th>Q. No.</th>
+                  <th>CLO No.</th>
+                  <th>Cognitive Level</th>
+                  <th>Marks</th>
+                  <th style="width:7rem;">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in mapping_rows_long_rows %}
+                  <tr class="mm-row mm-row-long" data-row="{{ forloop.counter0 }}">
+                    <td>
+                      {% if row %}{{ row.section_label|default:"Section B" }}{% else %}Section B{% endif %}
+                    </td>
+                    <td>
+                      <input type="text" name="mm-long-{{ forloop.counter0 }}-question_no" value="{% if row %}{{ row.question_no|default:'' }}{% endif %}" class="form__input">
+                    </td>
+                    <td>
+                      <select name="mm-long-{{ forloop.counter0 }}-clo_no" class="form__select">
+                        <option value="">Select CLO…</option>
+                        {% for clo in clos %}
+                        <option value="CLO{{ clo.clo_no }}" {% if row and row.clo_no == clo|clolabel %}selected{% endif %}>CLO{{ clo.clo_no }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <select name="mm-long-{{ forloop.counter0 }}-cognitive_level" class="form__select">
+                        <option value="">Select…</option>
+                        <option value="REMEMBER" {% if row and row.cognitive_level == "REMEMBER" %}selected{% endif %}>Remember</option>
+                        <option value="UNDERSTAND" {% if row and row.cognitive_level == "UNDERSTAND" %}selected{% endif %}>Understand</option>
+                        <option value="APPLY" {% if row and row.cognitive_level == "APPLY" %}selected{% endif %}>Apply</option>
+                        <option value="ANALYZE" {% if row and row.cognitive_level == "ANALYZE" %}selected{% endif %}>Analyze</option>
+                        <option value="EVALUATE" {% if row and row.cognitive_level == "EVALUATE" %}selected{% endif %}>Evaluate</option>
+                        <option value="CREATE" {% if row and row.cognitive_level == "CREATE" %}selected{% endif %}>Create</option>
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" step="any" name="mm-long-{{ forloop.counter0 }}-marks" value="{% if row %}{{ row.marks|default:'' }}{% endif %}" class="form__input">
+                    </td>
+                    <td>
+                      <button type="button" class="btn btn--ghost mm-remove" data-group="long" style="font-size:0.85rem;">Remove</button>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <button type="button" class="btn btn--ghost mm-add" data-group="long">Add Question</button>
+          </div>
+        </div>
+
+        <div class="card__head" style="margin-top:var(--space-lg); border-top:1px solid var(--border-subtle); padding-top:var(--space);">
+          <h2>Step 3 · Review Mapping Matrix</h2>
+          <p class="muted small" style="margin-top:0.25rem;">These tables update live as you edit the mapping matrix above.</p>
+        </div>
+        <div class="mm-review-wrap">
+          <div class="mm-review-section">
+            <h3 class="mm-review-h3">Level of Difficulty</h3>
+            <table class="table table--mm-review small" id="mm-live-cognitive-table">
+              <thead>
+                <tr>
+                  <th class="mm-review-label">LEVEL OF DIFFICULTY</th>
+                  <th colspan="2" class="mm-review-lots-header">LOTS</th>
+                  <th colspan="4" class="mm-review-hots-header">HOTS</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th class="mm-review-label">COGNITIVE LEVEL</th>
+                  <th class="mm-review-cog mm-review-cog--lots">Remember</th>
+                  <th class="mm-review-cog mm-review-cog--lots">Understand</th>
+                  <th class="mm-review-cog mm-review-cog--hots">Apply</th>
+                  <th class="mm-review-cog mm-review-cog--hots">Analyze</th>
+                  <th class="mm-review-cog mm-review-cog--hots">Evaluate</th>
+                  <th class="mm-review-cog mm-review-cog--hots">Create</th>
+                </tr>
+                <tr>
+                  <th class="mm-review-label">MARKS DISTRIBUTION</th>
+                  <td id="mm-live-remember" class="mm-review-val mm-review-val--lots">{% if cognitive_summary %}{{ cognitive_summary.rememberMarks|default:"0" }}{% else %}0{% endif %}</td>
+                  <td id="mm-live-understand" class="mm-review-val mm-review-val--lots">{% if cognitive_summary %}{{ cognitive_summary.understandMarks|default:"0" }}{% else %}0{% endif %}</td>
+                  <td id="mm-live-apply" class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.applyMarks|default:"0" }}{% else %}0{% endif %}</td>
+                  <td id="mm-live-analyze" class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.analyzeMarks|default:"0" }}{% else %}0{% endif %}</td>
+                  <td id="mm-live-evaluate" class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.evaluateMarks|default:"0" }}{% else %}0{% endif %}</td>
+                  <td id="mm-live-create" class="mm-review-val mm-review-val--hots">{% if cognitive_summary %}{{ cognitive_summary.createMarks|default:"0" }}{% else %}0{% endif %}</td>
+                </tr>
+                <tr>
+                  <th class="mm-review-label">TOTAL MARKS</th>
+                  <td colspan="2" id="mm-live-lots-cell" class="mm-review-lots-total">{% if cognitive_summary %}{{ cognitive_summary.lotsMarks|default:"0" }}{% else %}0{% endif %}</td>
+                  <td colspan="4" id="mm-live-hots-cell" class="mm-review-hots-total">{% if cognitive_summary %}{{ cognitive_summary.hotsMarks|default:"0" }}{% else %}0{% endif %}</td>
+                </tr>
+                <tr>
+                  <th class="mm-review-label">RATIO</th>
+                  <td colspan="2" id="mm-live-lots-ratio" class="mm-review-lots-total">{% if cognitive_summary %}{{ cognitive_summary.lotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+                  <td colspan="4" id="mm-live-hots-ratio" class="mm-review-hots-total">{% if cognitive_summary %}{{ cognitive_summary.hotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mm-review-section">
+            <h3 class="mm-review-h3">CLO-wise Distribution · {{ request_obj.level|default:"" }}</h3>
+            <table class="table table--mm-review small" id="mm-live-clo-meta">
+              <thead>
+                <tr>
+                  <th colspan="4" class="mm-review-level-title">{{ request_obj.level|default:"" }}</th>
+                </tr>
+                <tr>
+                  <th class="mm-review-label"></th>
+                  <th class="mm-review-lots-header">LOTS</th>
+                  <th class="mm-review-hots-header">HOTS</th>
+                  <th class="mm-review-label"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th class="mm-review-label">Target</th>
+                  <td id="mm-live-target-lots" class="mm-review-lots-cell">{% if mapping_review_config %}{{ mapping_review_config.target_lots_pct }}{% else %}50{% endif %}%</td>
+                  <td id="mm-live-target-hots" class="mm-review-hots-cell">{% if mapping_review_config %}{{ mapping_review_config.target_hots_pct }}{% else %}50{% endif %}%</td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <th class="mm-review-label">Total Marks</th>
+                  <td colspan="3" id="mm-live-total-marks" class="mm-review-val">{% if cognitive_summary %}{{ cognitive_summary.totalMarks|default:"0" }}{% else %}0{% endif %}</td>
+                </tr>
+              </tbody>
+            </table>
+            <table class="table table--mm-review small mm-review-clo-table" id="mm-live-clo-table">
+              <thead>
+                <tr>
+                  <th class="mm-review-label">CLO</th>
+                  <th class="mm-review-cog">Marks</th>
+                  <th class="mm-review-lots-header">LOTS</th>
+                  <th class="mm-review-hots-header">HOTS</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in clo_review_display %}
+                <tr data-clo="{{ row.cloNo }}">
+                  <td class="mm-review-label">{{ row.cloNo }}</td>
+                  <td class="mm-review-val mm-live-clo-marks">{{ row.marks }}</td>
+                  <td class="mm-review-lots-cell mm-live-clo-lots">{{ row.lots }}</td>
+                  <td class="mm-review-hots-cell mm-live-clo-hots">{{ row.hots }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="muted small">No CLOs defined in Step 1.</td></tr>
+                {% endfor %}
+                <tr>
+                  <th class="mm-review-label">RATIO</th>
+                  <td></td>
+                  <td id="mm-live-clo-ratio-lots" class="mm-review-lots-cell">{% if cognitive_summary %}{{ cognitive_summary.lotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+                  <td id="mm-live-clo-ratio-hots" class="mm-review-hots-cell">{% if cognitive_summary %}{{ cognitive_summary.hotsRatio|floatformat:2 }}{% else %}0{% endif %}%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card__head" style="margin-top:var(--space-lg); border-top:1px solid var(--border); padding-top:var(--space);">
+          <h2 id="step4-tos">Step 4 · ToS Preview</h2>
+          <p class="muted small" style="margin-top:0.25rem;">Table of Specifications derived from Course Outcomes and Mapping Matrix.</p>
+        </div>
+        <div class="form">
+          {% if not lecturer_locked %}
+            <button class="btn btn--secondary" type="submit" name="generate_tos" value="1">Generate ToS</button>
+            {% if not tos_preview %}
+              <p class="muted small" style="margin-top:0.5rem;">This will save your changes first. Once Course Outcomes (Step 1) and Mapping Matrix (Step 2) are complete, the Table of Specifications will appear below.</p>
+            {% endif %}
+          {% endif %}
+          {% if show_tos_document and tos_preview %}
+            <div class="tos-document" style="margin-top:var(--space-lg); padding:var(--space); background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:8px;">
+              <table class="tos-meta" style="width:100%; margin-bottom:1rem; font-size:0.9rem;">
+                <tr><td style="padding:0.2rem 0.5rem 0 0;">Branch:</td><td>{{ tos_creator_branch }}</td></tr>
+              </table>
+              <h3 style="text-align:center; margin:0 0 0.75rem 0;">TABLE OF SPECIFICATIONS FOR {{ request_obj.template_used_for|upper }} EXAMINATION</h3>
+              <table class="tos-meta" style="width:100%; margin-bottom:1rem; font-size:0.9rem;">
+                <tr>
+                  <td style="padding:0.2rem 0.5rem 0 0;">Semester:</td><td>{{ request_obj.semester }}</td>
+                  <td style="padding-left:1.5rem;">AY:</td><td>{{ request_obj.academic_year }}</td>
+                  <td style="padding-left:1.5rem;">Section:</td><td>{{ request_obj.unit|default:"—" }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:0.2rem 0.5rem 0 0;">Course Code:</td><td>{{ request_obj.course_code }}</td>
+                  <td style="padding-left:1.5rem;">Course Title:</td><td colspan="2">{{ request_obj.course_title }}</td>
+                </tr>
+                <tr>
+                  <td style="padding:0.2rem 0.5rem 0 0;">Nature of Course:</td><td>{{ request_obj.nature_of_course|default:"—" }}</td>
+                  <td style="padding-left:1.5rem;">Level:</td><td>{{ request_obj.level|default:"—" }}</td>
+                  <td style="padding-left:1.5rem;">{{ request_obj.template_used_for|upper }} Exam Marks:</td><td>{% if request_obj.template_used_for == "MID" %}{{ request_obj.mid_sem_exam_marks }}{% else %}{{ request_obj.final_exam_marks }}{% endif %}</td>
+                </tr>
+              </table>
+              <p class="muted small" style="margin-bottom:0.75rem;">Before Writing an Exam Paper (To be Filled-in by the Course Coordinator / Course Lecturers)</p>
+              <table class="table table--tos">
+                <thead>
+                  <tr>
+                    <th>CLO No.</th>
+                    <th>Course Learning Outcome</th>
+                    <th>% Weightage</th>
+                    <th>Weighted Marks</th>
+                    <th>Actual Allotted Marks</th>
+                    <th colspan="2">Level of Difficulty</th>
+                  </tr>
+                  <tr>
+                    <th></th><th></th><th></th><th></th><th></th>
+                    <th>Lower-Order-Thinking (LOT)</th>
+                    <th>Higher-Order-Thinking (HOT)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in tos_rows_padded %}
+                  <tr>
+                    <td>{% if row.cloNo %}{{ row.cloNo|slice:"3:" }}{% endif %}</td>
+                    <td>{{ row.cloText|default:"" }}</td>
+                    <td>{% if row.weightagePct %}{{ row.weightagePct|pct }}%{% endif %}</td>
+                    <td>{{ row.weightedMarks|default:"" }}</td>
+                    <td>{{ row.actualAllottedMarks|default:"" }}</td>
+                    <td>{{ row.lotsMarks|default:"" }}</td>
+                    <td>{{ row.hotsMarks|default:"" }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colspan="2"><strong>T O T A L</strong></td>
+                    <td>100%</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.totalMarks|default:"" }}{% endif %}</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.totalMarks|default:"" }}{% endif %}</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.lotsMarks|default:"" }}{% endif %}</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.hotsMarks|default:"" }}{% endif %}</td>
+                  </tr>
+                  <tr>
+                    <td colspan="5">Ratio of LOT &amp; HOT</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.lotsRatio|pct }}{% endif %}%</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.hotsRatio|pct }}{% endif %}%</td>
+                  </tr>
+                  <tr>
+                    <td colspan="5">Percentage of LOT &amp; HOT Based on Level</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.targetLotsRatio|pct }}{% endif %}%</td>
+                    <td>{% if tos_preview.cognitiveSummary %}{{ tos_preview.cognitiveSummary.targetHotsRatio|pct }}{% endif %}%</td>
+                  </tr>
+                </tfoot>
+              </table>
+              {% if not lecturer_locked %}
+                <p style="margin:0.75rem 0;">
+                  <button type="button" class="btn btn--secondary" id="tos-open-sign-dialog">Sign ToS</button>
+                </p>
+              {% endif %}
+              <div style="margin-top:1.5rem; font-size:0.9rem;">
+                <table class="tos-signoffs" style="width:100%; border-collapse:collapse;">
+                  <tr><td colspan="4" style="padding:0.3rem 0;"><strong>Designation</strong></td><td><strong>Name</strong></td><td><strong>Signature</strong></td></tr>
+                  <tr>
+                    <td style="padding:0.4rem 0.5rem 0 0;">Prepared by:</td>
+                    <td>{{ tos_signoffs.prepared_by_designation }}</td>
+                    <td colspan="2"></td>
+                    <td>{{ tos_signoffs.prepared_by_name }}</td>
+                    <td style="vertical-align:middle;">
+                      {% if request_obj.tos_prepared_by_signature and request_obj.tos_prepared_by_signature.file %}
+                        <img src="{{ request_obj.tos_prepared_by_signature.file.url }}" alt="Prepared by signature" style="max-height:72px;max-width:180px;border:1px solid var(--border);border-radius:4px;background:#fff;">
+                      {% endif %}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:0.4rem 0.5rem 0 0;">Moderated by:</td>
+                    <td>{{ tos_signoffs.moderated_by_designation }}</td>
+                    <td colspan="2"></td>
+                    <td>{{ tos_signoffs.moderated_by_name }}</td>
+                    <td style="vertical-align:middle;">
+                      {% if request_obj.tos_moderated_by_signature and request_obj.tos_moderated_by_signature.file %}
+                        <img src="{{ request_obj.tos_moderated_by_signature.file.url }}" alt="Moderated by signature" style="max-height:72px;max-width:180px;border:1px solid var(--border);border-radius:4px;background:#fff;">
+                      {% endif %}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:0.4rem 0 0 0;">Approved by:</td>
+                    <td>{{ tos_signoffs.approved_by_designation }}</td>
+                    <td colspan="2"></td>
+                    <td>{{ tos_signoffs.approved_by_name }}</td>
+                    <td style="vertical-align:middle;">
+                      {% if request_obj.tos_approved_by_pc_signature and request_obj.tos_approved_by_pc_signature.file %}
+                        <img src="{{ request_obj.tos_approved_by_pc_signature.file.url }}" alt="Approved by Program Coordinator signature" style="max-height:72px;max-width:180px;border:1px solid var(--border);border-radius:4px;background:#fff;">
+                      {% endif %}
+                    </td>
+                  </tr>
+                </table>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+
+        {% include "exam_moderation/partials/moderation_form_step5.html" %}
+
+        <div class="card__head" style="margin-top:var(--space-lg);">
+          <h2>Key answers</h2>
+        </div>
+        <div class="form">
+          {% if secure_key_answers.has_artifact %}
+            <p class="muted small">
+              Current file (encrypted):
+              {{ secure_key_answers.display_name }}
+            </p>
+          {% elif request_obj.supporting_documents_artifact and request_obj.supporting_documents_artifact.file %}
+            <p class="muted small">
+              Current file (legacy):
+              {{ request_obj.supporting_documents_artifact.original_name|default:request_obj.supporting_documents_artifact.file.name }}
+            </p>
+          {% else %}
+            <p class="muted small">No key answers uploaded yet.</p>
+          {% endif %}
+          {% if not lecturer_locked %}
+            <label for="{{ supporting_form.supporting_file.id_for_label }}">Upload / replace key answers / marking scheme (PDF only):</label>
+            {% if supporting_form.supporting_file.help_text %}
+              <p class="muted small" style="margin:0.25rem 0 0.5rem;">{{ supporting_form.supporting_file.help_text }}</p>
+            {% endif %}
+            {{ supporting_form.supporting_file }}
+            {% if supporting_form.supporting_file.errors %}
+              <p class="muted small" style="color:#c96a6a;margin-top:0.35rem;">{{ supporting_form.supporting_file.errors.0 }}</p>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        <div class="card__head" style="margin-top:var(--space-lg);">
+          <h2>Exam paper — Version 1</h2>
+        </div>
+        <div class="form">
+          {% if secure_exam_paper_v1.has_artifact %}
+            <p class="muted small">
+              Current file (encrypted):
+              {{ secure_exam_paper_v1.display_name }}
+            </p>
+          {% elif request_obj.exam_paper_artifact and request_obj.exam_paper_artifact.file %}
+            <p class="muted small">
+              Current file (legacy):
+              {{ request_obj.exam_paper_artifact.original_name|default:request_obj.exam_paper_artifact.file.name }}
+            </p>
+          {% endif %}
+          {% if not lecturer_locked %}
+            {{ upload_form.file.label_tag }}
+            {% if upload_form.file.help_text %}
+              <p class="muted small" style="margin:0.25rem 0 0.5rem;">{{ upload_form.file.help_text }}</p>
+            {% endif %}
+            {{ upload_form.file }}
+            {% if upload_form.file.errors %}
+              <p class="muted small" style="color:#c96a6a;margin-top:0.35rem;">{{ upload_form.file.errors.0 }}</p>
+            {% endif %}
+          {% endif %}
+        </div>
+
+        {% if request_obj.number_of_students_enrolled and request_obj.number_of_students_enrolled > 20 %}
+          <div class="card__head" style="margin-top:var(--space-lg);">
+            <h2>Exam paper — Version 2</h2>
+          </div>
+          <div class="form">
+            {% if secure_exam_paper_v2.has_artifact %}
+              <p class="muted small">
+                Current file (encrypted):
+                {{ secure_exam_paper_v2.display_name }}
+              </p>
+            {% elif request_obj.exam_paper_version_2_artifact and request_obj.exam_paper_version_2_artifact.file %}
+              <p class="muted small">
+                Current file (legacy):
+                {{ request_obj.exam_paper_version_2_artifact.original_name|default:request_obj.exam_paper_version_2_artifact.file.name }}
+              </p>
+            {% endif %}
+            {% if not lecturer_locked %}
+              {{ upload_form_v2.version_2_file.label_tag }}
+              {% if upload_form_v2.version_2_file.help_text %}
+                <p class="muted small" style="margin:0.25rem 0 0.5rem;">{{ upload_form_v2.version_2_file.help_text }}</p>
+              {% endif %}
+              {{ upload_form_v2.version_2_file }}
+              {% if upload_form_v2.version_2_file.errors %}
+                <p class="muted small" style="color:#c96a6a;margin-top:0.35rem;">{{ upload_form_v2.version_2_file.errors.0 }}</p>
+              {% endif %}
+            {% endif %}
+          </div>
+        {% elif request_obj.number_of_students_enrolled is None %}
+          <p class="muted small" style="margin-top: var(--space);">
+            Save the Number of enrolled students first. Submission requirements for exam paper versions are determined from that value.
+          </p>
+        {% endif %}
+
+        <p class="muted small" style="margin-top: var(--space);">
+          If enrolled students exceed 20, two exam paper versions are required.
+        </p>
+
+        {% if not lecturer_locked %}
+          <div id="exam-upload-actions" style="margin-top: var(--space-lg); scroll-margin-top: 5rem;">
+            <p class="muted small">
+              After selecting exam files, click Upload and Encrypt to encrypt the files and generate the secure package key.
+            </p>
+            <button type="submit" class="btn btn--primary" name="upload_and_encrypt" value="1">
+              Upload and Encrypt
+            </button>
+          </div>
+        {% endif %}
+
+        {% include "exam_moderation/partials/package_secret_panel.html" %}
+
+        {% if request_obj.tos_generated_ok and not request_obj.tos_prepared_by_signature %}
+          <p class="muted small" style="margin-top: var(--space);">Sign the ToS form (Step 4) before submitting.</p>
+        {% endif %}
+        <div id="submit-actions" style="margin-top: var(--space-lg); scroll-margin-top: 5rem;">
+          {% if focus_anchor == "package-shared-key" and error %}
+            <div class="card" style="margin-bottom: var(--space); border-color:#e0a0a0;">
+              <p class="muted small">{{ error }}</p>
+            </div>
+          {% endif %}
+          {% if focus_anchor == "submit-actions" and error %}
+            <div class="card" style="margin-bottom: var(--space); border-color:#e0a0a0;">
+              <p class="muted small">{{ error }}</p>
+            </div>
+          {% endif %}
+          {% if submit_to_moderator_gate_prompt %}
+            <p class="muted small" style="margin:0 0 var(--space-sm) 0;">{{ submit_to_moderator_gate_prompt }}</p>
+          {% endif %}
+          <button class="btn btn--primary" type="submit">Save</button>
+          {% if request_obj.status == "DRAFT" %}
+            <button class="btn btn--secondary" type="submit" name="submit_to_moderator" value="1"{% if submit_to_moderator_disabled %} disabled{% endif %}>Submit to Moderator</button>
+          {% endif %}
+          {% if request_obj.status == "MODERATOR_COMPLETED" %}
+            <button class="btn btn--secondary" type="submit" name="submit_to_pc" value="1">Submit to Program Coordinator</button>
+          {% endif %}
+          {% if request_obj.status == "RETURNED_FOR_REVISION" %}
+            <button class="btn btn--secondary" type="submit" name="resubmit_to_moderator" value="1"{% if submit_to_moderator_disabled %} disabled{% endif %}>Resubmit to moderator</button>
+          {% endif %}
+          <a class="btn btn--ghost" href="{% url 'exam_moderation_list' %}">Back to list</a>
+          {% if request_obj.status == "MODERATOR_COMPLETED" %}
+            <button class="btn btn--ghost" type="submit" name="cancel_request" value="1" style="color:#b91c1c;border-color:#b91c1c;float:right;">
+              Cancel moderation request
+            </button>
+          {% endif %}
+          {% if request_obj.status == "DRAFT" or request_obj.status == "RETURNED_FOR_REVISION" %}
+            <button class="btn btn--ghost" type="submit" name="delete_request" value="1" style="color:#b91c1c;border-color:#b91c1c;float:right;">
+              Delete moderation
+            </button>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if focus_anchor == "submit-actions" or focus_anchor == "package-shared-key" %}
+  <script>
+    (function() {
+      var anchor = "{{ focus_anchor|default:'submit-actions' }}";
+      var el = document.getElementById(anchor);
+      if (el && el.scrollIntoView) {
+        try { window.location.hash = anchor; } catch (e) {}
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    })();
+  </script>
+  {% endif %}
+
+  <dialog id="tos-sign-dialog" class="tos-sign-dialog" style="padding:0;border:1px solid var(--border);border-radius:8px;max-width:min(100%, 520px);background:var(--card-bg, #1a1d24);color:var(--text);">
+    <form method="post" action="{% url 'exam_moderation_sign_tos' request_obj.pk %}" id="tos-sign-form" enctype="multipart/form-data" style="padding:var(--space-lg);">
+      {% csrf_token %}
+      <h3 style="margin-top:0;">Sign ToS</h3>
+      <p class="muted small">Draw your signature below, or upload an image of your signature.</p>
+      <div class="signature-canvas-wrap" style="margin:var(--space) 0;">
+        <div style="width:100%;border:1px solid var(--border);border-radius:var(--radius);background:#fff;overflow:hidden;">
+          <canvas id="tos-signature-canvas" width="480" height="220" style="display:block;max-width:100%;cursor:crosshair;touch-action:none;vertical-align:middle;"></canvas>
+        </div>
+        <button type="button" class="btn btn--ghost" id="tos-signature-clear" style="margin-top:0.5rem;">Clear</button>
+      </div>
+      <div class="form__group" style="margin-top: var(--space);">
+        <label for="tos-signature-file" class="muted small">Or upload signature image</label>
+        <input id="tos-signature-file" type="file" name="signature_file" accept="image/*" class="form__input">
+        <p class="muted small" style="margin-top:0.35rem;">If you upload an image, it will be used instead of the drawn signature.</p>
+      </div>
+      <input type="hidden" name="signature_data" id="tos-signature-data" value="" />
+      <div style="display:flex;gap:var(--space);flex-wrap:wrap;margin-top:var(--space);">
+        <button type="submit" class="btn btn--primary">Save signature</button>
+        <button type="button" class="btn btn--ghost" id="tos-sign-dialog-close">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  {{ mapping_review_config|json_script:"mm-live-config" }}
+  <script>
+    document.querySelectorAll(".clo-remove").forEach(function(btn) {
+      btn.addEventListener("click", function() {
+        var row = this.closest("tr.clo-row");
+        if (!row) return;
+        row.querySelector(".clo-no").value = "";
+        row.querySelector(".clo-text").value = "";
+        row.querySelector(".clo-contact").value = "";
+        row.querySelector(".clo-included").value = "MID_AND_FINAL";
+      });
+    });
+    var templateSelect = document.getElementById("id_template_used_for");
+    if (templateSelect) {
+      templateSelect.addEventListener("change", function() {
+        this.form.submit();
+      });
+    }
+    document.querySelectorAll(".clo-included").forEach(function(sel) {
+      sel.addEventListener("change", function() {
+        this.form.submit();
+      });
+    });
+    document.querySelectorAll(".clo-contact").forEach(function(input) {
+      input.addEventListener("change", function() {
+        this.form.submit();
+      });
+      input.addEventListener("blur", function() {
+        // If value actually changed but 'change' didn't fire (e.g. programmatic), submit defensively
+        if (this.dataset._lastValue !== this.value) {
+          this.form.submit();
+        }
+      });
+      input.dataset._lastValue = input.value;
+    });
+
+    // Mapping Matrix: add/remove rows per table (MCQ / Short / Long)
+    function setupMappingMatrixTable(group) {
+      var addBtn = document.querySelector('.mm-add[data-group="' + group + '"]');
+      var rows = document.querySelectorAll('.mm-row-' + group);
+      var formEl = document.querySelector("form");
+      if (!addBtn || !formEl) return;
+
+      addBtn.addEventListener("click", function() {
+        var tbody = addBtn.closest("div").querySelector("tbody");
+        if (!tbody) return;
+        var currentRows = tbody.querySelectorAll(".mm-row-" + group);
+        var nextIndex = currentRows.length;
+        if (nextIndex >= 12) return; // hard cap
+        var lastRow = currentRows[currentRows.length - 1];
+        var clone = lastRow.cloneNode(true);
+        clone.setAttribute("data-row", String(nextIndex));
+        clone.querySelectorAll("input, select").forEach(function(input) {
+          var name = input.getAttribute("name") || "";
+          var newName = name.replace(new RegExp("mm-" + group + "-(\\d+)-"), "mm-" + group + "-" + nextIndex + "-");
+          input.setAttribute("name", newName);
+          if (input.tagName === "SELECT") {
+            input.value = "";
+          } else {
+            input.value = "";
+          }
+        });
+        tbody.appendChild(clone);
+        // Re-bind remove button on the new row
+        clone.querySelectorAll(".mm-remove").forEach(function(btn) {
+          btn.addEventListener("click", function() {
+            var row = this.closest("tr.mm-row-" + group);
+            if (!row) return;
+            row.querySelectorAll("input, select").forEach(function(input) {
+              if (input.tagName === "SELECT") {
+                input.value = "";
+              } else {
+                input.value = "";
+              }
+            });
+          });
+        });
+      });
+
+      document.querySelectorAll(".mm-row-" + group + " .mm-remove").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+          var row = this.closest("tr.mm-row-" + group);
+          if (!row) return;
+          row.querySelectorAll("input, select").forEach(function(input) {
+            if (input.tagName === "SELECT") {
+              input.value = "";
+            } else {
+              input.value = "";
+            }
+          });
+        });
+      });
+    }
+
+    setupMappingMatrixTable("mcq");
+    setupMappingMatrixTable("short");
+    setupMappingMatrixTable("long");
+
+    // Live update Step 3 summary from Mapping Matrix inputs (no Save required)
+    (function() {
+      var configEl = document.getElementById("mm-live-config");
+      var config = configEl ? JSON.parse(configEl.textContent) : {};
+      var LOTS_LEVELS = ["REMEMBER", "UNDERSTAND"];
+      var COGNITIVE_LEVELS = ["REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"];
+
+      function normalizeClo(s) {
+        if (!s || typeof s !== "string") return "";
+        s = s.trim().toUpperCase();
+        if (s.indexOf("CLO") === 0) return s;
+        var n = parseInt(s, 10);
+        if (!isNaN(n)) return "CLO" + n;
+        return "CLO" + s;
+      }
+
+      function collectMappingRows() {
+        var rows = [];
+        var groups = ["mcq", "short", "long"];
+        groups.forEach(function(group) {
+          var trs = document.querySelectorAll(".mm-row-" + group);
+          trs.forEach(function(tr) {
+            var marksInput = tr.querySelector('input[name$="-marks"]');
+            if (!marksInput) return;
+            var name = marksInput.getAttribute("name") || "";
+            var prefix = name.replace(/-marks$/, "-");
+            if (prefix === name) return;
+            var cloEl = tr.querySelector('[name="' + prefix + 'clo_no"]');
+            var cloNo = cloEl ? cloEl.value : "";
+            var cognitiveSelect = tr.querySelector('select[name="' + prefix + 'cognitive_level"]');
+            var cognitiveLevel = cognitiveSelect ? cognitiveSelect.value : "";
+            var marks = parseFloat(marksInput.value);
+            if (cognitiveLevel && !isNaN(marks) && marks > 0) {
+              rows.push({
+                clo_no: normalizeClo(cloNo),
+                cognitive_level: cognitiveLevel,
+                marks: marks
+              });
+            }
+          });
+        });
+        return rows;
+      }
+
+      function updateMappingReviewLive() {
+        var rows = collectMappingRows();
+
+        var byLevel = { REMEMBER: 0, UNDERSTAND: 0, APPLY: 0, ANALYZE: 0, EVALUATE: 0, CREATE: 0 };
+        rows.forEach(function(r) {
+          if (byLevel.hasOwnProperty(r.cognitive_level)) {
+            byLevel[r.cognitive_level] += r.marks;
+          }
+        });
+        var lots = byLevel.REMEMBER + byLevel.UNDERSTAND;
+        var hots = byLevel.APPLY + byLevel.ANALYZE + byLevel.EVALUATE + byLevel.CREATE;
+        var total = lots + hots;
+        var lotsRatio = total > 0 ? lots / total : 0;
+        var hotsRatio = total > 0 ? hots / total : 0;
+
+        function setText(id, text) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = text;
+        }
+        setText("mm-live-remember", byLevel.REMEMBER);
+        setText("mm-live-understand", byLevel.UNDERSTAND);
+        setText("mm-live-apply", byLevel.APPLY);
+        setText("mm-live-analyze", byLevel.ANALYZE);
+        setText("mm-live-evaluate", byLevel.EVALUATE);
+        setText("mm-live-create", byLevel.CREATE);
+        var lotsCell = document.getElementById("mm-live-lots-cell");
+        if (lotsCell) lotsCell.textContent = lots;
+        var hotsCell = document.getElementById("mm-live-hots-cell");
+        if (hotsCell) hotsCell.textContent = hots;
+        setText("mm-live-lots-ratio", (lotsRatio * 100).toFixed(2) + "%");
+        setText("mm-live-hots-ratio", (hotsRatio * 100).toFixed(2) + "%");
+        setText("mm-live-total-marks", total);
+
+        var byClo = {};
+        rows.forEach(function(r) {
+          var key = r.clo_no || "";
+          if (!key) return;
+          if (!byClo[key]) byClo[key] = { marks: 0, lots: 0, hots: 0 };
+          byClo[key].marks += r.marks;
+          if (LOTS_LEVELS.indexOf(r.cognitive_level) >= 0) {
+            byClo[key].lots += r.marks;
+          } else {
+            byClo[key].hots += r.marks;
+          }
+        });
+
+        var cloRows = document.querySelectorAll("#mm-live-clo-table tbody tr[data-clo]");
+        cloRows.forEach(function(tr) {
+          var clo = tr.getAttribute("data-clo");
+          var data = byClo[clo] || { marks: 0, lots: 0, hots: 0 };
+          var marksCell = tr.querySelector(".mm-live-clo-marks");
+          var lotsCell = tr.querySelector(".mm-live-clo-lots");
+          var hotsCell = tr.querySelector(".mm-live-clo-hots");
+          if (marksCell) marksCell.textContent = data.marks;
+          if (lotsCell) lotsCell.textContent = data.lots;
+          if (hotsCell) hotsCell.textContent = data.hots;
+        });
+        setText("mm-live-clo-ratio-lots", (lotsRatio * 100).toFixed(2) + "%");
+        setText("mm-live-clo-ratio-hots", (hotsRatio * 100).toFixed(2) + "%");
+      }
+
+      function onMappingMatrixChange(e) {
+        if (e.target && e.target.closest && e.target.closest(".mm-row")) {
+          updateMappingReviewLive();
+        }
+      }
+      document.body.addEventListener("input", onMappingMatrixChange, true);
+      document.body.addEventListener("change", onMappingMatrixChange, true);
+      updateMappingReviewLive();
+      setTimeout(updateMappingReviewLive, 100);
+    })();
+  </script>
+  <script>
+    (function() {
+      var dialog = document.getElementById("tos-sign-dialog");
+      var openBtn = document.getElementById("tos-open-sign-dialog");
+      var closeBtn = document.getElementById("tos-sign-dialog-close");
+      var canvas = document.getElementById("tos-signature-canvas");
+      var dataInput = document.getElementById("tos-signature-data");
+      var form = document.getElementById("tos-sign-form");
+      var clearBtn = document.getElementById("tos-signature-clear");
+      var fileInput = document.getElementById("tos-signature-file");
+      if (!dialog || !canvas || !form || !dataInput) return;
+      var ctx = canvas.getContext("2d");
+      function strokeStyle() {
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+      function resizeCanvas() {
+        var wrap = canvas.closest(".signature-canvas-wrap");
+        var inner = wrap ? wrap.querySelector("div") : null;
+        var w = inner ? Math.max(280, Math.floor(inner.clientWidth - 2)) : 480;
+        canvas.width = w;
+        canvas.height = 220;
+        canvas.style.width = w + "px";
+        canvas.style.height = "220px";
+        strokeStyle();
+      }
+      var drawing = false;
+      function getPos(e) {
+        var rect = canvas.getBoundingClientRect();
+        var ev = e;
+        if (e.touches && e.touches.length) {
+          ev = e.touches[0];
+        } else if (e.changedTouches && e.changedTouches.length) {
+          ev = e.changedTouches[0];
+        }
+        if (!rect.width || !rect.height) {
+          return { x: 0, y: 0 };
+        }
+        var sx = canvas.width / rect.width;
+        var sy = canvas.height / rect.height;
+        return {
+          x: (ev.clientX - rect.left) * sx,
+          y: (ev.clientY - rect.top) * sy
+        };
+      }
+      function start(e) {
+        e.preventDefault();
+        drawing = true;
+        var p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      }
+      function move(e) {
+        e.preventDefault();
+        if (!drawing) return;
+        var p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+      function end(e) {
+        e.preventDefault();
+        if (drawing) {
+          dataInput.value = canvas.toDataURL("image/png");
+        }
+        drawing = false;
+      }
+      function bindDraw() {
+        canvas.addEventListener("mousedown", start);
+        canvas.addEventListener("mousemove", move);
+        canvas.addEventListener("mouseup", end);
+        canvas.addEventListener("mouseleave", end);
+        canvas.addEventListener("touchstart", start, { passive: false });
+        canvas.addEventListener("touchmove", move, { passive: false });
+        canvas.addEventListener("touchend", end, { passive: false });
+      }
+      bindDraw();
+      if (openBtn) {
+        openBtn.addEventListener("click", function() {
+          if (dialog.showModal) dialog.showModal();
+          requestAnimationFrame(function() {
+            requestAnimationFrame(function() {
+              resizeCanvas();
+            });
+          });
+        });
+      }
+      if (closeBtn) closeBtn.addEventListener("click", function() { dialog.close(); });
+      dialog.addEventListener("close", function() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        dataInput.value = "";
+      });
+      if (clearBtn) {
+        clearBtn.addEventListener("click", function() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          dataInput.value = "";
+          if (fileInput) fileInput.value = "";
+        });
+      }
+      if (fileInput) {
+        fileInput.addEventListener("change", function() {
+          // If a file is selected, prefer it over drawn signature.
+          if (fileInput.files && fileInput.files.length) {
+            dataInput.value = "";
+          }
+        });
+      }
+      form.addEventListener("submit", function(e) {
+        var hasFile = fileInput && fileInput.files && fileInput.files.length;
+        if ((!dataInput.value || dataInput.value.length < 80) && !hasFile) {
+          e.preventDefault();
+          window.alert("Please draw your signature or upload a signature image.");
+        }
+      });
+    })();
+  </script>
+{% endblock %}
+

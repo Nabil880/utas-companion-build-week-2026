@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Revise FYP proposal · UTAS Companion{% endblock %}
+{% block content %}
+  <style>
+    .fyp-revision-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .fyp-revision-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-revision-feedback dl {
+      margin: 0;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .fyp-revision-feedback dt {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0;
+    }
+    .fyp-revision-feedback dd {
+      margin: 0.15rem 0 0;
+    }
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>Revise FYP proposal</h1>
+      <p class="muted">{{ context_line }} · <a href="{{ proposals_back_url }}">{{ proposals_back_label }}</a></p>
+    </div>
+
+    <div class="fyp-revision-grid">
+      {% if lpc_feedback %}
+      <div class="card">
+        <div class="card__head"><h2>Level Project Coordinator feedback</h2></div>
+        <div class="fyp-revision-feedback">
+          <dl>
+            <div>
+              <dt>Requested by</dt>
+              <dd>{{ lpc_feedback.requested_by_name }}</dd>
+            </div>
+            <div>
+              <dt>Requested at</dt>
+              <dd>{{ lpc_feedback.requested_at|date:"d M Y, g:i A" }}</dd>
+            </div>
+            <div>
+              <dt>Decision</dt>
+              <dd>{{ lpc_feedback.decision_label }}</dd>
+            </div>
+            <div>
+              <dt>Remarks</dt>
+              <dd>{{ lpc_feedback.remarks|linebreaksbr }}</dd>
+            </div>
+            <div>
+              <dt>Suggested revised title</dt>
+              <dd>{{ lpc_feedback.suggested_updated_title_display }}</dd>
+            </div>
+            {% if lpc_feedback.ai_guidance_note %}
+            <div>
+              <dt>AI guidance</dt>
+              <dd class="muted small">{{ lpc_feedback.ai_guidance_note }}</dd>
+            </div>
+            {% endif %}
+          </dl>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="card{% if not lpc_feedback %} card--narrow{% endif %}">
+        <div class="card__head"><h2>Revise proposal</h2></div>
+        <p class="muted small" style="margin-bottom: var(--space-md);">
+          Update the proposal based on the Level Project Coordinator feedback, then submit your revision.
+        </p>
+        <form method="post" class="form">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="form__field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.name == "title" and suggested_title_hint %}
+              <p class="muted small" style="margin:0.35rem 0 0;">Suggested revised title: {{ suggested_title_hint }}</p>
+              {% endif %}
+              {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn--primary">Submit revision</button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

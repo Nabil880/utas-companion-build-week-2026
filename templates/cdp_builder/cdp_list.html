@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}CDP Builder · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>CDP Builder</h1>
+      <p class="muted">Create and manage Course Delivery Plans. Request sign-off and submit for coordinator approval.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <a class="btn btn--primary" href="{% url 'cdp_new' %}">Create New CDP</a>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>My CDPs</h2>
+      </div>
+      {% if documents %}
+        <ul class="list">
+          {% for item in documents %}
+            {% with doc=item.doc %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">
+                  <a href="{% if item.can_edit %}{% url 'cdp_edit' doc.id %}{% else %}{% url 'cdp_preview' doc.id %}{% endif %}">{{ doc.course_code }} — {{ doc.course_title }}</a>
+                </div>
+                <div class="muted small">
+                  {{ doc.updated_at|date:"d M Y, g:i A" }}
+                  {% if doc.branch %}· {{ doc.get_branch_display }}{% endif %}
+                  {% if not item.can_edit %}· View only{% endif %}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap: 0.5rem;">
+                <span class="badge badge--{{ doc.status|lower }}">{{ doc.get_status_display }}</span>
+                {% if not item.can_edit and item.can_download_exports %}
+                <a class="btn btn--ghost" style="padding: 6px 12px; font-size: 0.9rem;" href="{% url 'cdp_export_docx' doc.id %}">Download CDP</a>
+                {% endif %}
+                {% if item.can_edit and doc.status != "SUBMITTED" and doc.status != "APPROVED" %}
+                <form method="post" action="{% url 'cdp_delete' doc.id %}" style="display:inline;" onsubmit="return confirm('Delete this CDP?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn--ghost" style="padding: 6px 12px; font-size: 0.9rem;" title="Delete CDP">Delete</button>
+                </form>
+                {% endif %}
+              </div>
+            </li>
+            {% endwith %}
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No CDPs yet. Create one to get started.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

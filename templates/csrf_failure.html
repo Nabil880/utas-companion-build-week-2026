@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Session refresh needed · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="card card--narrow">
+      <div class="card__head"><h1>Session refresh needed</h1></div>
+      <div style="padding: 0 var(--space) var(--space);">
+        <p>
+          Your browser sent an outdated security token with that action. This is usually not a
+          security problem — the page was open too long, you signed in again in another tab,
+          or you used the back button after login.
+        </p>
+        <p class="muted small">
+          Quick fix: reload the page you were working on (Ctrl+F5 or Cmd+Shift+R), then submit again.
+          Always use the same site address (for example only <code>http://localhost:8000</code> or only
+          <code>http://127.0.0.1:8000</code> — not both).
+        </p>
+        {% if reason %}
+          <p class="muted small">Technical detail: {{ reason }}</p>
+        {% endif %}
+        <p style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap:0.5rem;">
+          <button class="btn btn--primary" type="button" onclick="window.location.reload()">Reload this page</button>
+          <a class="btn" href="{% url 'dashboard_home' %}">Dashboard</a>
+        </p>
+      </div>
+    </div>
+  </div>
+{% endblock %}

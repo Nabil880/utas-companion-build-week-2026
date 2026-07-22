@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Correction request · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Correction request</h1>
+      {% if correction_context_line %}
+      <p class="muted">{{ correction_context_line }}</p>
+      {% else %}
+      <p class="muted">{{ template.specialization }} · {{ template.get_branch_display }} · {{ template.semester }} {{ template.academic_year }}</p>
+      {% endif %}
+      <p class="muted">
+        <a href="{% url 'final_year_projects:home' %}">FYP home</a>
+        {% if cycle %}
+        · <a href="{% url 'final_year_projects:specialization_dashboard' cycle.pk template.pk %}">Specialization dashboard</a>
+        {% endif %}
+        {% if proposals_back_url %}
+        · <a href="{{ proposals_back_url }}">{{ proposals_back_label }}</a>
+        {% endif %}
+        {% if detail_back_url %}
+        · <a href="{{ detail_back_url }}">Back to proposal detail</a>
+        {% endif %}
+        {% if manage_students_url %}
+        · <a href="{{ manage_students_url }}">Back to manage students</a>
+        {% endif %}
+        {% if can_apply %}
+          · <a href="{% url 'final_year_projects:correction_queue' %}">Correction queue</a>
+        {% elif can_level_review %}
+          · <a href="{% url 'final_year_projects:correction_level_queue' %}">Level correction queue</a>
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Request</h2></div>
+      <p><span class="badge">{{ correction_request.get_status_display }}</span></p>
+      <p class="muted small">Type: {{ correction_request.get_request_type_display }} · Level: {{ correction_request.get_level_display }}</p>
+      <p class="muted small">Requested by {{ correction_request.requested_by.get_full_name|default:correction_request.requested_by.username }} on {{ correction_request.created_at|date:"d M Y, g:i A" }}</p>
+      {% if correction_request.proposal %}
+        <p class="muted small">Proposal{% if correction_request.proposal.title %} — {{ correction_request.proposal.title }}{% endif %} · slot {{ correction_request.proposal.slot }}</p>
+      {% endif %}
+      <p style="margin-top:0.75rem;"><strong>Reason</strong></p>
+      <p>{{ correction_request.reason|linebreaksbr }}</p>
+      {% if correction_request.level_recommendation_notes %}
+        <p style="margin-top:0.75rem;"><strong>Level coordinator notes</strong></p>
+        <p class="muted">{{ correction_request.level_recommendation_notes|linebreaksbr }}</p>
+      {% endif %}
+      {% if correction_request.final_decision_notes %}
+        <p style="margin-top:0.75rem;"><strong>Decision notes</strong></p>
+        <p class="muted">{{ correction_request.final_decision_notes|linebreaksbr }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Requested changes</h2></div>
+      {% if requested_change_rows %}
+      <table class="table">
+        <thead>
+          <tr><th>#</th><th>Change</th><th>Note</th></tr>
+        </thead>
+        <tbody>
+          {% for row in requested_change_rows %}
+          <tr>
+            <td>{{ row.index }}</td>
+            <td>{{ row.summary }}</td>
+            <td class="muted small">{% if row.note %}{{ row.note }}{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted small">No requested changes recorded.</p>
+      {% endif %}
+      {% if correction_request.current_snapshot.students %}
+        <p style="margin-top:0.75rem;" class="muted small"><strong>Students at request time</strong></p>
+        <ul class="muted small" style="margin:0.35rem 0 0; padding-left:1.1rem;">
+          {% for s in correction_request.current_snapshot.students %}
+          <li>{{ s.student_id }} — {{ s.student_name }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+
+    {% if can_level_review or can_apply or can_cancel %}
+    <div class="card">
+      <div class="card__head"><h2>Actions</h2></div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        {{ notes_form.notes.label_tag }}
+        {{ notes_form.notes }}
+        <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem;">
+          {% if can_level_review and is_student_correction %}
+            <button type="submit" name="action" value="accept_and_apply" class="btn btn--primary">Accept and apply</button>
+            <button type="submit" name="action" value="reject" class="btn">Reject</button>
+            <button type="submit" name="action" value="return" class="btn">Return for clarification</button>
+          {% elif can_level_review %}
+            <button type="submit" name="action" value="recommend" class="btn btn--primary">Recommend</button>
+            <button type="submit" name="action" value="not_recommend" class="btn">Not recommend</button>
+            <button type="submit" name="action" value="return" class="btn">Return for clarification</button>
+          {% endif %}
+          {% if can_apply %}
+            <button type="submit" name="action" value="apply" class="btn btn--primary">Approve and apply</button>
+            <button type="submit" name="action" value="reject" class="btn">Reject</button>
+          {% endif %}
+          {% if can_cancel %}
+            <button type="submit" name="action" value="cancel" class="btn">Cancel request</button>
+          {% endif %}
+          {% if correction_request.status == "RETURNED" and correction_request.requested_by_id == request.user.id %}
+            <button type="submit" name="action" value="resubmit" class="btn btn--primary">Resubmit</button>
+          {% endif %}
+        </div>
+      </form>
+      {% if can_level_review and is_student_correction %}
+        <p class="muted small" style="margin-top:0.75rem;">Review the requested student group changes. Accepted changes are applied to the workspace immediately.</p>
+      {% endif %}
+      {% if can_apply and correction_request.request_type != "STUDENT_CORRECTION" %}
+        <p class="muted small" style="margin-top:0.75rem;">Non-student corrections may require manual edits on the relevant screen after approval.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

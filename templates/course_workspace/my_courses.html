@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}My Courses · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>My Courses</h1>
+      <p class="muted">View your assigned courses and open related course workflows.</p>
+      <p style="margin-top: var(--space-sm); display:flex; flex-wrap:wrap; gap:0.5rem;">
+        {% if can_assign_course_coordinators %}
+          <a class="btn btn--primary" href="{% url 'course_workspace:assign_coordinators' %}">Assign Course Coordinators</a>
+        {% endif %}
+        {% if can_review_archives %}
+          <a class="btn" href="{% url 'course_workspace:archive_requests' %}">Semester Archive Requests</a>
+        {% endif %}
+        {% if can_access_course_review_reports %}
+          <a class="btn" href="{% url 'course_workspace:course_review_reports' %}">Course Review &amp; Reports</a>
+        {% endif %}
+      </p>
+    </div>
+
+    {% if can_request_archive %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Semester archive</h2>
+        </div>
+        {% if archive_request and archive_request.status == "APPROVED" %}
+          <p class="muted">{{ archived_scope_message }}</p>
+          <p><span class="badge badge--draft">Archived</span>
+            {% if current_term %} {{ current_term.term_label }}{% endif %}
+          </p>
+        {% elif archive_request and archive_request.status == "REQUESTED" %}
+          <p class="muted">{{ pending_archive_message }}</p>
+          <p><span class="pill">Pending HoU review</span></p>
+        {% elif archive_request and archive_request.status == "RETURNED" %}
+          <p class="muted">Archive request returned by HoU.</p>
+          {% if archive_request.review_remarks %}
+            <p class="muted small">Remarks: {{ archive_request.review_remarks }}</p>
+          {% endif %}
+          <p style="margin-top: var(--space-sm);">
+            <a class="btn btn--primary" href="{% url 'course_workspace:request_archive' %}">Request Semester Archive</a>
+          </p>
+          <p class="muted small" style="margin-top:0.35rem;">Request HoU approval to archive the current term for your unit.</p>
+        {% else %}
+          <p class="muted small">Request HoU approval to archive the current term for your unit.</p>
+          <p style="margin-top: var(--space-sm);">
+            <a class="btn btn--primary" href="{% url 'course_workspace:request_archive' %}">Request Semester Archive</a>
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {# 1. Current semester assigned courses #}
+    {% if current_sections %}
+      {% for section in current_sections %}
+        <section class="card" style="margin-bottom: var(--space-lg);" x-data="{ open: true }">
+          <div class="card__head card__head--expandable" role="button" tabindex="0"
+               @click="open = !open"
+               @keydown.enter.prevent="open = !open"
+               @keydown.space.prevent="open = !open"
+               :aria-expanded="open">
+            <h2>{{ section.term.term_label }}</h2>
+            <span class="pill">Current</span>
+            <span class="pill">{{ section.rows|length }}</span>
+            <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+          </div>
+          <div class="card__expandable" x-show="open" x-transition>
+            <ul class="list">
+              {% for row in section.rows %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">{{ row.display_code|default:row.offering.course.code }} — {{ row.offering.course.title }}</div>
+                    <div class="muted small">
+                      {{ section.term.term_label }}
+                      {% if section.term.year %} · {{ section.term.year }}{% endif %}
+                      {% if row.offering.specialization %} · {{ row.offering.specialization }}{% endif %}
+                      {% if row.offering.unit %} · {{ row.offering.unit }}{% endif %}
+                    </div>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:0.35rem; justify-content:flex-end;">
+                    {% for role in row.roles %}
+                      <span class="badge badge--approved">{{ role }}</span>
+                    {% endfor %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+            {% if show_semester_qa_compliance %}
+              <p style="margin-top: var(--space); padding: 0 var(--space) var(--space);">
+                <a class="btn btn--primary" href="{% url 'course_workspace:semester_qa_compliance' %}">Open Courses QA Compliance</a>
+              </p>
+            {% endif %}
+          </div>
+        </section>
+      {% endfor %}
+    {% elif not archive_sections %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <p class="muted">
+          No courses are currently assigned to you. Assigned courses will appear here once they are added by the Program Coordinator.
+        </p>
+        {% if show_semester_qa_compliance %}
+          <p style="margin-top: var(--space-sm);">
+            <a class="btn" href="{% url 'course_workspace:semester_qa_compliance' %}">Open Courses QA Compliance</a>
+          </p>
+        {% endif %}
+      </div>
+    {% elif show_semester_qa_compliance %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <p style="margin-top: var(--space-sm);">
+          <a class="btn btn--primary" href="{% url 'course_workspace:semester_qa_compliance' %}">Open Courses QA Compliance</a>
+        </p>
+      </div>
+    {% endif %}
+
+    {# 2. Course workflows (remain on My Courses — not inside Courses QA Compliance) #}
+    <div class="page__header" style="margin-top: var(--space-md);">
+      <h2>Course workflows</h2>
+      <p class="muted">Open existing course modules. Module permissions are unchanged.</p>
+    </div>
+
+    <div class="modules" style="margin-bottom: var(--space-lg);">
+      <div class="card card--accent dashboard-beam-card">
+        <h3>CDP Builder</h3>
+        <p class="muted">Create and edit CDPs, request sign-off, and submit for coordinator approval.</p>
+        <a class="btn btn--primary" href="{% url 'cdp_list' %}">Open CDP Builder</a>
+      </div>
+
+      <div class="card card--accent dashboard-beam-card">
+        <h3>Course Audit</h3>
+        <p class="muted">Review teaching materials against the course CDP, with PC, CC, and lecturer acknowledgement.</p>
+        <a class="btn btn--primary" href="{% url 'course_audit_list' %}">Open Course Audit</a>
+      </div>
+
+      <div class="card card--accent2 dashboard-beam-card">
+        <h3>Exam Moderation</h3>
+        <p class="muted">Create and manage exam moderation requests (MID or FINAL) for your courses.</p>
+        <a class="btn btn--primary" href="{% url 'exam_moderation_list' %}">Open Exam Moderation</a>
+      </div>
+
+      <div class="card card--accent dashboard-beam-card">
+        <h3>Course Grade Analysis</h3>
+        <p class="muted">One workspace per course and term. Import the Class Absent Percentage PDF and confirm before marks entry.</p>
+        <a class="btn btn--primary" href="{% url 'final_results_list' %}">Open Course Grade Analysis</a>
+      </div>
+    </div>
+
+    {# 3. Archives #}
+    <div class="page__header" style="margin-top: var(--space-md);">
+      <h2>Archives</h2>
+      <p class="muted">Previous and archived course assignments (read-only for coordination).</p>
+    </div>
+    {% if archive_sections %}
+      {% for section in archive_sections %}
+        <section class="card" style="margin-bottom: var(--space-lg);" x-data="{ open: false }">
+          <div class="card__head card__head--expandable" role="button" tabindex="0"
+               @click="open = !open"
+               @keydown.enter.prevent="open = !open"
+               @keydown.space.prevent="open = !open"
+               :aria-expanded="open">
+            <h2>{{ section.term.term_label }}</h2>
+            <span class="pill">Archive</span>
+            <span class="pill">{{ section.rows|length }}</span>
+            <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+          </div>
+          <div class="card__expandable" x-show="open" x-transition>
+            <ul class="list">
+              {% for row in section.rows %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">{{ row.display_code|default:row.offering.course.code }} — {{ row.offering.course.title }}</div>
+                    <div class="muted small">
+                      {{ section.term.term_label }}
+                      {% if section.term.year %} · {{ section.term.year }}{% endif %}
+                      {% if row.offering.specialization %} · {{ row.offering.specialization }}{% endif %}
+                      {% if row.offering.unit %} · {{ row.offering.unit }}{% endif %}
+                    </div>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:0.35rem; justify-content:flex-end;">
+                    {% for role in row.roles %}
+                      <span class="badge badge--approved">{{ role }}</span>
+                    {% endfor %}
+                    {% if row.offering.status == "ARCHIVED" %}
+                      <span class="badge badge--draft">Archived</span>
+                    {% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </section>
+      {% endfor %}
+    {% else %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <p class="muted">No archived course assignments yet.</p>
+      </div>
+    {% endif %}
+
+    <p style="margin-top: var(--space-lg);">
+      <a class="btn" href="{% url 'dashboard_home' %}">Back to dashboard</a>
+    </p>
+  </div>
+{% endblock %}

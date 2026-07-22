@@ -1,0 +1,648 @@
+{% extends "base.html" %}
+{% block title %}{{ audit_request.course.code }} · Course audit #{{ audit_request.id }} · UTAS Companion{% endblock %}
+{% block content %}
+<div class="page">
+  <style>
+    .course-audit-disclosure {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      width: 100%;
+    }
+
+    .course-audit-disclosure summary {
+      list-style: none;
+      cursor: pointer;
+    }
+
+    .course-audit-disclosure summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .course-audit-disclosure__label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      white-space: nowrap;
+    }
+
+    .course-audit-disclosure__label h2 {
+      margin: 0;
+    }
+
+    .course-audit-disclosure__chevron {
+      display: inline-block;
+      font-size: 1rem;
+      line-height: 1;
+      transition: transform 180ms ease;
+    }
+
+    .course-audit-disclosure[open] .course-audit-disclosure__chevron {
+      transform: rotate(90deg);
+    }
+
+    .course-audit-disclosure__body {
+      margin-top: var(--space);
+    }
+
+    .course-audit-ai-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .course-audit-ai-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) top left / 200% 3px no-repeat,
+        linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) top right / 3px 200% no-repeat,
+        linear-gradient(270deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) bottom right / 200% 3px no-repeat,
+        linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) bottom left / 3px 200% no-repeat;
+    }
+
+    .course-audit-ai-card.is-running::after {
+      opacity: 1;
+      animation: course-audit-ai-border-run 1.5s linear infinite;
+    }
+
+    .course-audit-ai-card__status {
+      display: none;
+      margin-top: var(--space);
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .course-audit-ai-card.is-running .course-audit-ai-card__status {
+      display: block;
+    }
+
+    @keyframes course-audit-ai-border-run {
+      0% {
+        background-position:
+          -200% 0,
+          100% -200%,
+          200% 100%,
+          0 200%;
+      }
+      100% {
+        background-position:
+          200% 0,
+          100% 200%,
+          -200% 100%,
+          0 -200%;
+      }
+    }
+  </style>
+  <div class="page__header">
+    <h1>{{ audit_request.course.code }} — {{ audit_request.course.title }}</h1>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem 1rem;margin-top:0.5rem;">
+      {% with s=audit_request.status %}
+      <span class="badge {% if s == 'COMPLETED' %}badge--done{% elif s == 'DRAFT' %}badge--draft{% elif s == 'CANCELLED' %}badge--blocked{% else %}badge--doing{% endif %}">{{ audit_request.get_status_display }}</span>
+      {% endwith %}
+    </div>
+    <p style="margin-top: var(--space);">
+      <a class="btn btn--ghost" href="{% url 'course_audit_list' %}">← Back to audits</a>
+      {% if can_download_docx %}
+      <a class="btn btn--primary" href="{% url 'course_audit_download_docx' audit_request.id %}">Download Course Audit Form (.docx)</a>
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="card card--accent">
+    <div class="card__head">
+      <h2>Overview</h2>
+    </div>
+    <p class="muted" style="margin:0;">
+      Audit owner: <strong>{{ audit_request.created_by.get_full_name|default:audit_request.created_by.username }}</strong>
+      {% if audit_request.delivery_branch_display %}· Branch: <strong>{{ audit_request.delivery_branch_display }}</strong>{% endif %}
+      {% if audit_request.pc_assigned_to %}· Program Coordinator: <strong>{{ audit_request.pc_assigned_to.get_full_name|default:audit_request.pc_assigned_to.username }}</strong>{% endif %}
+      {% if pc_assignee_is_deputy %}
+      <span class="badge badge--doing" style="margin-left:0.35rem;">Deputy Program Coordinator assigned: {{ audit_request.pc_assigned_to.get_full_name|default:audit_request.pc_assigned_to.username }}</span>
+      {% endif %}
+      {% if audit_request.cc_assigned_to %}· CC reviewer: <strong>{{ audit_request.cc_assigned_to.get_full_name|default:audit_request.cc_assigned_to.username }}</strong>{% endif %}
+    </p>
+    <p class="muted small" style="margin:0.75rem 0 0;">
+      Opened {{ audit_request.created_at|date:"d M Y, g:i A" }}
+      {% if audit_request.created_by %}· {{ audit_request.created_by.get_full_name|default:audit_request.created_by.username }}{% endif %}
+      · Updated {{ audit_request.updated_at|date:"d M Y, g:i A" }}
+    </p>
+  </div>
+
+  {% if show_material_uploads %}
+  <div class="card">
+    <div class="card__head">
+      <h2>Teaching materials</h2>
+    </div>
+    <p class="muted" style="margin-top:0;">Upload PDF or PPTX for each category. Replacing a category replaces the previous file there.</p>
+    <div class="course-audit-handouts-grid" style="margin-top: var(--space-lg);">
+      {% for sec in upload_sections %}
+      <div class="course-audit-bucket {{ sec.bucket_css }}">
+        <h3 style="font-size: var(--text-xl); margin: 0 0 0.5rem;">{{ sec.label }}</h3>
+        {% if sec.row %}
+        <p class="muted small" style="margin:0;">Current file: <strong>{{ sec.row.artifact.original_name }}</strong>
+          {% if sec.row.artifact.file %} — <a href="{{ sec.row.artifact.file.url }}">Download</a>{% endif %}
+        </p>
+        {% else %}
+        <p class="muted small" style="margin:0;">No file uploaded yet.</p>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="course-audit-upload-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="upload_{{ sec.code }}" />
+          <div class="course-audit-upload-row">
+            <div style="flex:1 1 220px;min-width:0;">
+              <label class="small" for="file-{{ sec.code }}">Choose file</label>
+              <input class="form__input" id="file-{{ sec.code }}" type="file" name="file" required />
+            </div>
+            <button type="submit" class="btn {% if 'LAB' in sec.code %}btn--secondary{% else %}btn--primary{% endif %}" style="margin:0;">Upload</button>
+          </div>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if owner_stage %}
+  <div class="card card--accent2">
+    <div class="card__head"><h2>Curriculum Committee reviewer</h2></div>
+    <p class="muted" style="margin-top:0;">Select the Curriculum Committee reviewer before signing and submitting to the Program Coordinator.</p>
+    {% if cc_users %}
+    <form method="post" class="form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="set_cc_reviewer" />
+      <label for="id-cc-user">CC reviewer</label>
+      <select class="form__select" id="id-cc-user" name="cc_user" required>
+        <option value="">— Select —</option>
+        {% for u in cc_users %}
+        <option value="{{ u.id }}" {% if audit_request.cc_assigned_to_id == u.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn--secondary">Save reviewer</button>
+    </form>
+    {% else %}
+    <p class="muted" style="margin-top:0;">
+      {% if audit_request.delivery_branch_display %}
+      No Curriculum Committee reviewers are configured for this unit and delivery branch: {{ audit_request.delivery_branch_display }}. Contact your administrator.
+      {% else %}
+      No Curriculum Committee reviewers are configured for this unit and delivery branch. Contact your administrator.
+      {% endif %}
+    </p>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="card">
+    <details class="course-audit-disclosure">
+      <summary class="card__head">
+        <span class="course-audit-disclosure__label">
+          <span class="course-audit-disclosure__chevron">▸</span>
+          <h2>Teaching materials on file</h2>
+        </span>
+      </summary>
+      <div class="course-audit-disclosure__body">
+        <p class="muted" style="margin-top:0;">Review the files uploaded for this audit (no uploads on this step).</p>
+        <div class="course-audit-handouts-grid" style="margin-top: var(--space-lg);">
+          {% for sec in upload_sections %}
+          <div class="course-audit-bucket {{ sec.bucket_css }}">
+            <h3 style="font-size: var(--text-xl); margin: 0 0 0.5rem;">{{ sec.label }}</h3>
+            {% if sec.row and sec.row.artifact.file %}
+            <p class="muted small" style="margin:0;"><strong>{{ sec.row.artifact.original_name }}</strong></p>
+            <p style="margin:0.5rem 0 0;"><a class="btn btn--secondary" href="{{ sec.row.artifact.file.url }}">Download</a></p>
+            {% else %}
+            <p class="muted small" style="margin:0;">No file for this category.</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+  </div>
+    {% if is_pc %}
+      <div class="card card--accent2 course-audit-ai-card{% if course_audit_active_ai_job %} is-running{% endif %}" id="course-audit-ai-card" style="margin-top:var(--space);"
+           {% if course_audit_ai_poll_url %}data-course-audit-ai-poll-url="{{ course_audit_ai_poll_url }}"{% endif %}>
+        <div class="card__head">
+          <h2>AI handout audit</h2>
+        </div>
+        {% if course_audit_ai_bootstrap %}{{ course_audit_ai_bootstrap|json_script:"course-audit-ai-bootstrap" }}{% endif %}
+        {% if course_audit_active_ai_job %}
+          <p class="muted" id="course-audit-ai-line" style="margin-top:0;">Loading status…</p>
+          <p class="muted small" id="course-audit-ai-meta" style="margin:.35rem 0 0;"></p>
+          <p class="muted small" id="course-audit-ai-broker" style="margin:.25rem 0 0;display:none;"></p>
+          <p class="muted small" id="course-audit-ai-stale" style="margin:.5rem 0 0;display:none;"></p>
+          <div id="course-audit-ai-cancel-wrap" style="margin-top:var(--space);{% if course_audit_active_ai_job.status != 'QUEUED' %}display:none{% endif %}">
+          {% if course_audit_active_ai_job.status == 'QUEUED' %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="cancel_ai_job" />
+            <button type="submit" class="btn btn--secondary">Cancel queued AI review</button>
+          </form>
+          {% endif %}
+          </div>
+        {% elif audit_request.status == 'AI_AUDITED' and audit_request.ai_ran_at %}
+          <p class="muted" style="margin-top:0;">Course audit AI review is complete. Review results and edit Program Coordinator criteria below before signing.</p>
+          <p class="muted small" style="margin: .5rem 0 0;">Last run: {{ audit_request.ai_ran_at|date:"d M Y, g:i A" }}</p>
+          {% if can_rerun_course_audit_ai %}
+          <p class="muted small" style="margin: .5rem 0 0;">As a platform superuser you may run the AI handout audit again to test or refresh results.</p>
+          {% endif %}
+        {% elif audit_request.status == 'SENT_TO_PC' %}
+          {% if course_audit_latest_ai_job and course_audit_latest_ai_job.status == 'FAILED' %}
+            {% if audit_request.ai_error %}
+            <p class="flash__item" style="margin-top:0;">{{ audit_request.ai_error }}</p>
+            {% endif %}
+          {% elif not audit_request.ai_ran_at %}
+            <p class="muted" style="margin-top:0;">AI audit has not completed yet. The Program Coordinator can queue a review after checking the submitted materials.</p>
+          {% endif %}
+        {% endif %}
+        {% if can_show_run_course_audit_ai %}
+          <form method="post" id="course-audit-ai-form" style="margin-top:var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="run_ai" />
+            <button type="submit" class="btn btn--primary" id="course-audit-ai-submit">{% if can_rerun_course_audit_ai %}Run AI audit again{% else %}Run AI audit{% endif %}</button>
+          </form>
+        {% elif not has_course_audit_ai %}
+          <p class="muted" style="margin:{% if audit_request.status == 'AI_AUDITED' %}0.75rem 0 0{% else %}0{% endif %};">Set <code style="font-size:0.9em;">OPENAI_API_KEY</code> in the environment (web and Celery worker) to enable Course Audit AI.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  {% if audit_result %}
+  {% with ar=audit_result %}
+  <div class="card card--accent">
+    <details class="course-audit-disclosure">
+      <summary class="card__head">
+        <span class="course-audit-disclosure__label">
+          <span class="course-audit-disclosure__chevron">▸</span>
+          <h2>AI audit results</h2>
+        </span>
+      </summary>
+      <div class="course-audit-disclosure__body">
+        <div class="course-audit-ai">
+          {% if not ar.overall_summary and not ar.action_items and not ar.pc_review and not ar.cc_review %}
+          <p class="muted" style="margin:0;">The AI response did not include the expected sections. Use <strong>Technical details</strong> below to inspect the payload.</p>
+          {% endif %}
+          {% if ar.overall_summary %}
+          <div class="course-audit-ai__block course-audit-ai__block--summary">
+            <h3>Overall summary</h3>
+            <div class="course-audit-criterion__body">{{ ar.overall_summary|linebreaksbr }}</div>
+          </div>
+          {% endif %}
+
+          {% if ar.action_items %}
+          <div class="course-audit-ai__block course-audit-ai__block--actions">
+            <h3>Action items</h3>
+            <ul style="margin:0;padding-left:1.25rem;">
+              {% for item in ar.action_items %}
+              {% if item %}
+              <li class="course-audit-criterion__body" style="margin-bottom:0.35rem;">{{ item }}</li>
+              {% endif %}
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+  {% if ar.pc_review %}
+          <div class="course-audit-ai__block course-audit-ai__block--pc">
+            <h3>Program Coordinator review</h3>
+            {% if is_pc and audit_request.status == 'SENT_TO_PC' or is_pc and audit_request.status == 'AI_AUDITED' %}
+            <form method="post" class="form" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="pc_save_review" />
+              {% for row in ar.pc_review %}
+              <div class="course-audit-criterion">
+                <div class="course-audit-criterion__head">
+                  <span class="course-audit-criterion__name">{{ row.criterion|default:"Criterion" }}</span>
+                </div>
+                <div class="course-audit-criterion__body">
+                  <label class="small">Rating</label>
+                  <select class="form__select" name="pc_rating_{{ forloop.counter0 }}">
+                    <option value="">—</option>
+                    <option value="Below" {% if row.rating|lower == 'below' %}selected{% endif %}>Below</option>
+                    <option value="Meet" {% if row.rating|lower == 'meet' %}selected{% endif %}>Meet</option>
+                    <option value="Above" {% if row.rating|lower == 'above' %}selected{% endif %}>Above</option>
+                  </select>
+                  <label class="small" style="margin-top:.5rem;">Remarks</label>
+                  <textarea class="form__input" rows="3" name="pc_remarks_{{ forloop.counter0 }}">{{ row.remarks }}</textarea>
+                  <label class="small" style="margin-top:.5rem;">Evidence</label>
+                  <textarea class="form__input" rows="3" name="pc_evidence_{{ forloop.counter0 }}">{{ row.evidence }}</textarea>
+                </div>
+              </div>
+              {% endfor %}
+              <button type="submit" class="btn btn--secondary">Save Program Coordinator review</button>
+            </form>
+            {% else %}
+            {% for row in ar.pc_review %}
+            <div class="course-audit-criterion">
+              <div class="course-audit-criterion__head">
+                <span class="course-audit-criterion__name">{{ row.criterion|default:"Criterion" }}</span>
+                {% if row.rating %}<span class="course-audit-criterion__tag">{{ row.rating }}</span>{% endif %}
+              </div>
+              <div class="course-audit-criterion__body">
+                {% if row.remarks %}<p><span class="course-audit-criterion__label">Remarks</span>{{ row.remarks|linebreaksbr }}</p>{% endif %}
+                {% if row.evidence %}<p><span class="course-audit-criterion__label">Evidence</span>{{ row.evidence|linebreaksbr }}</p>{% endif %}
+              </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+          </div>
+          {% endif %}
+
+  {% if ar.cc_review %}
+          <div class="course-audit-ai__block course-audit-ai__block--cc">
+            <h3>Curriculum Committee review</h3>
+            {% if is_cc and audit_request.status == 'SENT_TO_CC' %}
+            <form method="post" class="form" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="cc_save_review" />
+              {% for row in ar.cc_review %}
+              <div class="course-audit-criterion">
+                <div class="course-audit-criterion__head">
+                  <span class="course-audit-criterion__name">{{ row.criterion|default:"Criterion" }}</span>
+                </div>
+                <div class="course-audit-criterion__body">
+                  <label class="small">Result</label>
+                  <select class="form__select" name="cc_yesno_{{ forloop.counter0 }}">
+                    <option value="">—</option>
+                    <option value="Yes" {% if row.yes_no|lower == 'yes' %}selected{% endif %}>Yes</option>
+                    <option value="No" {% if row.yes_no|lower == 'no' %}selected{% endif %}>No</option>
+                  </select>
+                  <label class="small" style="margin-top:.5rem;">Remarks</label>
+                  <textarea class="form__input" rows="3" name="cc_remarks_{{ forloop.counter0 }}">{{ row.remarks }}</textarea>
+                  <label class="small" style="margin-top:.5rem;">Evidence</label>
+                  <textarea class="form__input" rows="3" name="cc_evidence_{{ forloop.counter0 }}">{{ row.evidence }}</textarea>
+                </div>
+              </div>
+              {% endfor %}
+              <button type="submit" class="btn btn--secondary">Save Curriculum Committee review</button>
+            </form>
+            {% else %}
+            {% for row in ar.cc_review %}
+            <div class="course-audit-criterion">
+              <div class="course-audit-criterion__head">
+                <span class="course-audit-criterion__name">{{ row.criterion|default:"Criterion" }}</span>
+                {% if row.yes_no %}<span class="course-audit-criterion__tag">{{ row.yes_no|upper }}</span>{% endif %}
+              </div>
+              <div class="course-audit-criterion__body">
+                {% if row.remarks %}<p><span class="course-audit-criterion__label">Remarks</span>{{ row.remarks|linebreaksbr }}</p>{% endif %}
+                {% if row.evidence %}<p><span class="course-audit-criterion__label">Evidence</span>{{ row.evidence|linebreaksbr }}</p>{% endif %}
+              </div>
+            </div>
+            {% endfor %}
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </details>
+
+  </div>
+  {% endwith %}
+  {% endif %}
+
+  {% if is_creator and audit_request.status == 'DRAFT' or is_creator and audit_request.status == 'IN_PROGRESS' or is_creator and audit_request.status == 'OWNER_SIGNED' %}
+  <div class="card card--accent">
+    <div class="card__head"><h2>Owner sign-off</h2></div>
+    <p class="muted" style="margin-top:0;">Sign as the audit owner before sending this request to the Program Coordinator. Draw in the box or upload an image.</p>
+    {% include "course_audit/partials/signature_canvas_form.html" with form_id="ca-owner-sign-form" canvas_id="ca-owner-sig-canvas" clear_id="ca-owner-sig-clear" data_input_id="ca-owner-sig-data" file_input_id="ca-owner-sig-file" action_value="owner_sign" submit_label="Submit signature" %}
+  </div>
+  {% endif %}
+
+  {% if is_creator and audit_request.status == 'OWNER_SIGNED' %}
+  <div class="card card--accent2">
+    <div class="card__head"><h2>Send to Program Coordinator</h2></div>
+    <p class="muted" style="margin-top:0;">{{ pc_stage_helper|default:"Select the Program Coordinator for this branch." }}</p>
+    {% if pc_users %}
+    <form method="post" class="form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="send_pc" />
+      <label for="id-pc-user">{{ pc_stage_label|default:"Program Coordinator" }}</label>
+      <select class="form__select" id="id-pc-user" name="pc_user" required>
+        <option value="">— Select {% if pc_stage_requires_deputy_assignee %}Deputy PC{% else %}PC{% endif %} —</option>
+        {% for u in pc_users %}
+        <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn--primary">Send for PC review</button>
+    </form>
+    {% elif pc_stage_no_candidates %}
+    <p class="muted">{{ pc_stage_no_candidates_message }}</p>
+    {% else %}
+    <p class="muted">{{ pc_empty_candidates_message|default:"No Program Coordinator is available for this branch. Contact your administrator." }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if can_delegate_pc_to_deputy %}
+  <div class="card card--accent2">
+    <div class="card__head"><h2>Delegate Program Coordinator review</h2></div>
+    <p class="muted" style="margin-top:0;">Delegate this Program Coordinator review to a Deputy Program Coordinator.</p>
+    {% if deputy_pc_users %}
+    <form method="post" class="form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="assign_deputy_pc" />
+      <label for="id-deputy-pc-user">Deputy Program Coordinator</label>
+      <select class="form__select" id="id-deputy-pc-user" name="deputy_pc_user" required>
+        <option value="">— Select —</option>
+        {% for u in deputy_pc_users %}
+        <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn--secondary">Assign Deputy PC</button>
+    </form>
+    {% else %}
+    <p class="muted">No Deputy Program Coordinators are available in this branch.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if is_pc and audit_request.status == 'SENT_TO_PC' or is_pc and audit_request.status == 'AI_AUDITED' %}
+  <div class="card card--accent">
+    <div class="card__head"><h2>Program Coordinator signature</h2></div>
+    <p class="muted" style="margin-top:0;">Sign to complete the Program Coordinator review. Draw in the box or upload an image.</p>
+    {% include "course_audit/partials/signature_canvas_form.html" with form_id="ca-pc-sign-form" canvas_id="ca-pc-sig-canvas" clear_id="ca-pc-sig-clear" data_input_id="ca-pc-sig-data" file_input_id="ca-pc-sig-file" action_value="pc_sign" submit_label="Submit signature" %}
+  </div>
+  {% endif %}
+
+  {% if is_pc and audit_request.status == 'PC_SIGNED' %}
+  <div class="card card--accent2">
+    <div class="card__head"><h2>Submit to selected Curriculum Committee reviewer</h2></div>
+    <p class="muted" style="margin-top:0;">
+      Selected CC reviewer:
+      {% if audit_request.cc_assigned_to %}<strong>{{ audit_request.cc_assigned_to.get_full_name|default:audit_request.cc_assigned_to.username }}</strong>{% else %}<strong>—</strong>{% endif %}
+    </p>
+    <form method="post" class="form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="pc_send_cc" />
+      <button type="submit" class="btn btn--primary">Send to CC reviewer</button>
+    </form>
+    <hr style="margin:var(--space) 0;">
+    <form method="post" class="form" style="margin:0;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="pc_return_owner" />
+      <label for="id-pc-return-note">Return note (optional)</label>
+      <textarea class="form__input" id="id-pc-return-note" name="pc_return_note" rows="3">{{ audit_request.pc_return_note }}</textarea>
+      <button type="submit" class="btn btn--secondary">Return to lecturer for correction</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if is_cc and audit_request.status == 'SENT_TO_CC' %}
+  <div class="card card--accent2">
+    <div class="card__head"><h2>Curriculum Committee signature</h2></div>
+    <p class="muted" style="margin-top:0;">Sign to complete the final Curriculum Committee step. Draw in the box or upload an image.</p>
+    {% include "course_audit/partials/signature_canvas_form.html" with form_id="ca-cc-sign-form" canvas_id="ca-cc-sig-canvas" clear_id="ca-cc-sig-clear" data_input_id="ca-cc-sig-data" file_input_id="ca-cc-sig-file" action_value="cc_sign" submit_label="Submit signature" %}
+  </div>
+  {% endif %}
+
+  {% if can_build_docx %}
+  <div class="card">
+    <div class="card__head"><h2>Course Audit Form</h2></div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="build_docx" />
+      <button type="submit" class="btn btn--secondary">Generate or refresh .docx</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if show_admin_delete %}
+  <div class="card" style="border-color: rgba(224, 96, 96, 0.35);">
+    <div class="card__head">
+      <h2>Administrative removal</h2>
+    </div>
+    <p class="muted" style="margin-top:0;">
+      Platform superusers can remove this audit from normal Course Audit lists and workflows.
+      Central audit history is preserved; this does not delete uploaded files.
+    </p>
+    <form method="post" class="form" style="margin-top: var(--space);" onsubmit="return confirm('Remove this course audit from normal workflows? This cannot be undone from the UI.');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="admin_delete" />
+      <label for="id-deletion-reason">Reason for removal <span class="muted">(required)</span></label>
+      <textarea class="form__input" id="id-deletion-reason" name="deletion_reason" rows="3" required placeholder="e.g. duplicate audit started in error"></textarea>
+      <button type="submit" class="btn btn--danger" style="margin-top: var(--space);">Remove course audit</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+<script>
+  (function () {
+    const card = document.getElementById("course-audit-ai-card");
+    if (!card) return;
+    const pollUrl = card.getAttribute("data-course-audit-ai-poll-url");
+    const lineEl = document.getElementById("course-audit-ai-line");
+    const metaEl = document.getElementById("course-audit-ai-meta");
+    const brokerEl = document.getElementById("course-audit-ai-broker");
+    const staleEl = document.getElementById("course-audit-ai-stale");
+    const cancelWrap = document.getElementById("course-audit-ai-cancel-wrap");
+    const STALE_QUEUED =
+      "This has been queued longer than usual. If it does not move to processing, the web app and background worker may be pointed at different Redis brokers, or the worker may be busy. You can cancel and queue again, or ask an administrator to check worker logs.";
+    const STALE_RUNNING =
+      "Processing is taking longer than usual. If it does not finish, ask an administrator to check worker logs for errors or timeouts.";
+
+    function formatWhen(iso) {
+      if (!iso) return "";
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toLocaleString(undefined, {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        });
+      } catch (_e) {
+        return "";
+      }
+    }
+
+    function applyCourseAuditAiStatus(data) {
+      if (!data || !lineEl) return;
+      if (data.user_message) lineEl.textContent = data.user_message;
+      if (metaEl) {
+        const when = formatWhen(data.created_at);
+        const submitted = when ? "Submitted " + when : "";
+        const startedWhen = formatWhen(data.started_at);
+        const started =
+          startedWhen && data.status === "RUNNING" ? "Started " + startedWhen : "";
+        metaEl.textContent = [data.status_label, submitted, started].filter(Boolean).join(" · ");
+      }
+      if (brokerEl) {
+        const b = (data.broker_task_state || "").trim();
+        if (b) {
+          brokerEl.style.display = "block";
+          let line = "Background task state: " + b;
+          if (data.status === "RUNNING" && b === "STARTED") {
+            line +=
+              " — Celery only reports Started or Finished for this job; Started is normal until the pass ends.";
+          }
+          brokerEl.textContent = line;
+        } else {
+          brokerEl.style.display = "none";
+          brokerEl.textContent = "";
+        }
+      }
+      if (staleEl) {
+        if (data.is_stale) {
+          staleEl.style.display = "block";
+          staleEl.textContent =
+            data.status === "RUNNING" ? STALE_RUNNING : STALE_QUEUED;
+        } else {
+          staleEl.style.display = "none";
+          staleEl.textContent = "";
+        }
+      }
+      if (card && (data.status === "QUEUED" || data.status === "RUNNING")) {
+        card.classList.add("is-running");
+      }
+      if (cancelWrap) {
+        cancelWrap.style.display = data.status === "QUEUED" ? "" : "none";
+      }
+    }
+
+    const bootEl = document.getElementById("course-audit-ai-bootstrap");
+    if (bootEl) {
+      try {
+        applyCourseAuditAiStatus(JSON.parse(bootEl.textContent));
+      } catch (_e) {}
+    }
+
+    if (pollUrl) {
+      let pollMs = 2200;
+      async function poll() {
+        try {
+          const res = await fetch(pollUrl, {
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+          });
+          if (!res.ok) {
+            window.setTimeout(poll, pollMs);
+            return;
+          }
+          const data = await res.json();
+          applyCourseAuditAiStatus(data);
+          if (data.is_terminal) {
+            window.location.reload();
+            return;
+          }
+        } catch (_e) {}
+        window.setTimeout(poll, pollMs);
+      }
+      poll();
+    }
+    const form = document.getElementById("course-audit-ai-form");
+    const submit = document.getElementById("course-audit-ai-submit");
+    if (form && card && submit) {
+      form.addEventListener("submit", function () {
+        submit.disabled = true;
+        submit.textContent = "Queueing review…";
+      });
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+  <div class="page fyp-proposal-detail">
+    <div class="page__header">
+      <h1>Proposal detail</h1>
+      <p class="muted">{{ dashboard_title }}</p>
+      <p class="muted">
+        <a href="{% url 'final_year_projects:home' %}">FYP home</a>
+        {% if hou_review_url %}
+        · <a href="{{ hou_review_url }}">HoU package review</a>
+        {% else %}
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization Dashboard</a>
+        · <a href="{{ proposals_url }}">Proposals</a>
+        {% endif %}
+      </p>
+      {% if hou_review_url %}
+      <p style="margin-top:0.5rem;">
+        <a class="btn btn--small" href="{{ hou_review_url }}">Back to HoU package review</a>
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>{{ proposal.title|default:"Untitled — awaiting supervisor submission" }}</h2>
+      </div>
+      <p class="muted small">
+        {{ proposal.assignment.get_level_display }}
+        · {{ proposal.assignment.supervisor.get_full_name|default:proposal.assignment.supervisor.username }}
+        · Slot {{ proposal.slot }}
+      </p>
+      <p style="margin-top:0.5rem;"><span class="badge badge--{{ detail_badge_key }}">{{ detail_badge_label }}</span></p>
+      {% if ai_coordinator_path %}
+      <div class="fyp-proposal-detail__status-row muted small">
+        <span>{{ ai_review_summary_line }}</span>
+        <span class="fyp-proposal-detail__status-sep">·</span>
+        <span>{{ lpc_decision_summary_line }}</span>
+      </div>
+      {% elif panel_review_label and not ai_coordinator_path %}
+      <p class="muted small" style="margin-top:0.5rem;">{{ panel_review_label }}</p>
+      {% endif %}
+      {% if show_panel_not_assigned and not ai_coordinator_path %}
+      <p class="muted small" style="margin:0;">Panel members are not assigned for this level.</p>
+      {% endif %}
+      {% if template_not_open_message and not ai_coordinator_path %}
+      <p class="muted small" style="margin:0;">{{ template_not_open_message }}</p>
+      {% endif %}
+    </div>
+
+    {% include "final_year_projects/partials/proposal_content_card.html" %}
+
+    {% include "final_year_projects/partials/proposal_ai_review_card.html" %}
+
+    {% include "final_year_projects/partials/proposal_coordinator_decision.html" %}
+
+    {% include "final_year_projects/partials/proposal_coordinator_decision_correction.html" %}
+
+    {% if proposal_hou.show_hou_return_routing_card %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Action required after HoU return</h2></div>
+      <p class="muted small" style="margin:0 0 0.75rem;">
+        The Head of Unit returned this proposal. Choose how it should be corrected before resubmission.
+      </p>
+      {% if proposal_hou.hou_return_remarks %}
+      <p class="muted small" style="margin:0 0 0.35rem;"><strong>HoU remarks:</strong> {{ proposal_hou.hou_return_remarks }}</p>
+      {% endif %}
+      {% if proposal_hou.hou_returned_by %}
+      <p class="muted small" style="margin:0 0 0.35rem;">Returned by: {{ proposal_hou.hou_returned_by }}</p>
+      {% endif %}
+      {% if proposal_hou.hou_returned_at %}
+      <p class="muted small" style="margin:0 0 0.75rem;">Returned at: {{ proposal_hou.hou_returned_at|date:"d M Y, g:i A" }}</p>
+      {% endif %}
+      <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+        <button
+          type="button"
+          class="btn btn--small js-hou-route-open"
+          data-dialog="hou-return-route-lpc-{{ proposal.pk }}"
+        >Return to Level Project Coordinator</button>
+        <button
+          type="button"
+          class="btn btn--small js-hou-route-open"
+          data-dialog="hou-return-route-replacement-{{ proposal.pk }}"
+        >Request replacement proposal</button>
+      </div>
+    </div>
+    {% include "final_year_projects/partials/hou_return_routing_modals.html" %}
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Approval &amp; workspace</h2></div>
+      {% if proposal_hou.can_view_package or student_workspace.hou_approved or student_workspace.hou_returned %}
+      <p class="muted small" style="margin:0;">
+        HoU package: {{ proposal_hou.hou_status_label }}
+      </p>
+      {% if proposal_hou.show_hou_return_routed_status %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ proposal_hou.hou_return_routed_label }}</p>
+      {% endif %}
+      {% if proposal_hou.hou_returned %}
+      {% if proposal_hou.hou_returned_by %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Returned by: {{ proposal_hou.hou_returned_by }}</p>
+      {% endif %}
+      {% if proposal_hou.hou_returned_at %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Returned at: {{ proposal_hou.hou_returned_at|date:"d M Y, g:i A" }}</p>
+      {% endif %}
+      {% if proposal_hou.hou_return_remarks %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Remarks: {{ proposal_hou.hou_return_remarks }}</p>
+      {% endif %}
+      {% if proposal_hou.show_correction_required_message %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ proposal_hou.correction_required_message }}</p>
+      {% endif %}
+      {% endif %}
+      {% endif %}
+      {% if can_hou_return_proposal %}
+      <div style="margin-top:0.75rem;">
+        <button
+          type="button"
+          class="btn btn--small js-hou-return-open"
+          data-dialog="{{ hou_return_modal.dialog_id }}"
+        >Return proposal</button>
+      </div>
+      {% endif %}
+      <p class="muted small" style="margin:{% if proposal_hou.can_view_package or student_workspace.hou_approved or student_workspace.hou_returned or can_hou_return_proposal %}0.35rem{% else %}0{% endif %} 0 0;">
+        Students assigned: {{ student_workspace.student_count }}
+      </p>
+      {% if student_workspace.next_step_label %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Next step: {{ student_workspace.next_step_label }}</p>
+      {% endif %}
+      {% if student_workspace.workspace_status_label %}
+      <p class="muted small" style="margin:0.35rem 0 0;">
+        Workspace: {{ student_workspace.workspace_status_label }}
+        {% if student_workspace.open_workspace %}
+        · <a href="{{ student_workspace.open_workspace.url }}">{{ student_workspace.open_workspace.label }}</a>
+        {% endif %}
+      </p>
+      {% elif workspace %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Workspace: <a href="{{ workspace.url }}">{{ workspace.label }}</a></p>
+      {% endif %}
+      {% if student_workspace.can_assign_students %}
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--small btn--primary" href="{{ student_workspace.assign_students_url }}">Assign students</a>
+      </p>
+      {% elif student_workspace.can_manage_students %}
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--small btn--primary" href="{{ student_workspace.manage_students_url }}">Manage students</a>
+      </p>
+      {% elif student_workspace.show_awaiting_readonly %}
+      <p class="muted small" style="margin-top:0.75rem;">Awaiting student assignment</p>
+      {% elif student_workspace.show_finalize_readonly %}
+      <p class="muted small" style="margin-top:0.75rem;">Finalize student group and open workspace</p>
+      {% endif %}
+      {% if proposal_hou.show_include_hou or proposal_hou.show_remove_hou %}
+      <div style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.35rem;">
+        {% if proposal_hou.show_include_hou %}
+        <form method="post" action="{{ proposal_hou.toggle_hou_url }}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="selected" value="1" />
+          {% if proposal_hou.proposals_url %}
+          <input type="hidden" name="next" value="{{ proposal_hou.proposals_url }}" />
+          {% endif %}
+          <button type="submit" class="btn btn--small">Include in HoU package</button>
+        </form>
+        {% endif %}
+        {% if proposal_hou.show_remove_hou %}
+        <form method="post" action="{{ proposal_hou.toggle_hou_url }}" style="margin:0;">
+          {% csrf_token %}
+          <input type="hidden" name="selected" value="0" />
+          {% if proposal_hou.proposals_url %}
+          <input type="hidden" name="next" value="{{ proposal_hou.proposals_url }}" />
+          {% endif %}
+          <button type="submit" class="btn btn--small">Remove from HoU package</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if proposal_hou.proposals_url and hou_package.can_submit %}
+      <p class="muted small" style="margin:0.5rem 0 0;">
+        Submit the package from the <a href="{{ proposal_hou.proposals_url }}">Proposals</a> page.
+      </p>
+      {% endif %}
+      {% endif %}
+    </div>
+
+    {% if can_hou_return_proposal and hou_return_modal %}
+    {% include "final_year_projects/partials/hou_proposal_return_modal.html" with modal=hou_return_modal %}
+    {% include "final_year_projects/partials/hou_proposal_return_modal_script.html" %}
+    {% endif %}
+
+    {% if can_revise %}
+    <p>
+      <a class="btn btn--primary" href="{{ revise_url }}">Revise proposal</a>
+    </p>
+    {% elif show_send_to_panel and not ai_coordinator_path %}
+    <p>
+      <form method="post" action="{{ send_to_panel_url }}" style="margin:0;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--primary">Send to panel</button>
+      </form>
+    </p>
+    {% elif not read_only and proposal.status == 'DRAFT' %}
+    <p>
+      <a class="btn btn--primary" href="{% url 'final_year_projects:supervisor_proposals' proposal.assignment_id %}">Fill proposal</a>
+    </p>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+  <style>
+    .fyp-proposal-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    @media (max-width: 1100px) {
+      .fyp-proposal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .fyp-proposal-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-proposal-card {
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      min-height: 0;
+    }
+    .fyp-summary-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      margin-top: 0.5rem;
+    }
+    .fyp-summary-metrics span {
+      font-size: 0.9rem;
+    }
+    .fyp-level-section {
+      margin-bottom: var(--space-lg);
+    }
+    .fyp-level-section__head {
+      margin-bottom: var(--space-sm);
+    }
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization Dashboard</a>
+        · Proposals
+      </p>
+      <div class="fyp-summary-metrics muted">
+        <span><strong>{{ summary.total_requests }}</strong> proposal request{{ summary.total_requests|pluralize }}</span>
+        <span><strong>{{ summary.awaiting_submission }}</strong> awaiting supervisor</span>
+        <span><strong>{{ summary.in_proposal_review }}</strong> in proposal review</span>
+        <span><strong>{{ summary.approved_by_lpc }}</strong> approved by LPC</span>
+        {% if summary.awaiting_lpc_decision %}
+        <span><strong>{{ summary.awaiting_lpc_decision }}</strong> awaiting LPC decision</span>
+        {% endif %}
+        {% if summary.revision_requested %}
+        <span><strong>{{ summary.revision_requested }}</strong> revision requested</span>
+        {% endif %}
+        {% if summary.ai_review_ready %}
+        <span><strong>{{ summary.ai_review_ready }}</strong> review guidance ready</span>
+        {% endif %}
+        <span><strong>{{ summary.hou_approved }}</strong> approved by HoU</span>
+        {% if summary.returned_by_hou %}
+        <span><strong>{{ summary.returned_by_hou }}</strong> returned by HoU</span>
+        {% endif %}
+      </div>
+      <p class="muted small" style="margin:0.35rem 0 0;">Counts reflect current proposal requests; archived history is excluded.</p>
+      {% if can_assign_requests %}
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--small btn--primary" href="{{ assign_requests_url }}">Assign proposal requests</a>
+      </p>
+      {% endif %}
+    </div>
+
+    {% if hou_package.can_view %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head" style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0; font-size:1rem;">Head of Unit package</h2>
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package.state_label }}</p>
+          {% if hou_package.decision_counts_line %}
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package.decision_counts_line }}</p>
+          {% endif %}
+          {% if hou_package.package_review_note %}
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package.package_review_note }}</p>
+          {% endif %}
+          {% if hou_package.returned_remarks %}
+          <p class="muted small" style="margin:0.35rem 0 0;">Return remarks: {{ hou_package.returned_remarks|truncatechars:200 }}</p>
+          {% endif %}
+        </div>
+        {% if hou_package.can_submit %}
+        <form method="post" action="{{ hou_package.submit_url }}" style="margin:0;">
+          {% csrf_token %}
+          {% if hou_package.proposals_url %}
+          <input type="hidden" name="next" value="{{ hou_package.proposals_url }}" />
+          {% endif %}
+          <button type="submit" class="btn btn--small btn--primary">Submit HoU package</button>
+        </form>
+        {% elif hou_package.submit_disabled_reason and hou_package.editable %}
+        <p class="muted small" style="margin:0;">{{ hou_package.submit_disabled_reason }}</p>
+        {% endif %}
+      </div>
+      <p class="muted small" style="margin:0;">
+        {{ hou_package.selected_count }} included · {{ hou_package.eligible_count }} coordinator-approved eligible
+      </p>
+    </div>
+    {% endif %}
+
+    {% for section in level_sections %}
+    <div class="card fyp-level-section">
+      <div class="fyp-level-section__head">
+        <h2 style="margin:0; font-size:1.05rem;">{{ section.label }}</h2>
+        {% if section.coordinator_name %}
+        <p class="muted small" style="margin:0.25rem 0 0;">Level Project Coordinator: {{ section.coordinator_name }}</p>
+        {% endif %}
+        <p class="muted small" style="margin:0.25rem 0 0;">{{ section.proposal_count }} proposal request{{ section.proposal_count|pluralize }}</p>
+      </div>
+
+      {% if section.cards %}
+      <div class="fyp-proposal-grid">
+        {% for card in section.cards %}
+        <div class="card fyp-proposal-card">
+          <h3 style="margin:0; font-size:0.95rem; line-height:1.35;">
+            {% if card.submitted %}{{ card.proposal.title|default:"(no title)"|truncatechars:64 }}{% else %}Untitled — awaiting supervisor submission{% endif %}
+          </h3>
+          <p class="muted small" style="margin:0;">{{ card.supervisor_name }} · {{ card.level_label }}</p>
+          <p style="margin:0;"><span class="badge badge--{{ card.status_badge }}">{{ card.status_display }}</span></p>
+          {% if card.show_review_columns %}
+          <p class="muted small" style="margin:0;">AI-assisted review: {{ card.ai_review_label }}</p>
+          <p class="muted small" style="margin:0;">Coordinator: {{ card.coordinator_label }}</p>
+          {% elif card.panel_review_label %}
+          <p class="muted small" style="margin:0;">{{ card.panel_review_label }}</p>
+          {% elif card.review_workflow_disabled_message %}
+          <p class="muted small" style="margin:0;">{{ card.review_workflow_disabled_message }}</p>
+          {% elif card.ai_review_label %}
+          <p class="muted small" style="margin:0;">{{ card.ai_review_label }}</p>
+          {% endif %}
+          {% if card.show_panel_not_assigned and not ai_coordinator_path %}
+          <p class="muted small" style="margin:0;">Panel members are not assigned for this level.</p>
+          {% endif %}
+          {% if card.template_not_open_message and not ai_coordinator_path %}
+          <p class="muted small" style="margin:0;">{{ card.template_not_open_message }}</p>
+          {% endif %}
+          {% if card.student_workspace.open_workspace %}
+          <p class="muted small" style="margin:0;"><a href="{{ card.student_workspace.open_workspace.url }}">{{ card.student_workspace.open_workspace.label }}</a></p>
+          {% elif card.workspace %}
+          <p class="muted small" style="margin:0;"><a href="{{ card.workspace.url }}">{{ card.workspace.label }}</a></p>
+          {% endif %}
+          {% if card.student_workspace.show_awaiting_readonly %}
+          <p class="muted small" style="margin:0;">Awaiting student assignment</p>
+          {% elif card.student_workspace.show_finalize_readonly %}
+          <p class="muted small" style="margin:0;">Finalize student group and open workspace</p>
+          {% endif %}
+          {% if hou_package.can_view and card.hou_status_label %}
+          <p class="muted small" style="margin:0;">
+            HoU package: {{ card.hou_status_label }}
+            {% if card.hou_returned %}<span class="badge badge--warning">Returned by HoU</span>{% endif %}
+          </p>
+          {% endif %}
+          {% if card.hou_returned and card.hou_return_remarks_snippet %}
+          <p class="muted small" style="margin:0;">HoU remarks: “{{ card.hou_return_remarks_snippet|truncatechars:120 }}”</p>
+          {% endif %}
+          {% if card.show_correction_required_note %}
+          <p class="muted small" style="margin:0;">{{ card.correction_required_note }}</p>
+          {% endif %}
+          <div style="margin-top:auto; display:flex; flex-wrap:wrap; gap:0.35rem; padding-top:0.35rem;">
+            <a class="btn btn--small {% if card.action.primary %}btn--primary{% endif %}" href="{{ card.action.url }}">{{ card.action.label }}</a>
+            {% if card.student_workspace.can_assign_students %}
+            <a class="btn btn--small btn--primary" href="{{ card.student_workspace.assign_students_url }}">Assign students</a>
+            {% elif card.student_workspace.can_manage_students %}
+            <a class="btn btn--small btn--primary" href="{{ card.student_workspace.manage_students_url }}">Manage students</a>
+            {% endif %}
+            {% if card.show_review_returned_proposal %}
+            <a class="btn btn--small btn--primary" href="{{ card.review_returned_proposal_url }}">Review returned proposal</a>
+            {% endif %}
+            {% if card.show_include_hou %}
+            <form method="post" action="{{ card.toggle_hou_url }}" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="selected" value="1" />
+              {% if card.hou_next_url %}
+              <input type="hidden" name="next" value="{{ card.hou_next_url }}" />
+              {% endif %}
+              <button type="submit" class="btn btn--small">Include in HoU package</button>
+            </form>
+            {% endif %}
+            {% if card.show_remove_hou %}
+            <form method="post" action="{{ card.toggle_hou_url }}" style="margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="selected" value="0" />
+              {% if card.hou_next_url %}
+              <input type="hidden" name="next" value="{{ card.hou_next_url }}" />
+              {% endif %}
+              <button type="submit" class="btn btn--small">Remove from HoU package</button>
+            </form>
+            {% endif %}
+            {% if card.show_send_to_panel %}
+            <form method="post" action="{{ card.send_to_panel_url }}" style="margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--small btn--primary">Send to panel</button>
+            </form>
+            {% endif %}
+            {% if card.can_request_ai %}
+            <form method="post" action="{{ card.request_ai_url }}" style="margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--small">Request AI-assisted review</button>
+            </form>
+            {% endif %}
+            {% if card.can_delete %}
+            <form method="post" action="{% url 'final_year_projects:specialization_proposal_delete_empty' cycle.pk template.pk card.proposal.pk %}" style="margin:0;" onsubmit="return confirm('Remove this empty proposal request?');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--small">Remove request</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% elif section.empty_message %}
+      <p class="muted small">{{ section.empty_message }}</p>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="card">
+      <p class="muted">No proposals in your scope yet.</p>
+    </div>
+    {% endfor %}
+  </div>
+{% endblock %}

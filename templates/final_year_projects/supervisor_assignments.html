@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load fyp_tags %}
+{% block title %}FYP supervisors · {{ template.specialization }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:1rem;">
+      <div>
+        <h1>Supervisor assignments</h1>
+        <p class="muted">{{ template.specialization }} · {{ template.unit }} · {{ template.get_branch_display }}</p>
+      </div>
+      <div style="flex-shrink:0;">
+        <a class="btn btn--secondary" href="{{ proposals_back_url }}">{{ proposals_back_label }}</a>
+      </div>
+    </div>
+
+    {% for value, label in levels %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>{{ label }}</h2></div>
+      {% with rows=supervisor_assignments_by_level|get_item:value %}
+      {% if rows %}
+      <ul class="list">
+        {% for a in rows %}
+        <li class="list__row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+          <div style="flex:1; min-width:12rem;">
+            <div class="list__title">{{ a.supervisor.get_full_name|default:a.supervisor.username }}</div>
+            <div class="muted small" style="margin-top:0.25rem;">
+              {% for p in a.proposals.all|dictsort:"slot" %}
+                <span class="badge">{{ p.get_status_display }} · slot {{ p.slot }}</span>
+                {% if p.title %}<span class="muted"> — {{ p.title|truncatechars:48 }}</span>{% endif %}
+                {% if not forloop.last %}<br/>{% endif %}
+              {% endfor %}
+            </div>
+            {% if value in manageable_levels %}
+            <form method="post" action="{% url 'final_year_projects:update_supervisor_proposal_count' template.pk %}" class="form" style="margin-top:0.75rem; display:flex; flex-wrap:wrap; gap:0.5rem; align-items:flex-end;">
+              {% csrf_token %}
+              <input type="hidden" name="assignment_id" value="{{ a.pk }}" />
+              <div>
+                <label for="req_{{ a.pk }}">Required proposals</label>
+                <input class="form__input" type="number" name="required_proposal_count" id="req_{{ a.pk }}" min="1" max="10" value="{{ a.required_proposal_count }}" style="max-width:5rem;">
+              </div>
+              <button type="submit" class="btn btn--small">Update requirement</button>
+            </form>
+            {% endif %}
+          </div>
+          {% if value in manageable_levels %}
+          <form method="post" action="{% url 'final_year_projects:remove_supervisor' template.pk %}" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="supervisor_id" value="{{ a.supervisor_id }}" />
+            <input type="hidden" name="return_to" value="manage" />
+            <button type="submit" class="btn btn--small">Remove</button>
+          </form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No supervisors assigned for this level yet.</p>
+      {% endif %}
+      {% endwith %}
+      {% if value in manageable_levels %}
+      <form method="post" action="{% url 'final_year_projects:assign_supervisor' template.pk %}" class="form" style="margin-top: var(--space-md); display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end;">
+        {% csrf_token %}
+        <input type="hidden" name="level" value="{{ value }}" />
+        <input type="hidden" name="return_to" value="manage" />
+        <div>
+          <label for="sup_{{ value }}">Add supervisor</label>
+          <select class="form__input" name="supervisor_id" id="sup_{{ value }}">
+            {% for u in staff_users %}
+            <option value="{{ u.pk }}">{{ u.staff_profile.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn--primary">Assign</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+{% endblock %}

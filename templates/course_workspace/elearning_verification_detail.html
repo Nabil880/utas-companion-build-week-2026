@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Student E-learning Verification · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Student E-learning Verification</h1>
+      <p class="muted">{{ course_display_code|default:offering.course.code }} — {{ offering.course.title }} · {{ offering.term.term_label }}</p>
+      <p class="muted small">
+        Staff: <strong>{{ verification.staff_profile.name }}</strong>
+        · {{ offering.get_branch_display }}{% if offering.unit %} · {{ offering.unit }}{% endif %}
+        · Status: <strong>{{ verification.get_status_display }}</strong>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Availability</h2></div>
+      {% if week10.is_open %}
+        <p class="muted">Student verification is open. Share the link below with your students through e-learning or Microsoft Teams.</p>
+      {% else %}
+        <p class="muted">
+          Student verification opens in Week 10{% if week10.open_date %} (on {{ week10.open_date|date:"d M Y" }}){% endif %}.
+          {% if not week10.open_date %} The Program Coordinator must set the Week 1 start date first.{% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    {% if week10.is_open %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head"><h2>Shareable student link</h2></div>
+        <p class="muted small">Students open this link, enter their ID and section, and answer three Yes/No questions.</p>
+        <p style="word-break: break-all;"><code>{{ share_url }}</code></p>
+        <p style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap:0.5rem;">
+          <a class="btn btn--ghost" href="{{ share_url }}" target="_blank" rel="noopener">Open student form</a>
+          {% if can_manage and verification.status != "CLOSED" %}
+            <form method="post" action="{% url 'course_workspace:elearning_verification_close' offering.pk %}" style="margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--ghost">Close responses</button>
+            </form>
+          {% elif can_manage and verification.status == "CLOSED" %}
+            <form method="post" action="{% url 'course_workspace:elearning_verification_open' offering.pk %}" style="margin:0;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn--ghost">Reopen responses</button>
+            </form>
+          {% endif %}
+        </p>
+      </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Response summary</h2>
+        <span class="pill">{{ summary.unique_response_count }} responses</span>
+      </div>
+      <p class="muted small">
+        At least 5 unique student responses are required. Each item is available when 70% or more responses are Yes.
+      </p>
+      <div style="overflow-x:auto;">
+        <table class="table" style="width:100%;">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Question</th>
+              <th style="width:8rem;">Yes %</th>
+              <th style="width:9rem;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for q in questions %}
+              <tr>
+                <td>{{ q.item }}</td>
+                <td class="muted small">{{ q.text }}</td>
+                <td>
+                  {% if q.key == "q1" %}{{ summary.q1_yes_percent }}%{% elif q.key == "q2" %}{{ summary.q2_yes_percent }}%{% else %}{{ summary.q3_yes_percent }}%{% endif %}
+                </td>
+                <td>
+                  {% if q.key == "q1" %}{% with s=summary.q1_status %}{% include "course_workspace/partials/_elearning_status_badge.html" %}{% endwith %}
+                  {% elif q.key == "q2" %}{% with s=summary.q2_status %}{% include "course_workspace/partials/_elearning_status_badge.html" %}{% endwith %}
+                  {% else %}{% with s=summary.q3_status %}{% include "course_workspace/partials/_elearning_status_badge.html" %}{% endwith %}{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small" style="margin-top: var(--space);">
+        Individual student IDs and responses are not shown here. Only aggregate results are visible to staff.
+      </p>
+    </div>
+
+    <p style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+      <a class="btn btn--ghost" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+    </p>
+  </div>
+{% endblock %}

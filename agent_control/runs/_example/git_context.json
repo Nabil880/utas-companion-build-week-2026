@@ -1,0 +1,15 @@
+{
+  "repo_root": "C:\\workspace\\utascompanion",
+  "branch": "main",
+  "head_sha": "example0000000000000000000000000000000001",
+  "is_dirty": false,
+  "status_porcelain": [],
+  "changed_files": [
+    {"status": "M", "path": "apps/advising/views.py"},
+    {"status": "M", "path": "templates/advising/advisory_audit_run_detail.html"}
+  ],
+  "diff_stat": " apps/advising/views.py                              | 2 +-\n templates/advising/advisory_audit_run_detail.html   | 2 +-\n 2 files changed, 2 insertions(+), 2 deletions(-)",
+  "truncated_diff": "diff --git a/templates/advising/advisory_audit_run_detail.html b/templates/advising/advisory_audit_run_detail.html\n--- a/templates/advising/advisory_audit_run_detail.html\n+++ b/templates/advising/advisory_audit_run_detail.html\n@@ -1,5 +1,5 @@\n-        <span class=\"badge\">Returned</span>\n+        <span class=\"badge\">Action needed</span>",
+  "untracked_files": [],
+  "collection_error": null
+}

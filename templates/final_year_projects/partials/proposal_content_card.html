@@ -1,0 +1,61 @@
+<div class="card fyp-proposal-content" style="margin-bottom: var(--space-lg);">
+  <div class="card__head"><h2>Proposal content</h2></div>
+  {% if proposal_content.has_content %}
+  <div class="fyp-proposal-content__body">
+    {% if proposal_content.description %}
+    <section class="fyp-proposal-content__section">
+      <h3 class="fyp-proposal-content__label">Description</h3>
+      <div class="fyp-proposal-content__text muted small">{{ proposal_content.description|linebreaksbr }}</div>
+    </section>
+    {% endif %}
+    {% if proposal_content.objectives_lines %}
+    <section class="fyp-proposal-content__section">
+      <h3 class="fyp-proposal-content__label">Objectives</h3>
+      {% if proposal_content.objectives_lines|length > 1 %}
+      <ul class="fyp-proposal-content__list muted small">
+        {% for line in proposal_content.objectives_lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="fyp-proposal-content__text muted small">{{ proposal_content.objectives_lines.0|linebreaksbr }}</div>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if proposal_content.expected_outcomes_lines %}
+    <section class="fyp-proposal-content__section">
+      <h3 class="fyp-proposal-content__label">Expected outcomes</h3>
+      {% if proposal_content.expected_outcomes_lines|length > 1 %}
+      <ul class="fyp-proposal-content__list muted small">
+        {% for line in proposal_content.expected_outcomes_lines %}
+        <li>{{ line }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="fyp-proposal-content__text muted small">{{ proposal_content.expected_outcomes_lines.0|linebreaksbr }}</div>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% if proposal_content.nature_of_project %}
+    <section class="fyp-proposal-content__section">
+      <h3 class="fyp-proposal-content__label">Nature of project</h3>
+      <div class="fyp-proposal-content__text muted small">{{ proposal_content.nature_of_project|linebreaksbr }}</div>
+    </section>
+    {% endif %}
+    {% if proposal_content.software_used %}
+    <section class="fyp-proposal-content__section">
+      <h3 class="fyp-proposal-content__label">Software/tools</h3>
+      <div class="fyp-proposal-content__text muted small">{{ proposal_content.software_used|linebreaksbr }}</div>
+    </section>
+    {% endif %}
+    {% if proposal_content.idea_source %}
+    <section class="fyp-proposal-content__section">
+      <h3 class="fyp-proposal-content__label">Idea source</h3>
+      <div class="fyp-proposal-content__text muted small">{{ proposal_content.idea_source|linebreaksbr }}</div>
+    </section>
+    {% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No proposal content submitted yet.</p>
+  {% endif %}
+</div>

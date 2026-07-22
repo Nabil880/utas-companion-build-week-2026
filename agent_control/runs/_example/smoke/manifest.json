@@ -1,0 +1,14 @@
+{
+  "run_id": "_example",
+  "smoke_preset": "dashboard",
+  "smoke_role": "lecturer",
+  "base_url": "http://localhost:8000",
+  "dry_run": false,
+  "exit_code": 1,
+  "command": "cd C:/workspace/utascompanion/agent_control/smoke && npx playwright test tests/00-login.spec.ts tests/10-dashboard.spec.ts",
+  "screenshots": [
+    "smoke/screenshots/001-login-page.png",
+    "smoke/screenshots/002-dashboard-lecturer.png"
+  ],
+  "generated_at": "2026-06-07 16:47 UTC"
+}

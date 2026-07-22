@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Archive request · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Semester Archive Request</h1>
+      <p class="muted">{{ archive_request.term.term_label }} · {{ archive_request.get_branch_display }} · {{ archive_request.unit }}</p>
+      <p><span class="pill">{{ archive_request.get_status_display }}</span></p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <dl class="muted" style="display:grid; gap:0.5rem;">
+        <div><strong>Requested by:</strong> {{ archive_request.requested_by.get_full_name|default:archive_request.requested_by.username }}</div>
+        <div><strong>Requested at:</strong> {{ archive_request.requested_at|date:"d M Y H:i" }}</div>
+        {% if archive_request.request_note %}
+          <div><strong>Request note:</strong> {{ archive_request.request_note }}</div>
+        {% endif %}
+        {% if archive_request.review_remarks %}
+          <div><strong>Review remarks:</strong> {{ archive_request.review_remarks }}</div>
+        {% endif %}
+        {% if archive_request.reviewed_by_id %}
+          <div><strong>Reviewed by:</strong> {{ archive_request.reviewed_by.get_full_name|default:archive_request.reviewed_by.username }}</div>
+        {% endif %}
+      </dl>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>{% if archive_request.status == "APPROVED" %}Archived offerings{% else %}Active offerings included{% endif %}</h2>
+        <span class="pill">{{ offering_count }}</span>
+      </div>
+      {% if offerings %}
+        <ul class="list">
+          {% for o in offerings %}
+            <li class="list__row">
+              <div class="list__title">{{ o.course.code }} — {{ o.course.title }}</div>
+              <div class="muted small">
+                {% if o.specialization %}{{ o.specialization }} · {% endif %}{{ o.get_status_display }}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No offerings in this scope.</p>
+      {% endif %}
+    </div>
+
+    {% if can_act %}
+      <div class="card card--narrow">
+        <form method="post" class="form">
+          {% csrf_token %}
+          <div class="form__group">
+            <label for="review_remarks">Review remarks</label>
+            <textarea id="review_remarks" name="review_remarks" class="form__textarea" rows="3" placeholder="Required when returning"></textarea>
+          </div>
+          <div style="margin-top: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem;">
+            <button class="btn btn--primary" type="submit" name="action" value="approve">Approve Archive</button>
+            <button class="btn" type="submit" name="action" value="return">Return for Revision</button>
+            <a class="btn btn--ghost" href="{% url 'course_workspace:archive_requests' %}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    {% else %}
+      <p>
+        <a class="btn" href="{% url 'course_workspace:archive_requests' %}">Back to list</a>
+      </p>
+    {% endif %}
+  </div>
+{% endblock %}

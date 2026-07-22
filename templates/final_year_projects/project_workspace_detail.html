@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} · UTAS Companion{% endblock %}
+{% block content %}
+  {% with wc=workspace_control %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ page_title }}</h1>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization Dashboard</a>
+        · <a href="{{ workspaces_url }}">Workspaces</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Project overview</h2></div>
+      <p style="margin:0.35rem 0;"><strong>{{ wc.project.title }}</strong></p>
+      <p class="muted small" style="margin:0;">
+        {{ wc.project.specialization }} · {{ wc.project.level_label }} · {{ wc.project.cycle_label }}
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">Supervisor: {{ wc.project.supervisor_name }}</p>
+      <p class="muted small" style="margin:0;">Students: {{ wc.project.student_summary }} ({{ wc.project.student_count }})</p>
+      <p style="margin:0.5rem 0 0;"><span class="badge badge--approved">{{ wc.project.status_label }}</span></p>
+      {% if wc.project.reference_code %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Reference: {{ wc.project.reference_code }}</p>
+      {% endif %}
+    </div>
+
+    {% if wc.next_actions.primary_actions or wc.next_actions.more_actions %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Next actions</h2></div>
+      {% if wc.next_actions.primary_actions %}
+      <p style="margin:0;">
+        {% for action in wc.next_actions.primary_actions %}
+        <a class="btn{% if forloop.first %} btn--primary{% endif %}" href="{{ action.url }}" style="margin:0 0.5rem 0.5rem 0;">{{ action.label }}</a>
+        {% endfor %}
+      </p>
+      {% endif %}
+      {% if wc.next_actions.more_actions %}
+      <p class="muted small" style="margin:0.75rem 0 0.25rem;">More actions</p>
+      <p style="margin:0;">
+        {% for action in wc.next_actions.more_actions %}
+        <a class="btn btn--small" href="{{ action.url }}" style="margin:0 0.5rem 0.5rem 0;">{{ action.label }}</a>
+        {% endfor %}
+      </p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Student group</h2></div>
+      <p class="muted small" style="margin:0;">
+        <strong>{{ wc.student_group.count }}</strong> student{{ wc.student_group.count|pluralize }} assigned
+        · {{ wc.student_group.names_line }}
+      </p>
+      {% if wc.student_group.show_manage_link %}
+      <p style="margin:0.75rem 0 0;">
+        <a class="btn btn--small" href="{{ wc.student_group.manage_students_url }}">{{ wc.student_group.manage_students_label }}</a>
+      </p>
+      {% endif %}
+      {% if wc.student_group.correction.has_active_correction %}
+      <p style="margin:0.5rem 0 0;">
+        <span class="badge badge--warning">{{ wc.student_group.correction.label }}</span>
+        <a class="btn btn--small" href="{{ wc.student_group.correction.url }}">View</a>
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assessment plan</h2></div>
+      <p class="muted small" style="margin:0;">
+        Assessment plan: <strong>{{ wc.assessment_plan_summary.status_label }}</strong>
+        {% if wc.assessment_plan_summary.summary_line %}
+        · {{ wc.assessment_plan_summary.summary_line }}
+        {% endif %}
+      </p>
+      {% if wc.assessment_plan_summary.weights_line %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ wc.assessment_plan_summary.weights_line }}</p>
+      {% endif %}
+      <p style="margin:0.75rem 0 0;">
+        <a class="btn btn--small" href="{{ wc.assessment_plan_summary.plan_url }}">View assessment plan</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assessment components</h2></div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Weight</th>
+            <th>Status</th>
+            <th>Score</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in wc.component_rows %}
+          <tr>
+            <td>{{ row.label }}</td>
+            <td>{{ row.weight }}</td>
+            <td>{{ row.status }}</td>
+            <td>{{ row.score }}</td>
+            <td>
+              {% if row.action_url %}
+              <a class="btn btn--small" href="{{ row.action_url }}">{{ row.action_label }}</a>
+              {% else %}
+              <span class="muted small">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" id="logbook-meetings" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Logbook meetings</h2></div>
+      <p class="muted small" style="margin:0;">
+        Total entries: <strong>{{ wc.logbook_meetings.total_entries }}</strong>
+        · Latest meeting: <strong>{{ wc.logbook_meetings.latest_meeting }}</strong>
+      </p>
+      <p style="margin:0.75rem 0 0;">
+        {% if wc.logbook_meetings.can_add_entry %}
+        <a class="btn btn--primary btn--small" href="{{ wc.logbook_meetings.add_entry_url }}">Add logbook entry</a>
+        {% endif %}
+        <a class="btn btn--small" href="{{ wc.logbook_meetings.open_logbook_url }}">Open logbook</a>
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Final assessment summary</h2></div>
+      <p class="muted small" style="margin:0;">
+        Completion: <strong>{{ wc.final_summary.completion_label }}</strong>
+        · Total: <strong>{{ wc.final_summary.total_label }}</strong>
+        · Final record: <strong>{{ wc.final_summary.record_status_label }}</strong>
+      </p>
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ wc.final_summary.breakdown_line }}</p>
+      {% if wc.final_summary.show_missing_details %}
+      <details style="margin-top:0.5rem;">
+        <summary class="muted small">Missing components</summary>
+        <p class="muted small" style="margin:0.35rem 0 0;">{{ wc.final_summary.missing_components|join:", " }}</p>
+      </details>
+      {% endif %}
+      {% if wc.final_summary.can_view %}
+      <p style="margin:0.75rem 0 0;">
+        <a class="btn btn--small" href="{{ wc.final_summary.summary_url }}">Open assessment summary</a>
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Documents</h2></div>
+      {% if wc.documents.bundle_available %}
+      <p style="margin:0 0 0.5rem;">
+        <a class="btn btn--primary btn--small" href="{{ wc.documents.bundle_url }}">Workspace DOCX bundle</a>
+      </p>
+      {% endif %}
+      <p class="muted small" style="margin:0;">
+        Available finalized documents: <strong>{{ wc.documents.finalized_count }}</strong>
+      </p>
+      {% if wc.documents.export_links %}
+      <ul class="fyp-ai-review-card__list muted small" style="margin:0.5rem 0 0;">
+        {% for link in wc.documents.export_links %}
+        <li>
+          {% if link.available and link.url %}
+          <a href="{{ link.url }}">{{ link.label }}</a>
+          {% elif link.available %}
+          {{ link.label }}
+          {% else %}
+          {{ link.label }} — <span class="muted">{{ wc.documents.pending_note }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% elif not wc.documents.bundle_available %}
+      <p class="muted small" style="margin:0.5rem 0 0;">{{ wc.documents.pending_note }}</p>
+      {% endif %}
+    </div>
+
+    {% if future_sections %}
+    <div class="card">
+      <div class="card__head"><h2>Other project activities</h2></div>
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md);">
+        {% for title, description in future_sections %}
+        <div class="card" style="padding: var(--space-md); opacity: 0.85;">
+          <h3 style="margin:0 0 0.25rem; font-size:0.95rem;">{{ title }}</h3>
+          <p class="muted small" style="margin:0 0 0.35rem;">{{ description }}</p>
+          <span class="badge">Coming later</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endwith %}
+{% endblock %}

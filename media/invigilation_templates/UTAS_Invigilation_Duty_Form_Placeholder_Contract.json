@@ -1,0 +1,67 @@
+{
+  "templates": {
+    "invigilation_duty_swap_form": {
+      "source_file": "Invigilation Duty SWAP FORM.pdf",
+      "output_docx": "Invigilation_Duty_SWAP_FORM_Template.docx",
+      "page": {
+        "size": "Letter",
+        "orientation": "portrait"
+      },
+      "placeholders": {
+        "date_filed": "Date the swap request form is filed",
+        "requester_name": "Requester invigilator name",
+        "requester_duty_date": "Requester invigilation duty date",
+        "requester_duty_time": "Requester invigilation duty time",
+        "requester_room_index_no": "Requester room number or index number",
+        "requester_course_code": "Requester course code",
+        "requester_course_title": "Requester course title",
+        "swap_invigilator_name": "Invigilator who swaps duty with requester",
+        "swap_duty_date": "Swap invigilator duty date",
+        "swap_duty_time": "Swap invigilator duty time",
+        "swap_room_index_no": "Swap invigilator room number or index number",
+        "swap_course_code": "Swap invigilator course code",
+        "swap_course_title": "Swap invigilator course title",
+        "swap_reason": "Reason for requesting an invigilation duty swap"
+      },
+      "signature_placeholders": {
+        "requester_signature": "Signature image of invigilator requester",
+        "swap_invigilator_signature": "Signature image of invigilator swap",
+        "head_of_section_signature": "Signature image of Head of Section",
+        "final_exam_coordinator_signature": "Signature image of Coordinator \u2013 Final Exam Committee"
+      },
+      "repeat_sections": []
+    },
+    "invigilation_duty_replacement_form": {
+      "source_file": "Invigilation Duty Replacement FORM.pdf",
+      "output_docx": "Invigilation_Duty_REPLACEMENT_FORM_Template.docx",
+      "page": {
+        "size": "Letter",
+        "orientation": "portrait"
+      },
+      "placeholders": {
+        "date_filed": "Date the replacement request form is filed",
+        "requester_name": "Requester invigilator name",
+        "requester_duty_date": "Requester invigilation duty date",
+        "requester_duty_time": "Requester invigilation duty time",
+        "requester_room_index_no": "Requester room number or index number",
+        "requester_course_code": "Requester course code",
+        "requester_course_title": "Requester course title",
+        "replacement_invigilator_name": "Name of replacement invigilator",
+        "replacement_reason": "Reason for requesting an invigilation duty replacement"
+      },
+      "signature_placeholders": {
+        "requester_signature": "Signature image of invigilator requester",
+        "replacement_invigilator_signature": "Signature image of replacement invigilator",
+        "head_of_section_signature": "Signature image of Head of Section",
+        "final_exam_coordinator_signature": "Signature image of Coordinator \u2013 Final Exam Committee"
+      },
+      "repeat_sections": []
+    }
+  },
+  "integration_notes": [
+    "Use lowercase snake_case placeholders exactly as written.",
+    "Signature placeholders are image replacement targets; replace the placeholder run with an inline PNG scaled to fit the available signature area.",
+    "No loop or repeated-row structure is required for these two forms.",
+    "Reason placeholders should accept multiline text; keep it within the three-row reason box."
+  ]
+}

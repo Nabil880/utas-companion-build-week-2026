@@ -1,0 +1,33 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}UTAS Companion{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar__inner">
+        <div class="brand">
+          <img src="{% static 'images/utas-logo.png' %}" alt="UTAS" class="brand__logo" />
+          <div class="brand__text">
+            <div class="brand__title">UTAS Companion</div>
+            <div class="brand__subtitle">Course verification</div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="container">
+      {% if messages %}
+        <div class="flash">
+          {% for message in messages %}
+            <div class="flash__item">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

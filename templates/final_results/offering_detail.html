@@ -1,0 +1,710 @@
+{% extends "base.html" %}
+{% block title %}{{ offering.course.code }} · Course Grade Analysis · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ offering.course.code }} — {{ offering.course.title }}</h1>
+      <p class="muted">
+        Created {{ offering.created_at|date:"d M Y, g:i A" }} by {{ offering.created_by.get_full_name|default:offering.created_by.username }}{% if offering.branch %} · {{ offering.branch_display }}{% endif %}
+        {% if course_coordinator_display %} · Course coordinator: <strong>{{ course_coordinator_display }}</strong>{% endif %}
+        {% if course_lecturer_names_display %} · Course lecturer(s): <strong>{{ course_lecturer_names_display|linebreaksbr }}</strong>{% endif %}
+      </p>
+    </div>
+
+    <p><a class="btn btn--ghost" href="{% url 'final_results_list' %}">← Course Grade Analysis</a></p>
+
+    {% if roster_upload_open %}
+      <div class="card" style="margin-top: var(--space-lg);">
+        <div class="card__head">
+          <h2 style="margin:0; white-space:nowrap;">Student list</h2>
+        </div>
+        <p class="muted" style="margin-top: 0;">Upload the Class Absent Percentage PDF. You will review the students found before confirming the list.</p>
+        <form method="post" action="{% url 'final_results_roster_upload' offering.pk %}" enctype="multipart/form-data" class="form">
+          {% csrf_token %}
+          <div class="form__group">
+            <label for="id_pdf_file">Class Absent Percentage PDF</label>
+            <input type="file" name="pdf_file" id="id_pdf_file" class="form__input" accept=".pdf,application/pdf" required />
+          </div>
+          <div style="margin-top: var(--space-lg); display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <button class="btn btn--primary" type="submit">
+              {% if offering.status == 'ROSTER_READY' %}Upload updated student list{% else %}Upload student list{% endif %}
+            </button>
+            {% if latest_import %}
+              <span class="muted small">Latest uploaded list:
+                {% if latest_import.status == 'PARSED' %}
+                  <a href="{% url 'final_results_import_preview' latest_import.pk %}">Review uploaded list</a>
+                {% else %}
+                  {{ latest_import.get_status_display }}
+                {% endif %}
+                · {{ latest_import.created_at|date:"d M Y, g:i A" }}
+              </span>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+    {% elif can_manage and marks_entered %}
+      <div class="card" style="margin-top: var(--space-lg);">
+        <div class="card__head">
+          <h2 style="margin:0; white-space:nowrap;">Student list</h2>
+        </div>
+        <p class="muted" style="margin:0;">Student list upload is closed because marks have started.</p>
+      </div>
+    {% endif %}
+
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0; white-space:nowrap;">MARKS ENTRY</h2>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-top: var(--space-sm);">
+        <div class="card card--accent" style="margin:0; padding:0.9rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #dbeafe 12%);">
+          <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course type</div>
+          <div style="margin-top:0.35rem; font-weight:700;">Type {{ scheme.course_type.type_no|default:"—" }}</div>
+        </div>
+        <div class="card" style="margin:0; padding:0.9rem 1rem;">
+          <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Theory component</div>
+          <div style="margin-top:0.5rem; display:flex; flex-wrap:wrap; gap:0.35rem;">
+            {% with items=scheme.components.theory.items %}
+              {% if items %}
+                {% for k,v in items.items %}
+                  {% if v.enabled %}<span class="pill">{{ k }} {{ v.weight }}%</span>{% endif %}
+                {% endfor %}
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            {% endwith %}
+          </div>
+        </div>
+        <div class="card" style="margin:0; padding:0.9rem 1rem;">
+          <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Lab component</div>
+          <div style="margin-top:0.35rem; font-weight:700;">{% if scheme.lab_enabled %}Yes{% else %}No{% endif %}</div>
+          <div class="muted small" style="margin-top:0.2rem;">{{ scheme.components.lab.items.lab_total.weight }}%</div>
+          {% if scheme.lab_enabled and scheme.components.lab.items.lab_activity.enabled %}
+            <div class="muted small" style="margin-top:0.2rem;">{{ scheme.components.lab.items.lab_activity.activity_count }} slots</div>
+          {% endif %}
+        </div>
+      </div>
+      {% if can_enter_marks and roster_count %}
+        {% if theory_created or lab_created %}
+          <p class="muted small" style="margin-top:0.75rem;">Prepared missing records: theory +{{ theory_created }}, lab +{{ lab_created }}.</p>
+        {% endif %}
+        <div style="margin-top: var(--space-lg);">
+          <a class="btn btn--primary" href="{% url 'final_results_theory_entry' offering.pk %}">Enter theory marks</a>
+          <a class="btn btn--secondary" href="{% url 'final_results_lab_entry' offering.pk %}" style="margin-left:0.5rem;">Enter lab marks</a>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if section_workflow and section_status_summary %}
+    <div class="card" style="margin-top: var(--space-lg); overflow-x:auto;">
+      <div class="card__head">
+        <h2 style="margin:0;">Section status</h2>
+        <p class="muted small" style="margin:0.35rem 0 0 0;">Assigned lecturers submit section marks to the course coordinator for review.</p>
+      </div>
+      <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem;">
+        <thead>
+          <tr>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Section</th>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Lecturer</th>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Status</th>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Submitted</th>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Reviewed</th>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Notes</th>
+            <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in section_status_summary.contributions %}
+          <tr>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.section_label }}</td>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.lecturer.get_full_name|default:row.lecturer.username }}</td>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border);">
+              <span class="badge badge--{% if row.status == 'CONFIRMED_BY_COORDINATOR' %}approved{% elif row.status == 'SUBMITTED_TO_COORDINATOR' %}doing{% elif row.status == 'RETURNED_BY_COORDINATOR' %}todo{% else %}draft{% endif %}">{{ row.status_display }}</span>
+            </td>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{% if row.submitted_at %}{{ row.submitted_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</td>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{% if row.reviewed_at %}{{ row.reviewed_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</td>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.coordinator_notes|default:"—" }}</td>
+            <td style="padding:0.35rem; border-bottom:1px solid var(--border); min-width: 200px;">
+              {% if row.lecturer_id == request.user.id %}
+                {% if row.status == 'DRAFT' or row.status == 'RETURNED_BY_COORDINATOR' %}
+                <form method="post" action="{% url 'final_results_section_submit' offering.pk row.section_label %}" style="display:inline;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn--secondary btn--sm">Submit section to coordinator</button>
+                </form>
+                {% else %}
+                —
+                {% endif %}
+              {% elif can_manage and row.status != 'CONFIRMED_BY_COORDINATOR' %}
+                <form method="post" action="{% url 'final_results_section_confirm' offering.pk row.section_label %}" style="display:inline; margin-right:0.35rem;">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn--primary btn--sm">Confirm section</button>
+                </form>
+                <form method="post" action="{% url 'final_results_section_return' offering.pk row.section_label %}" class="form" style="margin-top:0.35rem;">
+                  {% csrf_token %}
+                  <textarea class="form__textarea" name="return_note" rows="2" placeholder="Return note (required)" required style="min-width:180px;"></textarea>
+                  <button type="submit" class="btn btn--danger btn--sm" style="margin-top:0.25rem;">Return section</button>
+                </form>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if roster_count %}
+      <details class="card" style="margin-top: var(--space-lg); overflow-x:auto;">
+        <summary style="cursor:pointer; list-style:none;">
+          <div class="card__head" style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+            <div style="display:flex; align-items:center; gap:0.65rem; min-width:0;">
+              <span aria-hidden="true" style="font-size:1rem; color:var(--muted, #6b7280);">▸</span>
+              <h2 style="margin:0; white-space:nowrap;">RESULTS READINESS</h2>
+            </div>
+            <span class="muted small" style="white-space:nowrap;">Expand / collapse</span>
+          </div>
+        </summary>
+        <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem;">
+          <thead>
+            <tr>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">S No</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Sec.No</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">STUDENT ID</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Student's Name</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Readiness</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Theory subtotal</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Lab total</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Final total</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Final grade</th>
+              <th style="text-align:left; padding:0.35rem; border-bottom:1px solid var(--border);">Missing required marks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in result_rows %}
+              <tr>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ forloop.counter }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.roster_entry.section_number|default:"—" }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.roster_entry.student_number }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.roster_entry.student_name }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">
+                  <span class="badge badge--{% if row.is_ready %}roster_ready{% else %}draft{% endif %}">{{ row.readiness_label }}</span>
+                </td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.theory_subtotal }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.lab_total }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{% if row.is_ready %}{{ row.final_total }}{% else %}—{% endif %}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">{{ row.final_grade }}</td>
+                <td style="padding:0.35rem; border-bottom:1px solid var(--border);">
+                  {% if row.missing_components %}
+                    {{ row.missing_components|join:", " }}
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if readiness_checks %}
+          <div style="margin-top:0.85rem; display:flex; flex-wrap:wrap; gap:0.5rem;">
+            {% for check in readiness_checks %}
+              <span class="badge badge--{% if check.ready %}roster_ready{% else %}draft{% endif %}">
+                {{ check.label }}: {% if check.ready %}Ready{% else %}Incomplete{% endif %}
+              </span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </details>
+
+      {% if mid_analysis and mid_analysis.enabled %}
+        <details class="card" style="margin-top: var(--space-lg); overflow-x:auto;" id="mid-analysis">
+          <summary style="cursor:pointer; list-style:none;">
+            <div class="card__head" style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+              <div style="display:flex; align-items:center; gap:0.65rem; min-width:0;">
+                <span aria-hidden="true" style="font-size:1rem; color:var(--muted, #6b7280);">▸</span>
+                <h2 style="margin:0; white-space:nowrap;">MID ANALYSIS</h2>
+              </div>
+              <span class="muted small" style="white-space:nowrap;">Expand / collapse</span>
+            </div>
+          </summary>
+          {% if mid_analysis.has_data %}
+            <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-lg);">
+              <div class="card" style="margin:0; padding:0.9rem 1rem;">
+                <div class="muted small">Mid exam date</div>
+                <div style="margin-top:0.35rem; font-weight:700;">{% if mid_analysis.mid_exam_date %}{{ mid_analysis.mid_exam_date|date:"Y-m-d" }}{% else %}—{% endif %}</div>
+              </div>
+              <div class="card" style="margin:0; padding:0.9rem 1rem;">
+                <div class="muted small">Mid max mark</div>
+                <div style="margin-top:0.35rem; font-weight:700;">{{ mid_analysis.mid_max }}</div>
+              </div>
+              <div class="card" style="margin:0; padding:0.9rem 1rem;">
+                <div class="muted small">Students included</div>
+                <div style="margin-top:0.35rem; font-weight:700;">{{ mid_analysis.total_students }}</div>
+              </div>
+              <div class="card" style="margin:0; padding:0.9rem 1rem;">
+                <div class="muted small">Grading scale</div>
+                <div style="margin-top:0.35rem; font-weight:700;">New grading scale</div>
+              </div>
+            </div>
+            <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem;">
+              <thead><tr><th>Grade</th><th>Count</th><th>Percent</th></tr></thead>
+              <tbody>
+                {% for row in mid_analysis.rows %}
+                  <tr><td>{{ row.grade }}</td><td>{{ row.count }}</td><td>{{ row.percent }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            <div style="margin-top: var(--space-lg);">
+              {% include "final_results/partials/grade_distribution_bars.html" with rows=mid_analysis.rows title="Mid grade distribution (%)" %}
+            </div>
+          {% else %}
+            <p class="muted" style="margin:0;">No mid marks have been entered yet.</p>
+          {% endif %}
+        </details>
+      {% endif %}
+
+      {% if roster_count %}
+        {% include "final_results/partials/offering_student_marks_report.html" %}
+
+        <div class="card" style="margin-top: var(--space-lg);">
+          <div class="card__head">
+            <h2 style="margin:0; white-space:nowrap;">GRADE DISTRIBUTION JUSTIFICATION</h2>
+            <p class="muted small" style="margin-top:0.25rem;">Exact <strong>A</strong> (not A−) rate and fail rate vs catalog passing grade. Required before you submit when a rate exceeds 20%.</p>
+          </div>
+          {% with m=grade_justification_metrics %}
+            {% if m.evaluated %}
+              <p style="margin:0 0 0.35rem 0;">
+                A-grade rate: <strong>{{ m.high_a_percentage_display }}</strong>
+                {% if m.high_a_threshold_exceeded %}
+                  <span class="badge badge--todo" style="margin-left:0.35rem;">Justification required</span>
+                {% else %}
+                  <span class="badge badge--roster_ready" style="margin-left:0.35rem;">Within threshold</span>
+                {% endif %}
+              </p>
+              <p style="margin:0 0 0.75rem 0;">
+                Fail rate (below pass grade <strong>{{ m.pass_grade_used }}</strong>): <strong>{{ m.fail_percentage_display }}</strong>
+                {% if m.fail_threshold_exceeded %}
+                  <span class="badge badge--todo" style="margin-left:0.35rem;">Justification required</span>
+                {% else %}
+                  <span class="badge badge--roster_ready" style="margin-left:0.35rem;">Within threshold</span>
+                {% endif %}
+              </p>
+              {% if not m.high_a_threshold_exceeded and not m.fail_threshold_exceeded %}
+                <p class="muted" style="margin:0;">No grade distribution justification required.</p>
+              {% endif %}
+            {% else %}
+              <p class="muted" style="margin:0;">Grade distribution checks run when final totals are complete enough for approval submission (same readiness as &ldquo;Final totals &amp; grades&rdquo;).</p>
+            {% endif %}
+
+            {% if can_manage and grade_justification_form %}
+              {% if m.evaluated %}
+                {% if m.high_a_threshold_exceeded or m.fail_threshold_exceeded or offering.high_a_justification or offering.fail_justification %}
+                  <form method="post" action="{% url 'final_results_grade_justification_save' offering.pk %}" class="form" style="margin-top: var(--space-md);">
+                    {% csrf_token %}
+                    {% if m.high_a_threshold_exceeded or offering.high_a_justification %}
+                      <div class="form__group">
+                        <label for="{{ grade_justification_form.high_a_justification.id_for_label }}">A-grade justification</label>
+                        {{ grade_justification_form.high_a_justification }}
+                      </div>
+                    {% endif %}
+                    {% if m.fail_threshold_exceeded or offering.fail_justification %}
+                      <div class="form__group">
+                        <label for="{{ grade_justification_form.fail_justification.id_for_label }}">Fail-rate justification</label>
+                        {{ grade_justification_form.fail_justification }}
+                      </div>
+                    {% endif %}
+                    <button type="submit" class="btn btn--secondary">Save grade justifications</button>
+                  </form>
+                {% endif %}
+              {% endif %}
+            {% elif not can_manage %}
+              {% if m.evaluated %}
+                <div style="margin-top: var(--space-md); border-top:1px solid var(--border); padding-top: var(--space-md);">
+                  <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Submitted justifications (read-only)</div>
+                  {% if offering.high_a_justification %}
+                    <p style="margin:0.5rem 0 0.15rem 0;"><strong>A-grade</strong></p>
+                    <div>{{ offering.high_a_justification|linebreaksbr }}</div>
+                  {% endif %}
+                  {% if offering.fail_justification %}
+                    <p style="margin:0.75rem 0 0.15rem 0;"><strong>Fail-rate</strong></p>
+                    <div>{{ offering.fail_justification|linebreaksbr }}</div>
+                  {% endif %}
+                  {% if not offering.high_a_justification and not offering.fail_justification %}
+                    <p class="muted" style="margin:0.35rem 0 0 0;">—</p>
+                  {% endif %}
+                  {% if offering.grade_justification_updated_at %}
+                    <p class="muted small" style="margin-top:0.75rem;">Last saved {% if offering.grade_justification_updated_by %}by {{ offering.grade_justification_updated_by.get_full_name|default:offering.grade_justification_updated_by.username }} {% endif %}{{ offering.grade_justification_updated_at|date:"Y-m-d H:i" }}</p>
+                  {% endif %}
+                </div>
+              {% else %}
+                <p class="muted" style="margin:0;">Distribution percentages appear when final totals are complete for approval.</p>
+              {% endif %}
+            {% endif %}
+          {% endwith %}
+        </div>
+      {% endif %}
+
+      <div class="card" style="margin-top: var(--space-lg);">
+        <div class="card__head">
+          <h2 style="margin:0; white-space:nowrap;">APPROVAL</h2>
+        </div>
+        <p style="margin:0.75rem 0 0.75rem 0;">
+          <span class="badge badge--{{ offering.list_row_badge_variant }}">{{ offering.approval_ui_label }}</span>
+        </p>
+        {% if offering.approval_status == 'RETURNED_FOR_CORRECTION' and offering.return_remarks %}
+          <div class="card" style="margin:0; padding:0.85rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #fee2e2 12%); border:1px solid color-mix(in srgb, var(--border) 70%, #fecaca 30%);">
+            <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Return remarks</div>
+            <div style="margin-top:0.4rem;">{{ offering.return_remarks|linebreaksbr }}</div>
+          </div>
+        {% endif %}
+        <div style="margin-top: var(--space-md);">
+          <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em; margin-bottom:0.5rem;">Signature stages</div>
+          <div style="display:grid; gap:0.45rem;">
+            {% for st in signature_trail_stages %}
+              <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; font-size:0.9rem;">
+                <strong style="min-width:10rem;">{{ st.title }}</strong>
+                {% if st.badge == 'pending' %}
+                  <span class="badge badge--todo">Pending</span>
+                {% elif st.badge == 'signed' %}
+                  <span class="badge badge--approved">Signed</span>
+                {% elif st.badge == 'approved' %}
+                  <span class="badge badge--approved">Approved</span>
+                {% else %}
+                  <span class="badge badge--draft">Waiting</span>
+                {% endif %}
+                <span class="muted small">{% if st.who %}{{ st.who }}{% else %}—{% endif %}{% if st.when %} · {{ st.when }}{% endif %}</span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div style="margin-top: var(--space-lg);">
+          <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Approval workflow</h3>
+
+          {% if can_submit_for_approval and offering.approval_status != 'APPROVED' %}
+            {% if offering.approval_status == 'DRAFT' or offering.approval_status == 'RETURNED_FOR_CORRECTION' %}
+              <form method="post" action="{% url 'final_results_approval_submit_to_ac_verifier' offering.pk %}" enctype="multipart/form-data" class="form" id="fr-appr-lecturer-{{ offering.pk }}">
+                {% csrf_token %}
+                {% if section_workflow and section_submit_blockers %}
+                  <p class="muted small" style="margin-top:0.5rem;">Section confirmation required before submission:</p>
+                  <ul class="muted small" style="margin:0.25rem 0 0.5rem 1.25rem; padding:0;">
+                    {% for blocker in section_submit_blockers %}
+                      <li>{{ blocker }}</li>
+                    {% endfor %}
+                  </ul>
+                {% endif %}
+                {% if readiness_blockers %}
+                  <p class="muted small" style="margin-top:0.5rem;">Cannot submit yet. Missing: {{ readiness_blockers|join:", " }}</p>
+                {% endif %}
+                {% for gj_msg in grade_justification_submit_blockers %}
+                  <p class="muted small" style="margin-top:0.35rem;">{{ gj_msg }}</p>
+                {% endfor %}
+                <p class="muted small" style="margin-top:0.5rem;">{{ pc_stage_helper|default:"Select the Program Coordinator for this branch." }}</p>
+                {% if pc_candidates %}
+                  <div class="form__group" style="margin-top:0.5rem;">
+                    <label for="id_pc_reviewer_user_{{ offering.pk }}" class="small muted">{{ pc_stage_label|default:"Program Coordinator reviewer" }}</label>
+                    <select name="pc_reviewer_user_id" id="id_pc_reviewer_user_{{ offering.pk }}" class="form__select" required>
+                      <option value="">— Select {% if pc_stage_requires_deputy_assignee %}Deputy PC{% else %}PC{% endif %} —</option>
+                      {% for p in pc_candidates %}
+                        <option value="{{ p.user_id }}">{{ p.name }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                {% elif pc_stage_no_candidates %}
+                  <p class="muted small" style="margin-top:0.5rem;">{{ pc_stage_no_candidates_message }}</p>
+                {% else %}
+                  <p class="muted small" style="margin-top:0.5rem;">{{ pc_empty_candidates_error }}</p>
+                {% endif %}
+                {% if requires_final_approver_at_submit %}
+                  <div class="form__group" style="margin-top:0.5rem;">
+                    <label for="id_final_approver_user_{{ offering.pk }}" class="small muted">{{ final_approver_label }}</label>
+                    <p class="muted small" style="margin:0 0 0.35rem 0;">
+                      Because you are submitting this workflow, select a final approver from your branch and unit to avoid self-approval.
+                    </p>
+                    {% if final_approver_candidates %}
+                      <select name="final_approver_user_id" id="id_final_approver_user_{{ offering.pk }}" class="form__select" required>
+                        <option value="">— Select {{ final_approver_label }} —</option>
+                        {% for p in final_approver_candidates %}
+                          <option value="{{ p.user_id }}">{{ p.name }}</option>
+                        {% endfor %}
+                      </select>
+                    {% else %}
+                      <p class="muted small">No eligible staff are available in your branch and unit for final approval.</p>
+                    {% endif %}
+                  </div>
+                {% endif %}
+                <div style="margin-top: var(--space-md);">
+                  {% if may_submit_for_approval %}
+                    {% include "final_results/partials/approval_signature_modal_controls.html" with sig_suffix="lecturer" offering_pk=offering.pk button_label="Sign and submit to Program Coordinator" %}
+                  {% else %}
+                    {% include "final_results/partials/approval_signature_modal_controls.html" with sig_suffix="lecturer" offering_pk=offering.pk button_label="Sign and submit to Program Coordinator" open_disabled=1 %}
+                  {% endif %}
+                </div>
+              </form>
+              {% include "final_results/partials/approval_signature_modal_dialog.html" with sig_suffix="lecturer" offering_pk=offering.pk modal_title="Sign and submit to Program Coordinator" %}
+            {% else %}
+              <p class="muted" style="margin:0;">Editing is locked during approval workflow.</p>
+            {% endif %}
+          {% endif %}
+
+          {% if is_selected_ac_verifier and offering.approval_status == 'SUBMITTED_TO_AC_VERIFIER' %}
+            <form method="post" action="{% url 'final_results_approval_ac_sign_and_send_to_pc' offering.pk %}" enctype="multipart/form-data" style="margin-top: var(--space-md);" id="fr-appr-ac-{{ offering.pk }}">
+              {% csrf_token %}
+              <div style="margin-top:0;">
+                {% include "final_results/partials/approval_signature_modal_controls.html" with sig_suffix="ac" offering_pk=offering.pk button_label="Sign and send to Program Coordinator" %}
+              </div>
+            </form>
+            {% include "final_results/partials/approval_signature_modal_dialog.html" with sig_suffix="ac" offering_pk=offering.pk modal_title="Sign and send to Program Coordinator" %}
+            <form method="post" action="{% url 'final_results_approval_ac_return' offering.pk %}" style="margin-top: 0.5rem;" class="form">
+              {% csrf_token %}
+              <div class="form__group">
+                <label for="id_ac_return_remarks">Return to lecturer for correction (remarks required)</label>
+                <textarea class="form__textarea" name="return_remarks" id="id_ac_return_remarks" rows="3" required></textarea>
+              </div>
+              <button class="btn btn--danger" type="submit">Return to lecturer for correction</button>
+            </form>
+          {% endif %}
+
+          {% if can_act_as_pc_reviewer and offering.approval_status == 'SUBMITTED_TO_PC' %}
+            {% if pc_assignee_is_deputy and offering.pc_assigned_to %}
+              <p class="muted small" style="margin-top:0.5rem;">
+                <span class="badge badge--doing">Deputy Program Coordinator assigned: {{ offering.pc_assigned_to.get_full_name|default:offering.pc_assigned_to.username }}</span>
+              </p>
+            {% endif %}
+            {% if can_delegate_pc %}
+              <div class="card" style="margin-top: var(--space-md); padding: var(--space);">
+                <p class="muted">Delegate this Program Coordinator review to a Deputy Program Coordinator.</p>
+                {% if deputy_pc_users %}
+                  <form method="post" action="{% url 'final_results_assign_deputy_pc' offering.pk %}" class="form">
+                    {% csrf_token %}
+                    <div class="form__group">
+                      <label for="id-deputy-pc-user-{{ offering.pk }}">Deputy Program Coordinator</label>
+                      <select name="deputy_pc_user" id="id-deputy-pc-user-{{ offering.pk }}" class="form__select" required>
+                        <option value="">— Select Deputy PC —</option>
+                        {% for u in deputy_pc_users %}
+                          <option value="{{ u.id }}">{{ u.staff_profile.name|default:u.get_full_name|default:u.username }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <button class="btn btn--secondary" type="submit">Assign Deputy PC</button>
+                  </form>
+                {% else %}
+                  <p class="muted">No Deputy Program Coordinators are available in this branch.</p>
+                {% endif %}
+              </div>
+            {% endif %}
+            <form method="post" action="{% url 'final_results_approval_pc_sign_and_send_to_hou' offering.pk %}" enctype="multipart/form-data" style="margin-top: var(--space-md);" id="fr-appr-pc-{{ offering.pk }}">
+              {% csrf_token %}
+              <div style="margin-top:0;">
+                {% include "final_results/partials/approval_signature_modal_controls.html" with sig_suffix="pc" offering_pk=offering.pk button_label="Sign and send to HoU" %}
+              </div>
+            </form>
+            {% include "final_results/partials/approval_signature_modal_dialog.html" with sig_suffix="pc" offering_pk=offering.pk modal_title="Sign and send to Head of Unit" %}
+            <form method="post" action="{% url 'final_results_approval_pc_return' offering.pk %}" style="margin-top: 0.5rem;" class="form">
+              {% csrf_token %}
+              <div class="form__group">
+                <label for="id_pc_return_remarks">Return to lecturer for correction (remarks required)</label>
+                <textarea class="form__textarea" name="return_remarks" id="id_pc_return_remarks" rows="3" required></textarea>
+              </div>
+              <button class="btn btn--danger" type="submit">Return to lecturer for correction</button>
+            </form>
+          {% endif %}
+
+          {% if can_final_approve and offering.approval_status == 'SUBMITTED_TO_HOU' %}
+            {% if offering.final_approver_assigned_to_id %}
+              <p class="muted small" style="margin-top:0.5rem;">
+                Assigned {{ final_approver_label|default:"Final Approver" }}:
+                {{ offering.final_approver_assigned_to.get_full_name|default:offering.final_approver_assigned_to.username }}
+              </p>
+            {% endif %}
+            <form method="post" action="{% url 'final_results_approval_hou_approve' offering.pk %}" enctype="multipart/form-data" style="margin-top: var(--space-md);" id="fr-appr-hou-{{ offering.pk }}">
+              {% csrf_token %}
+              <div style="margin-top:0;">
+                {% if hou_has_active_saved_signature %}
+                  <p class="muted small" style="margin:0 0 var(--space) 0;">
+                    Your saved approval signature will be used for this approval.
+                  </p>
+                  {% if hou_active_saved_signature and hou_active_saved_signature.signature_image %}
+                    <div style="margin:0 0 var(--space) 0; padding:var(--space); border:1px solid var(--border); border-radius:var(--radius); background:#fff; max-width:16rem;">
+                      <img
+                        src="{{ hou_active_saved_signature.signature_image.url }}"
+                        alt="Saved approval signature preview"
+                        style="display:block; max-width:100%; max-height:4rem; object-fit:contain;"
+                      />
+                    </div>
+                  {% endif %}
+                  <button class="btn btn--primary" type="submit">Sign and approve course grades</button>
+                {% else %}
+                  <p class="muted small" style="margin:0 0 var(--space) 0;">
+                    Draw or upload your signature to complete final approval.
+                    <a href="{% url 'saved_approval_signature' %}">Manage saved signature</a>
+                  </p>
+                  {% include "final_results/partials/approval_signature_modal_controls.html" with sig_suffix="hou" offering_pk=offering.pk button_label="Sign and approve course grades" %}
+                {% endif %}
+              </div>
+            </form>
+            {% if not hou_has_active_saved_signature %}
+              {% include "final_results/partials/approval_signature_modal_dialog.html" with sig_suffix="hou" offering_pk=offering.pk modal_title="Sign and approve course grades" %}
+            {% endif %}
+            <form method="post" action="{% url 'final_results_approval_hou_return' offering.pk %}" style="margin-top: 0.5rem;" class="form">
+              {% csrf_token %}
+              <div class="form__group">
+                <label for="id_hou_return_remarks">Return to lecturer for correction (remarks required)</label>
+                <textarea class="form__textarea" name="return_remarks" id="id_hou_return_remarks" rows="3" required></textarea>
+              </div>
+              <button class="btn btn--danger" type="submit">Return to lecturer for correction</button>
+            </form>
+          {% endif %}
+
+          {% if not can_manage %}
+            <p class="muted small" style="margin-top:0.75rem;">Read-only access: management actions are available to the course coordinator, unless you are the active approver at the current stage.</p>
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  {% include "final_results/partials/offering_cims_verification.html" %}
+
+  <style>
+    .fr-signature-dialog::backdrop {
+      background: rgba(2, 6, 18, 0.72);
+      backdrop-filter: blur(6px);
+    }
+  </style>
+  <script>
+    (function () {
+      function strokeStyle(ctx) {
+        ctx.strokeStyle = "#111";
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+      function resizeCanvas(canvas) {
+        var wrap = canvas.closest(".signature-canvas-wrap");
+        var inner = wrap ? wrap.querySelector("div") : null;
+        var w = inner ? Math.max(280, Math.floor(inner.clientWidth - 2)) : 480;
+        var ctx = canvas.getContext("2d");
+        if (canvas.dataset.frSizedW === String(w)) {
+          strokeStyle(ctx);
+          return;
+        }
+        canvas.dataset.frSizedW = String(w);
+        canvas.width = w;
+        canvas.height = 200;
+        canvas.style.width = w + "px";
+        canvas.style.height = "200px";
+        strokeStyle(ctx);
+      }
+      function getPos(e, canvas) {
+        var rect = canvas.getBoundingClientRect();
+        var ev = e;
+        if (e.touches && e.touches.length) ev = e.touches[0];
+        else if (e.changedTouches && e.changedTouches.length) ev = e.changedTouches[0];
+        if (!rect.width || !rect.height) return { x: 0, y: 0 };
+        var sx = canvas.width / rect.width;
+        var sy = canvas.height / rect.height;
+        return { x: (ev.clientX - rect.left) * sx, y: (ev.clientY - rect.top) * sy };
+      }
+      function initSignatureDialog(dialog) {
+        if (dialog.dataset.frInited) return;
+        dialog.dataset.frInited = "1";
+        var canvas = dialog.querySelector("canvas");
+        var fileInp = dialog.querySelector(".js-fr-sig-file");
+        var formId = fileInp && fileInp.getAttribute("form");
+        var formEl = formId ? document.getElementById(formId) : null;
+        var hid = formEl ? formEl.querySelector("input.js-fr-sigdata") : null;
+        if (!canvas || !formEl || !hid) return;
+        var ctx = canvas.getContext("2d");
+        var drawing = false;
+        function start(e) {
+          e.preventDefault();
+          if (!ctx) return;
+          drawing = true;
+          var p = getPos(e, canvas);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+        }
+        function move(e) {
+          e.preventDefault();
+          if (!drawing) return;
+          var p = getPos(e, canvas);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }
+        function end(e) {
+          e.preventDefault();
+          drawing = false;
+        }
+        canvas.addEventListener("mousedown", start);
+        canvas.addEventListener("mousemove", move);
+        canvas.addEventListener("mouseup", end);
+        canvas.addEventListener("mouseleave", end);
+        canvas.addEventListener("touchstart", start, { passive: false });
+        canvas.addEventListener("touchmove", move, { passive: false });
+        canvas.addEventListener("touchend", end, { passive: false });
+        var clearBtn = dialog.querySelector(".js-fr-sig-clear");
+        if (clearBtn) {
+          clearBtn.addEventListener("click", function () {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hid.value = "";
+            if (fileInp) fileInp.value = "";
+          });
+        }
+        if (fileInp) {
+          fileInp.addEventListener("change", function () {
+            if (fileInp.files && fileInp.files.length) hid.value = "";
+          });
+        }
+        var cancelBtn = dialog.querySelector(".js-fr-sig-cancel");
+        if (cancelBtn) {
+          cancelBtn.addEventListener("click", function () {
+            dialog.close();
+          });
+        }
+        var confirmBtn = dialog.querySelector(".js-fr-sig-confirm");
+        if (confirmBtn) {
+          confirmBtn.addEventListener("click", function () {
+            var hasFile = fileInp && fileInp.files && fileInp.files.length;
+            if (!hasFile) {
+              try {
+                hid.value = canvas.toDataURL("image/png");
+              } catch (err) {
+                hid.value = "";
+              }
+            } else {
+              hid.value = "";
+            }
+            var hasDraw = hid.value && hid.value.length >= 80;
+            if (!hasFile && !hasDraw) {
+              window.alert("Draw your signature or choose an image file.");
+              return;
+            }
+            dialog.close();
+            if (formEl.requestSubmit) formEl.requestSubmit();
+            else formEl.submit();
+          });
+        }
+      }
+      document.querySelectorAll(".js-fr-sig-open").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.disabled) return;
+          var dlgId = btn.getAttribute("data-fr-dialog");
+          var dialog = dlgId ? document.getElementById(dlgId) : null;
+          if (!dialog || typeof dialog.showModal !== "function") return;
+          initSignatureDialog(dialog);
+          dialog.showModal();
+          var cv = dialog.querySelector("canvas");
+          function sizeNow() {
+            if (cv) resizeCanvas(cv);
+          }
+          sizeNow();
+          if (window.requestAnimationFrame) {
+            window.requestAnimationFrame(function () {
+              window.requestAnimationFrame(sizeNow);
+            });
+          }
+        });
+      });
+    })();
+  </script>
+{% endblock %}

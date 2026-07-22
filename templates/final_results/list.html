@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Course Grade Analysis · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Course Grade Analysis</h1>
+      <p class="muted">One workspace per course and term. Upload the Class Absent Percentage PDF and confirm the student list before marks entry.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+      <a class="btn btn--primary" href="{% url 'final_results_offering_new' %}">Start Course Grade Analysis</a>
+      {% if show_grade_justification_summary %}
+        <a class="btn btn--secondary" href="{% url 'final_results_grade_justification_summary' %}">Grade Justification Summary</a>
+      {% endif %}
+      {% if can_view_cims_ac_head_verified_results %}
+        <a class="btn btn--secondary" href="{% url 'final_results_cims_ac_head_list' %}">CIMS verified results</a>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Courses</h2>
+      </div>
+      {% if courses_term %}
+        <ul class="list">
+          {% for o in courses_term %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">
+                  <a href="{% url 'final_results_offering_detail' o.pk %}">{{ o.course.code }} — {{ o.course.title }}</a>
+                </div>
+                <div class="muted small">{{ o.list_row_term_subline_display }}</div>
+              </div>
+              <span class="badge badge--{{ o.list_row_badge_variant }}">{{ o.list_row_status_display }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

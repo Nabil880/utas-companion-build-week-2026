@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Courses QA Compliance · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Courses QA Compliance</h1>
+      <p class="muted">Review your current semester timetable and course file evidence.</p>
+      {% if term %}
+        <p class="muted small">Current term: <strong>{{ term.term_label }}</strong></p>
+      {% elif term_error %}
+        <p class="muted" style="color:#b91c1c;">{{ term_error }}</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        <h2>Staff Timetable</h2>
+        <span class="pill">{{ timetable_card.status_label }}</span>
+      </div>
+      {% if timetable_card.helper %}
+        <p class="muted">{{ timetable_card.helper }}</p>
+      {% endif %}
+      {% if timetable_card.returned_remarks %}
+        <p class="muted small" style="margin-top:0.5rem; color:#b91c1c;">
+          Returned remarks: {{ timetable_card.returned_remarks }}
+        </p>
+      {% endif %}
+      {% if timetable_card.pending_reviewer_name %}
+        <p class="muted small" style="margin-top:0.5rem;">
+          Pending review by <strong>{{ timetable_card.pending_reviewer_name }}</strong>
+        </p>
+      {% endif %}
+      {% if timetable_card.grid_status_helper %}
+        <p class="muted small" style="margin-top:0.5rem;">
+          {{ timetable_card.grid_status_helper }}
+        </p>
+      {% endif %}
+      {% if timetable_card.total_contact_hours %}
+        <p class="muted small" style="margin-top:0.5rem;">
+          Total contact hours: <strong>{{ timetable_card.total_contact_hours }}</strong>
+        </p>
+      {% endif %}
+      <p style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap:0.5rem;">
+        {% if timetable_card.can_create %}
+          <a class="btn btn--primary" href="{% url 'course_workspace:staff_timetable_create' %}">Create timetable</a>
+        {% elif timetable_card.can_view and timetable_card.timetable %}
+          <a class="btn btn--primary" href="{% url 'course_workspace:staff_timetable_detail' timetable_card.timetable.pk %}">View timetable</a>
+        {% endif %}
+      </p>
+      {% if timetable_card.docx_helper %}
+        <p class="muted small" style="margin-top:0.35rem;">{{ timetable_card.docx_helper }}</p>
+      {% endif %}
+    </div>
+
+    <div class="page__header" style="margin-top: var(--space-md);">
+      <h2>Current semester courses</h2>
+      <p class="muted">Course File Audit evidence checklist for your assigned courses this term.</p>
+    </div>
+
+    {% if course_cards %}
+      {% for card in course_cards %}
+        <section class="card" style="margin-bottom: var(--space-lg);" x-data="{ open: false }">
+          <div class="card__head card__head--expandable" role="button" tabindex="0"
+               @click="open = !open"
+               @keydown.enter.prevent="open = !open"
+               @keydown.space.prevent="open = !open"
+               :aria-expanded="open">
+            <h2>{{ card.row.display_code|default:card.row.offering.course.code }} — {{ card.row.offering.course.title }}</h2>
+            {% for role in card.row.roles %}
+              <span class="badge badge--approved">{{ role }}</span>
+            {% endfor %}
+            {% if card.is_archived %}
+              <span class="badge badge--draft">Archived</span>
+            {% else %}
+              <span class="pill">{{ card.row.offering.get_status_display }}</span>
+            {% endif %}
+            <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+          </div>
+          <div class="card__expandable" x-show="open" x-transition>
+            <p class="muted small" style="padding: 0 var(--space);">
+              {% if card.row.offering.specialization %}{{ card.row.offering.specialization }} · {% endif %}
+              Approved CDP: <strong>{{ card.approved_cdp_status }}</strong>
+              · Offering: {{ card.row.offering.get_status_display }}
+            </p>
+            {% if card.is_archived %}
+              <p class="muted small" style="padding: 0 var(--space); margin-top:0.35rem;">
+                This course offering has been archived. Existing evidence remains available for viewing.
+              </p>
+            {% endif %}
+
+            {% if card.can_set_followup_week1 %}
+              <p style="padding: 0 var(--space); margin-bottom: 0.5rem;">
+                <a class="btn btn--ghost" href="{{ card.followup_setup_url }}">
+                  {% if card.followup_week1_set %}Update follow-up start date{% else %}Set follow-up start date{% endif %}
+                </a>
+              </p>
+            {% endif %}
+
+            <div style="padding: var(--space); overflow-x:auto;">
+              {% if card.can_edit_attendance %}<form method="post" action="{{ card.attendance_save_url }}">{% csrf_token %}{% endif %}
+              <table class="table" style="width:100%;">
+                <thead>
+                  <tr>
+                    <th style="width:4rem;">#</th>
+                    <th>Evidence item</th>
+                    <th style="width:8rem;">Status</th>
+                    <th>Source</th>
+                    <th style="width:12rem;">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ev in card.evidence_rows %}
+                    <tr>
+                      <td>{{ ev.code }}</td>
+                      <td>{{ ev.title }}</td>
+                      <td>
+                        {% if ev.status == "Available" %}
+                          <span class="badge badge--approved">{{ ev.status }}</span>
+                        {% elif ev.status == "Submitted" or ev.status == "In progress" %}
+                          <span class="badge badge--draft">{{ ev.status }}</span>
+                        {% elif ev.status == "Pending" %}
+                          <span class="pill">{{ ev.status }}</span>
+                        {% elif ev.status == "Not applicable" %}
+                          <span class="pill">{{ ev.status }}</span>
+                        {% else %}
+                          <span class="badge badge--draft">{{ ev.status }}</span>
+                        {% endif %}
+                      </td>
+                      <td class="muted small">
+                        {{ ev.hint }}
+                        {% if ev.final_qa_display %}<br><strong>Final QA: {{ ev.final_qa_display }}</strong>{% endif %}
+                      </td>
+                      <td>
+                        {% if ev.is_attendance %}
+                          {% if ev.editable %}
+                            <select name="{{ ev.field_name }}" class="input">
+                              <option value="BLANK" {% if ev.current_value == "BLANK" %}selected{% endif %}>Select</option>
+                              <option value="YES" {% if ev.current_value == "YES" %}selected{% endif %}>Yes</option>
+                              <option value="NO" {% if ev.current_value == "NO" %}selected{% endif %}>No</option>
+                              {% if ev.allow_na %}<option value="NA" {% if ev.current_value == "NA" %}selected{% endif %}>N/A</option>{% endif %}
+                            </select>
+                          {% else %}
+                            <span class="muted small">Self-assessment: {{ ev.self_assessment_display }}</span>
+                          {% endif %}
+                        {% elif ev.action_url %}
+                          <a class="btn btn--ghost btn--sm" href="{{ ev.action_url }}">{{ ev.action_label }}</a>
+                        {% else %}
+                          <span class="muted small">{{ ev.action_label }}</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              {% if card.can_edit_attendance %}
+                <p style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center;">
+                  <button type="submit" class="btn btn--primary btn--sm">Save attendance self-assessment</button>
+                  <span class="muted small">Attendance rows (items 3–3.4) are your own self-assessment, not a QA-verified result.</span>
+                </p>
+              </form>
+              {% endif %}
+            </div>
+
+            <div style="padding: 0 var(--space) var(--space);">
+              <p style="margin-bottom:0.25rem;">
+                <strong>Current evidence result</strong> —
+                Score: <strong>{{ card.score_display }}</strong> / {{ card.score_total_display }}
+                · Result:
+                {% if card.result_label == "Exceed Expectations" %}
+                  <span class="badge badge--approved">{{ card.result_label }}</span>
+                {% elif card.result_label == "Meet Expectations" %}
+                  <span class="badge badge--draft">{{ card.result_label }}</span>
+                {% else %}
+                  <span class="pill">{{ card.result_label }}</span>
+                {% endif %}
+              </p>
+              <p class="muted small" style="margin:0;">
+                {% if card.final_qa_entry %}
+                  This is the current evidence result and remains separate from the final QA-confirmed result.
+                {% else %}
+                  This is a current evidence result, not the final QA-verified result. Final verification will be completed by QA.
+                {% endif %}
+              </p>
+              {% if card.has_qa_confirmed_attendance %}
+                <p class="muted small" style="margin-top:0.35rem;">
+                  Some attendance items include QA-confirmed verification.
+                </p>
+              {% endif %}
+            </div>
+            {% if card.final_qa_entry %}
+              <div style="padding: 0 var(--space) var(--space);">
+                <p style="margin-bottom:0.25rem;">
+                  <strong>Final QA result</strong> —
+                  Score: <strong>{{ card.final_qa_score_display }}</strong> / 100
+                  · Result: <span class="badge badge--approved">{{ card.final_qa_entry.get_final_result_display }}</span>
+                </p>
+                <p class="muted small" style="margin:0;">
+                  Confirmed by {{ card.final_qa_entry.final_confirmed_by.get_username }}
+                  on {{ card.final_qa_entry.final_confirmed_at|date:"Y-m-d H:i" }}.
+                </p>
+              </div>
+            {% endif %}
+            <p class="muted small" style="padding: 0 var(--space) var(--space);">
+              Attendance self-assessment remains preserved. The Course File Audit Checklist DOCX remains pending.
+            </p>
+          </div>
+        </section>
+      {% endfor %}
+    {% else %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <p class="muted">
+          No current-semester courses are assigned to you. Assigned courses will appear here once they are added by the Program Coordinator.
+        </p>
+      </div>
+    {% endif %}
+
+    <p style="margin-top: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem;">
+      <a class="btn" href="{% url 'course_workspace:my_courses' %}">Back to My Courses</a>
+      <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_reviews' %}">Staff timetable reviews</a>
+    </p>
+  </div>
+{% endblock %}

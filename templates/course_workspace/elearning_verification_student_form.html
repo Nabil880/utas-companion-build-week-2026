@@ -1,0 +1,62 @@
+{% extends "course_workspace/public_base.html" %}
+{% block title %}Course verification · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page" style="max-width:640px;margin:0 auto;">
+    {% if invalid_link %}
+      <section class="card">
+        <div class="card__head"><h1>Verification link unavailable</h1></div>
+        <p>This verification link is invalid or has expired.</p>
+        <p class="muted small">If you believe this is an error, contact your course lecturer.</p>
+      </section>
+    {% else %}
+      <section class="card">
+        <div class="card__head"><h1>Student response form</h1></div>
+        <p class="muted">{{ offering.course.code }} — {{ offering.course.title }}</p>
+        <p class="muted small">Lecturer: {{ verification.staff_profile.name }}</p>
+        <p style="margin-top: var(--space);">Please answer based on your experience in this course.</p>
+
+        {% if not can_submit %}
+          <p class="flash__item" style="margin-top: var(--space);">
+            {% if week10.is_open %}This verification is closed for responses.{% else %}Student verification is not open yet.{% endif %}
+          </p>
+        {% else %}
+          {% if error %}
+            <p class="flash__item" style="margin-top: var(--space);">{{ error }}</p>
+          {% endif %}
+          <form method="post" action="{{ form_action }}" style="margin-top: var(--space);">
+            {% csrf_token %}
+            <div class="field">
+              <label for="student_id">Student ID</label>
+              <input type="text" id="student_id" name="student_id" required
+                     value="{{ prev.student_id|default:'' }}" />
+            </div>
+            <div class="field">
+              <label for="section_number">Section number</label>
+              <input type="number" id="section_number" name="section_number" min="1" required
+                     value="{{ prev.section_number|default:'' }}" />
+            </div>
+
+            {% for q in questions %}
+              <fieldset class="field" style="border:1px solid var(--border);border-radius:var(--radius);padding:var(--space);">
+                <legend class="muted small">{{ q.text }}</legend>
+                <label style="margin-right: var(--space-lg);">
+                  <input type="radio" name="{{ q.key }}" value="yes" required /> Yes
+                </label>
+                <label>
+                  <input type="radio" name="{{ q.key }}" value="no" /> No
+                </label>
+              </fieldset>
+            {% endfor %}
+
+            <div class="field">
+              <label for="comment">Comment (optional)</label>
+              <textarea id="comment" name="comment" rows="2">{{ prev.comment|default:'' }}</textarea>
+            </div>
+
+            <button type="submit" class="btn btn--primary">Submit response</button>
+          </form>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

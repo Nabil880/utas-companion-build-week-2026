@@ -1,0 +1,107 @@
+<style>
+  .fyp-hou-route-dialog {
+    border: 1px solid rgba(57, 89, 168, 0.4);
+    border-radius: var(--radius);
+    max-width: min(100%, 520px);
+    padding: 0;
+    background: var(--surface, #fff);
+    color: inherit;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  }
+  .fyp-hou-route-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .fyp-hou-route-dialog__body {
+    padding: var(--space-lg);
+  }
+  .fyp-hou-route-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space);
+    margin-top: var(--space-lg);
+    align-items: center;
+  }
+</style>
+
+<dialog id="hou-return-route-lpc-{{ proposal.pk }}" class="fyp-hou-route-dialog">
+  <form method="post" action="">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="route_hou_return_to_lpc" />
+    <div class="fyp-hou-route-dialog__body">
+      <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem;">Return to Level Project Coordinator</h2>
+      {% if proposal_hou.hou_return_remarks %}
+      <p class="muted small" style="margin: 0 0 0.75rem;">
+        <strong>HoU remarks:</strong> {{ proposal_hou.hou_return_remarks }}
+      </p>
+      {% endif %}
+      <label for="hou-route-lpc-note-{{ proposal.pk }}">PC routing note (optional)</label>
+      <textarea
+        id="hou-route-lpc-note-{{ proposal.pk }}"
+        name="routing_note"
+        class="form__input"
+        rows="3"
+        placeholder="Optional note for the Level Project Coordinator"
+      ></textarea>
+      <div class="fyp-hou-route-dialog__actions">
+        <button type="button" class="btn btn--ghost js-hou-route-cancel">Cancel</button>
+        <button type="submit" class="btn btn--primary">Confirm return to LPC</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="hou-return-route-replacement-{{ proposal.pk }}" class="fyp-hou-route-dialog">
+  <form method="post" action="">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="route_hou_return_supervisor_replacement" />
+    <div class="fyp-hou-route-dialog__body">
+      <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem;">Request replacement proposal</h2>
+      <p class="muted small" style="margin: 0 0 0.75rem;">
+        The current proposal will be archived and preserved in history. The supervisor will receive a task to submit a replacement proposal at the original slot.
+      </p>
+      {% if proposal_hou.hou_return_remarks %}
+      <p class="muted small" style="margin: 0 0 0.75rem;">
+        <strong>HoU remarks:</strong> {{ proposal_hou.hou_return_remarks }}
+      </p>
+      {% endif %}
+      <label for="hou-route-replacement-note-{{ proposal.pk }}">Routing remarks</label>
+      <p class="muted small" style="margin: 0.25rem 0 0.5rem;">Required — explain why a replacement proposal is needed.</p>
+      <textarea
+        id="hou-route-replacement-note-{{ proposal.pk }}"
+        name="routing_note"
+        class="form__input"
+        rows="4"
+        required
+        placeholder="Required routing remarks for the supervisor"
+      ></textarea>
+      <div class="fyp-hou-route-dialog__actions">
+        <button type="button" class="btn btn--ghost js-hou-route-cancel">Cancel</button>
+        <button type="submit" class="btn btn--primary">Confirm replacement request</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  function openDialog(id) {
+    var el = document.getElementById(id);
+    if (el && typeof el.showModal === "function") {
+      el.showModal();
+    }
+  }
+  document.querySelectorAll(".js-hou-route-open").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      openDialog(btn.getAttribute("data-dialog"));
+    });
+  });
+  document.querySelectorAll(".js-hou-route-cancel").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var dialog = btn.closest("dialog");
+      if (dialog) {
+        dialog.close();
+      }
+    });
+  });
+})();
+</script>

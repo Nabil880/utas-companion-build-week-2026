@@ -1,0 +1,164 @@
+{
+  "template_pack": "utas_certificate_templates",
+  "source_reference": "UTAS Muscat DET / EECE certificate PDF samples",
+  "page": {
+    "size": "A4",
+    "orientation": "landscape"
+  },
+  "global_placeholders": {
+    "certificate_title": {
+      "type": "text",
+      "examples": [
+        "Certificate of Appreciation",
+        "Certificate of Participation"
+      ]
+    },
+    "certificate_date": {
+      "type": "text"
+    },
+    "unit_short_name": {
+      "type": "text",
+      "default": "EECE Unit"
+    },
+    "campus": {
+      "type": "text",
+      "default": "UTAS Muscat"
+    },
+    "hou_signature": {
+      "type": "image/png",
+      "role": "signature",
+      "max_width_in": 1.4,
+      "max_height_in": 0.45
+    },
+    "hou_name": {
+      "type": "text",
+      "default": "Dr. Demo Unit Head"
+    },
+    "hou_title": {
+      "type": "text",
+      "default": "HOU, Electrical Electronics & Computer Engineering Unit"
+    },
+    "hod_signature": {
+      "type": "image/png",
+      "role": "signature",
+      "max_width_in": 1.4,
+      "max_height_in": 0.45
+    },
+    "hod_name": {
+      "type": "text",
+      "default": "Dr. Demo Department Head"
+    },
+    "hod_title": {
+      "type": "text",
+      "default": "HOD, Department of Engineering & Technology"
+    }
+  },
+  "templates": [
+    {
+      "file": "utas_best_project_certificate_template.docx",
+      "purpose": "Best Projects of semester certificate",
+      "placeholders": [
+        "certificate_title",
+        "recipient_name",
+        "recognition_title",
+        "unit_short_name",
+        "campus",
+        "project_title",
+        "level",
+        "specialization",
+        "certificate_date",
+        "hou_signature",
+        "hou_name",
+        "hou_title",
+        "hod_signature",
+        "hod_name",
+        "hod_title"
+      ]
+    },
+    {
+      "file": "utas_flexible_appreciation_certificate_template.docx",
+      "purpose": "General certificate of appreciation with a full body placeholder",
+      "placeholders": [
+        "certificate_title",
+        "recipient_name",
+        "recipient_affiliation",
+        "appreciation_body",
+        "certificate_date",
+        "hou_signature",
+        "hou_name",
+        "hou_title",
+        "hod_signature",
+        "hod_name",
+        "hod_title"
+      ],
+      "optional_placeholders": [
+        "recipient_affiliation"
+      ]
+    },
+    {
+      "file": "utas_guest_speaker_certificate_template.docx",
+      "purpose": "Guest speaker / seminar / lecture appreciation certificate",
+      "placeholders": [
+        "certificate_title",
+        "speaker_name",
+        "speaker_affiliation",
+        "pronoun_possessive",
+        "lecture_title",
+        "audience",
+        "event_date",
+        "certificate_date",
+        "hou_signature",
+        "hou_name",
+        "hou_title",
+        "hod_signature",
+        "hod_name",
+        "hod_title"
+      ],
+      "optional_placeholders": [
+        "speaker_affiliation"
+      ]
+    },
+    {
+      "file": "utas_event_participation_certificate_template.docx",
+      "purpose": "Event participation certificate",
+      "placeholders": [
+        "certificate_title",
+        "participant_name",
+        "participation_body",
+        "hou_signature",
+        "hou_name",
+        "hou_title",
+        "hod_signature",
+        "hod_name",
+        "hod_title"
+      ]
+    },
+    {
+      "file": "utas_organization_visit_appreciation_template.docx",
+      "purpose": "Organization/site visit appreciation certificate",
+      "placeholders": [
+        "certificate_title",
+        "organization_unit",
+        "organization_name",
+        "unit_short_name",
+        "campus",
+        "certificate_date",
+        "hou_signature",
+        "hou_name",
+        "hou_title",
+        "hod_signature",
+        "hod_name",
+        "hod_title"
+      ]
+    }
+  ],
+  "batch_generation": {
+    "loop_required_inside_template": false,
+    "recommended_strategy": "Render one certificate per input record, then optionally merge PDFs."
+  },
+  "manual_adjustment_notes": [
+    "Long names may require lowering the font size.",
+    "Long body text may require reducing line spacing or font size.",
+    "If a signature PNG is inserted, preserve aspect ratio and fit within the placeholder line."
+  ]
+}

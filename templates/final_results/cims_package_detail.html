@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}CIMS verification package · {{ offering.course.code }}{% endblock %}
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>CIMS verification package</h1>
+      <p class="muted">
+        {{ offering.course.code }} — {{ offering.course.title }} · {{ offering.semester }} · {{ offering.academic_year }}
+        {% if offering.branch %} · {{ offering.branch_display }}{% endif %}
+      </p>
+    </div>
+    <div class="page-header__actions">
+      <a class="btn" href="{% url 'final_results_offering_detail' offering.pk %}">Back to offering</a>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Package summary</h2>
+    </div>
+    <p style="margin:0 0 0.35rem 0;"><strong>Handler:</strong> {{ handler_display }}</p>
+    <p style="margin:0 0 0.35rem 0;"><strong>Assigned sections:</strong> {{ package.assigned_sections_json|join:", " }}</p>
+    <p style="margin:0;">
+      <strong>Status:</strong>
+      <span class="badge badge--{{ package_status_badge }}">{{ package.get_status_display }}</span>
+    </p>
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Section coverage</h2>
+    </div>
+    <p style="margin:0 0 0.35rem 0;"><strong>Uploaded sections:</strong> {% if comparison_summary.uploaded_sections %}{{ comparison_summary.uploaded_sections|join:", " }}{% else %}—{% endif %}</p>
+    <p style="margin:0 0 0.35rem 0;"><strong>Missing sections:</strong> {% if comparison_summary.missing_sections %}{{ comparison_summary.missing_sections|join:", " }}{% else %}—{% endif %}</p>
+    {% if package.status == "PARTIALLY_UPLOADED" %}
+      <p class="muted small" style="margin:0.5rem 0 0 0;">
+        This package is partially uploaded. Upload CIMS PDFs for all assigned sections before AC Head submission.
+      </p>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Uploaded PDFs</h2>
+    </div>
+    {% if uploads %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Parsed section</th>
+              <th>Parse status</th>
+              <th>Uploaded by</th>
+              <th>Uploaded at</th>
+              <th>Parse error</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for upload in uploads %}
+              <tr>
+                <td>{{ upload.uploaded_artifact.original_name|default:upload.uploaded_artifact.file.name }}</td>
+                <td>{{ upload.parsed_section|default:"—" }}</td>
+                <td>{{ upload.get_parse_status_display }}</td>
+                <td>{{ upload.uploaded_by.get_full_name|default:upload.uploaded_by.username }}</td>
+                <td>{{ upload.uploaded_at|date:"d M Y, g:i A" }}</td>
+                <td>{{ upload.parse_error|default:"—" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0;">No CIMS PDFs uploaded to this package yet.</p>
+    {% endif %}
+  </div>
+
+  {% if can_upload_cims_pdf %}
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">Upload CIMS PDF</h2>
+      </div>
+      <form method="post" action="{% url 'final_results_cims_package_upload' offering.pk package.pk %}" enctype="multipart/form-data" class="form">
+        {% csrf_token %}
+        <div class="form__group">
+          <label for="{{ upload_form.pdf_file.id_for_label }}">{{ upload_form.pdf_file.label }}</label>
+          {{ upload_form.pdf_file }}
+          {% if upload_form.pdf_file.help_text %}
+            <p class="muted small" style="margin:0.35rem 0 0 0;">{{ upload_form.pdf_file.help_text }}</p>
+          {% endif %}
+          {% for err in upload_form.pdf_file.errors %}
+            <p class="form__error">{{ err }}</p>
+          {% endfor %}
+        </div>
+        <button class="btn btn--primary" type="submit">Upload CIMS PDF</button>
+      </form>
+    </div>
+  {% elif not is_submitted_to_ac_head and not is_ac_head_read_only %}
+    <p class="muted small" style="margin-top: var(--space-lg);">You have read-only access to this verification package.</p>
+  {% elif is_ac_head_read_only %}
+    <p class="muted small" style="margin-top: var(--space-lg);">You have read-only AC Head access to this submitted verification package.</p>
+  {% endif %}
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Comparison summary</h2>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(10rem, 1fr)); gap:0.75rem;">
+      <div><span class="muted small">Expected students</span><div><strong>{{ comparison_summary.expected_student_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">CIMS rows uploaded</span><div><strong>{{ comparison_summary.uploaded_cims_row_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Matched</span><div><strong>{{ comparison_summary.matched_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Mismatches</span><div><strong>{{ comparison_summary.mismatch_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Missing in CIMS</span><div><strong>{{ comparison_summary.missing_in_cims_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Missing in CGA</span><div><strong>{{ comparison_summary.missing_in_cga_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Blank CIMS marks</span><div><strong>{{ comparison_summary.blank_cims_mark_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Duplicate rows</span><div><strong>{{ comparison_summary.duplicate_row_count|default:"0" }}</strong></div></div>
+      <div><span class="muted small">Wrong section</span><div><strong>{{ comparison_summary.wrong_section_count|default:"0" }}</strong></div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">Comparison details</h2>
+    </div>
+    {% if comparison_rows %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Section</th>
+              <th>Student No</th>
+              <th>Student Name</th>
+              <th>CGA Total</th>
+              <th>CIMS Marks</th>
+              <th>CGA Grade</th>
+              <th>CIMS Grade</th>
+              <th>CIMS Result</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in comparison_rows %}
+              <tr>
+                <td>{{ row.section|default:"—" }}</td>
+                <td>{{ row.student_number|default:"—" }}</td>
+                <td>{{ row.student_name|default:row.cims_student_name|default:"—" }}</td>
+                <td>{{ row.cga_total|default:"—" }}</td>
+                <td>{{ row.cims_marks|default:"—" }}</td>
+                <td>{{ row.cga_grade|default:"—" }}</td>
+                <td>{{ row.cims_grade|default:"—" }}</td>
+                <td>{{ row.cims_result|default:"—" }}</td>
+                <td><span class="badge badge--{{ row.status_badge }}">{{ row.status }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0;">No comparison rows yet. Upload and parse CIMS PDFs to compare against approved CGA results.</p>
+    {% endif %}
+  </div>
+
+  {% if can_submit_cims_package %}
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">Submit to AC Head</h2>
+      </div>
+      <p class="muted small" style="margin:0 0 0.75rem 0;">
+        All assigned sections are matched. Submit this package as verified CIMS evidence for AC Head review.
+      </p>
+      <form method="post" action="{% url 'final_results_cims_package_submit' offering.pk package.pk %}" class="form">
+        {% csrf_token %}
+        <button class="btn btn--primary" type="submit">Submit to AC Head</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if is_submitted_to_ac_head %}
+    <div class="card" style="margin-top: var(--space-lg);">
+      <div class="card__head">
+        <h2 style="margin:0;">Submitted to AC Head</h2>
+      </div>
+      <p style="margin:0 0 0.35rem 0;"><strong>Submitted by:</strong> {{ package.submitted_to_ac_head_by.get_full_name|default:package.submitted_to_ac_head_by.username }}</p>
+      <p style="margin:0;"><strong>Submitted at:</strong> {{ package.submitted_to_ac_head_at|date:"d M Y, g:i A" }}</p>
+      <p class="muted small" style="margin:0.5rem 0 0 0;">This package is locked. Further PDF uploads are not allowed until AC Head correction is enabled in a later phase.</p>
+    </div>
+  {% endif %}
+{% endblock %}

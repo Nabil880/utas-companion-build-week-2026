@@ -1,0 +1,12 @@
+BUILD WEEK FICTIONAL MATERIAL - PREVIOUS LABORATORY
+
+Course: DEMO1101 Introduction to Programming
+Purpose: Public judging demonstration only. This is not an actual UTAS lab manual.
+
+Earlier laboratory sequence
+1. Run introductory examples.
+2. Complete selection exercises.
+3. Complete loop exercises.
+
+Comparison note
+The current fictional version adds test evidence, instructor checkpoints and a clearer connection to course outcomes.

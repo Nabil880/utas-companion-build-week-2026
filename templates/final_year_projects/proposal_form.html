@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}FYP proposals · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    {% if phase2_assignment %}
+    <div class="page__header">
+      <h1>{% if replacement_mode %}Submit replacement FYP proposal{% else %}Your required FYP proposals{% endif %}</h1>
+      <p class="muted">{{ template.specialization }} · {{ template.unit }} · {{ template.get_branch_display }} ·
+        {{ phase2_assignment.get_level_display }}
+        {% if proposal_back_url %} · <a href="{{ proposal_back_url }}">{{ proposal_back_label }}</a>{% endif %}
+      </p>
+      {% if replacement_mode %}
+      <p class="muted small">Complete the open slot{{ editable_proposal_count|pluralize }} below and submit your replacement proposal.</p>
+      {% else %}
+      <p class="muted small">Submit all {{ required_proposal_count }} required proposal slot{{ required_proposal_count|pluralize }} together. After submission, you cannot edit these entries in this phase.</p>
+      {% endif %}
+    </div>
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% for row in proposal_slot_forms %}
+        <h2 class="h3" style="margin:{% if forloop.first %}0 0 var(--space-md){% else %}var(--space-lg) 0 var(--space-md){% endif %};">Proposal slot {{ row.proposal.slot }}</h2>
+        {% for field in row.form %}
+          <div class="form__field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        {% endfor %}
+        <div style="margin-top: var(--space-lg); display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="submit" class="btn">Save draft</button>
+          <button type="submit" name="submit_final" value="1" class="btn btn--primary">{% if replacement_mode %}Submit replacement{% else %}Submit proposals{% endif %}</button>
+          {% if proposal_back_url %}<a class="btn btn--ghost" href="{{ proposal_back_url }}">Cancel</a>{% endif %}
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="page__header">
+      <h1>Proposal slot {{ proposal.slot }}</h1>
+      <p class="muted">{{ template.specialization }} · {{ template.unit }} · {{ template.get_branch_display }} · <a href="{% url 'final_year_projects:detail' template.pk %}">Back</a></p>
+    </div>
+    <div class="card card--narrow">
+      <form method="post" class="form">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="form__field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="form__errors">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <div style="margin-top: var(--space-lg); display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="submit" class="btn">Save draft</button>
+          <button type="submit" name="submit" value="1" class="btn btn--primary">Submit for panel review</button>
+          <a class="btn btn--ghost" href="{% url 'final_year_projects:detail' template.pk %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

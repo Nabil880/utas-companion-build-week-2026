@@ -1,0 +1,28 @@
+<script>
+  (function () {
+    document.querySelectorAll(".js-hou-return-open").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var dlgId = btn.getAttribute("data-dialog");
+        var dlg = dlgId ? document.getElementById(dlgId) : null;
+        if (dlg && typeof dlg.showModal === "function") {
+          dlg.showModal();
+        }
+      });
+    });
+    document.querySelectorAll(".js-hou-return-cancel").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var dlg = btn.closest("dialog");
+        if (dlg) {
+          dlg.close();
+        }
+      });
+    });
+    document.querySelectorAll(".fyp-hou-return-dialog").forEach(function (dlg) {
+      dlg.addEventListener("click", function (e) {
+        if (e.target === dlg) {
+          dlg.close();
+        }
+      });
+    });
+  })();
+</script>

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}FYP students · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Manage students</h1>
+      <p class="muted">{{ template.specialization }} · {{ template.semester }} {{ template.academic_year }}</p>
+      <p class="muted">
+        <a href="{{ proposals_back_url }}">{{ proposals_back_label }}</a>
+        {% if detail_back_url %}
+        · <a href="{{ detail_back_url }}">Back to proposal detail</a>
+        {% endif %}
+      </p>
+      {% if workspace_exists %}
+      <p class="muted small"><strong>Workspace is active.</strong></p>
+      <p class="muted small">Student changes after workspace creation require a correction request.</p>
+      {% if open_workspace_url %}
+      <p style="margin-top:0.5rem;"><a class="btn btn--primary" href="{{ open_workspace_url }}">Open workspace</a></p>
+      {% endif %}
+      {% if can_request_correction %}
+      <p style="margin-top:0.5rem;"><a class="btn" href="{% url 'final_year_projects:request_student_correction' proposal.pk %}">Request student correction</a></p>
+      {% endif %}
+      {% elif can_manage %}
+      <p class="muted small">Head of Unit approval is in place. Add the project group students below. You can edit the group until the workspace is created.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Proposal</h2></div>
+      <p class="muted small">{{ proposal.assignment.supervisor.get_full_name|default:proposal.assignment.supervisor.username }} · {{ proposal.assignment.get_level_display }} · slot {{ proposal.slot }}</p>
+      <p><span class="badge badge--{{ proposal.status|lower }}">{{ proposal.get_status_display }}</span></p>
+      {% if proposal.title %}<p>{{ proposal.title }}</p>{% endif %}
+    </div>
+
+    {% if can_manage %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Draft student group</h2></div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        {{ group_formset.management_form }}
+        {% if group_formset.non_form_errors %}
+        <div class="form-errors" style="margin-bottom: var(--space-md);">
+          {% for err in group_formset.non_form_errors %}
+          <p class="form-error">{{ err }}</p>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Student ID</th>
+              <th>Student name</th>
+              <th>Remove row</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for form in group_formset %}
+            <tr>
+              <td>
+                {{ form.student_pk }}
+                {{ form.student_id }}
+                {% for err in form.student_id.errors %}
+                <p class="form-error small">{{ err }}</p>
+                {% endfor %}
+              </td>
+              <td>
+                {{ form.student_name }}
+                {% for err in form.student_name.errors %}
+                <p class="form-error small">{{ err }}</p>
+                {% endfor %}
+              </td>
+              <td>
+                {% if form.DELETE %}
+                <label class="muted small">{{ form.DELETE }} Remove</label>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top: var(--space-md);">
+          <button type="submit" name="action" value="save_group" class="btn btn--primary">Save student group</button>
+          <button type="submit" name="action" value="add_row" class="btn">Add another student row</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h2>Workspace</h2></div>
+      {% if can_finalize %}
+      <form method="post" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="finalize_workspace" />
+        <button type="submit" class="btn btn--primary">Finalize student group and open workspace</button>
+      </form>
+      {% else %}
+      <p class="muted small">Add at least one student before creating the workspace.</p>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assigned students</h2></div>
+      {% if students %}
+      <table class="table">
+        <thead>
+          <tr><th>Student ID</th><th>Name</th></tr>
+        </thead>
+        <tbody>
+          {% for s in students %}
+          <tr>
+            <td>{{ s.student_id }}</td>
+            <td>{{ s.student_name }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">No students assigned yet.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

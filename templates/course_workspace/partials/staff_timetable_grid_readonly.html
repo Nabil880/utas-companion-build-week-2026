@@ -1,0 +1,62 @@
+{# Read-only weekly grid + coverage (H2B-D). Expects grid_display. #}
+{% if grid_display %}
+  <div class="card" style="margin-bottom: var(--space-lg);">
+    <div class="card__head"><h2>Section coverage</h2></div>
+    {% if grid_display.coverage %}
+      <ul class="list" style="padding: 0 var(--space) var(--space);">
+        {% for row in grid_display.coverage %}
+          <li class="list__row">
+            <div>
+              <div class="list__title">{{ row.course_code }}</div>
+              <div class="muted small">
+                Sections entered:
+                {% if row.sections_entered %}{{ row.sections_entered|join:", " }}{% else %}—{% endif %}
+                · Placed:
+                {% if row.sections_placed %}{{ row.sections_placed|join:", " }}{% else %}—{% endif %}
+                · Missing:
+                {% if row.sections_missing %}
+                  <span style="color:#b91c1c;">{{ row.sections_missing|join:", " }}</span>
+                {% else %}
+                  none
+                {% endif %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted" style="padding: var(--space);">No course lines yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card staff-timetable-grid-card" style="margin-bottom: var(--space-lg);">
+    <div class="card__head"><h2>Timetable Grid</h2></div>
+    <div class="staff-timetable-grid-wrap">
+      <table class="table staff-timetable-grid-table">
+        <thead>
+          <tr>
+            <th class="staff-timetable-grid-time">Time</th>
+            {% for key, label in grid_display.day_headers %}
+              <th>{{ label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in grid_display.rows %}
+            <tr>
+              <td class="staff-timetable-grid-time muted small">{{ row.time_label }}</td>
+              {% for cell in row.cells %}
+                {% if not cell.skip %}
+                  <td rowspan="{{ cell.rowspan }}"
+                      class="{% if cell.block %}staff-timetable-grid-cell--filled{% endif %}{% if cell.rowspan > 1 %} staff-timetable-grid-cell--span{% endif %}">
+                    {% if cell.label %}{{ cell.label }}{% endif %}
+                  </td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}

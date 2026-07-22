@@ -1,0 +1,12 @@
+{% extends "course_workspace/public_base.html" %}
+{% block title %}Thank you · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page" style="max-width:640px;margin:0 auto;">
+    <section class="card">
+      <div class="card__head"><h1>Thank you</h1></div>
+      <p>Thank you. Your response has been recorded.</p>
+      <p class="muted small">{{ offering.course.code }} — {{ offering.course.title }}</p>
+      <p class="muted small">You may close this page.</p>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}New CDP · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>New CDP</h1>
+      {% if restrict_to_workspace %}
+      <p class="muted">Select a current-term course assigned to you as Course Coordinator. Semester and academic year are inherited from the course offering.</p>
+      {% else %}
+      <p class="muted">Select a course to create a draft. Edit the CDP to add semester, details, and request sign-off.</p>
+      {% endif %}
+      {% if creator_branch %}
+      <p class="muted small">Delivery branch: <strong>{{ creator_branch }}</strong> (from your staff profile)</p>
+      {% endif %}
+    </div>
+
+    {% if creator_branch_blocked %}
+    <div class="card" style="margin-bottom: var(--space-lg); border-color: #e0a0a0;">
+      <p>{{ cdp_branch_assignment_error }}</p>
+    </div>
+    {% elif workspace_error and not allow_cdp_upload %}
+    <div class="card" style="margin-bottom: var(--space-lg); border-color: #e0a0a0;">
+      <p>{{ workspace_error }}</p>
+    </div>
+    {% endif %}
+
+    {% if create_enabled or allow_cdp_upload %}
+    <script type="application/json" id="cdp-course-choices">{{ course_choices_json|safe }}</script>
+    <div class="card card--narrow">
+      <form method="post" class="form" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="form__errors">
+            {% for err in form.non_field_errors %}
+              <li>{{ err }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        <div
+          class="form__searchable-select"
+          x-data="{
+            courses: [],
+            query: '',
+            selected: '',
+            selectedLabel: '',
+            open: false,
+            get filtered() {
+              const q = this.query.toLowerCase().trim();
+              if (!q) return this.courses;
+              return this.courses.filter(c => c.label.toLowerCase().includes(q));
+            }
+          }"
+          x-init="courses = JSON.parse(document.getElementById('cdp-course-choices').textContent)"
+          @click.outside="open = false"
+        >
+          <label for="course-search">Course</label>
+          <input type="hidden" name="{{ choice_field_name }}" :value="selected" />
+          <input
+            id="course-search"
+            type="text"
+            class="form__input"
+            autocomplete="off"
+            placeholder="Type to search by code or title..."
+            :value="selected ? selectedLabel : query"
+            @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+            @focus="open = true"
+          />
+          <ul
+            class="form__searchable-list"
+            x-show="open"
+            x-transition
+            x-cloak
+            style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+          >
+            <template x-for="c in filtered" :key="c.id">
+              <li>
+                <button
+                  type="button"
+                  class="form__searchable-option"
+                  @click="selected = c.id; selectedLabel = c.label; query = ''; open = false"
+                  x-text="c.label"
+                ></button>
+              </li>
+            </template>
+            <template x-if="filtered.length === 0">
+              <li class="form__searchable-empty" x-text="query ? 'No matching course' : 'Type to search'"></li>
+            </template>
+          </ul>
+        </div>
+        {% if allow_cdp_upload %}
+        <div class="form__group" style="margin-top: var(--space-lg);">
+          <label for="id_cdp_doc">Upload CDP document <span class="muted small">(administrator only)</span></label>
+          <input type="file" name="cdp_doc" id="id_cdp_doc" class="form__input" accept=".docx" />
+          <p class="muted" style="margin-top: 0.25rem; font-size: 0.9rem;">Upload an existing CDP .docx to extract course code, description, objectives, outcomes, and weekly topics. You can also select a course above to fill catalog details.</p>
+          {% if form.cdp_doc.errors %}
+            <ul class="form__errors">
+              {% for err in form.cdp_doc.errors %}
+                <li>{{ err }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </div>
+        {% endif %}
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit" {% if not create_enabled %}disabled{% endif %}>Create draft</button>
+          <a class="btn btn--ghost" href="{% url 'cdp_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+    {% else %}
+    <div class="card card--narrow">
+      <a class="btn btn--ghost" href="{% url 'cdp_list' %}">Back to CDP list</a>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

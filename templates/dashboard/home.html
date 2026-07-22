@@ -1,0 +1,571 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <style>
+      .dashboard-beam-card {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .dashboard-stack-card + .dashboard-stack-card {
+        margin-top: var(--space-lg);
+      }
+
+      .dashboard-beam-card::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        opacity: 0;
+        background:
+          linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) top left / 200% 3px no-repeat,
+          linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) top right / 3px 200% no-repeat,
+          linear-gradient(270deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) bottom right / 200% 3px no-repeat,
+          linear-gradient(0deg, transparent 0%, rgba(255, 255, 255, 0.95) 50%, transparent 100%) bottom left / 3px 200% no-repeat;
+      }
+
+      .dashboard-beam-card.is-sweeping::after {
+        opacity: 1;
+        animation: dashboard-card-beam 1.45s linear 1;
+      }
+
+      @keyframes dashboard-card-beam {
+        0% {
+          background-position:
+            -200% 0,
+            100% -200%,
+            200% 100%,
+            0 200%;
+        }
+        100% {
+          background-position:
+            200% 0,
+            100% 200%,
+            -200% 100%,
+            0 -200%;
+        }
+      }
+    </style>
+    <div class="page__header">
+      <h1>Dashboard</h1>
+    </div>
+
+    {% if show_saved_signature_prompt %}
+      <div class="card" style="margin-bottom: var(--space-lg); border-color: rgba(246, 137, 33, 0.45);">
+        <h2 class="h3" style="margin-top: 0;">Saved approval signature</h2>
+        <p class="muted small" style="margin: 0.5rem 0 var(--space) 0;">
+          Add your saved approval signature to speed up future HoU/HoD approvals.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+          <a class="btn btn--primary" href="{% url 'saved_approval_signature' %}">Add signature now</a>
+          <form method="post" action="{% url 'saved_approval_signature_dismiss_prompt' %}" style="margin: 0;">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}" />
+            <button type="submit" class="btn btn--ghost">Do later</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="grid">
+      <section class="card dashboard-beam-card" data-beam-enabled="{% if my_task_items %}true{% else %}false{% endif %}" x-data="{ open: false }">
+        <div class="card__head card__head--expandable" role="button" tabindex="0" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open">
+          <h2>My Tasks</h2>
+          <span class="pill">{{ my_task_items|length }}</span>
+          <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+        </div>
+
+        <div class="card__expandable" x-show="open" x-transition>
+          {% if my_task_items %}
+            <ul class="list">
+              {% for item in my_task_items %}
+                {% if item.type == "workflow" %}
+                  {% with t=item.task %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% if t.task_type == 'FINAL_RESULTS_LAB_ENTRY' %}{% url 'final_results_lab_entry_task' t.id %}{% elif t.task_type == 'ADVISORY_AUDIT_ADVISOR_SIGN' and t.payload.advisor_row_id %}{% url 'advising_advisory_audit_from_task' t.id %}{% elif t.task_type == 'EJADA_STAFF_CONFIRM' and t.payload.staff_plan_id %}{% url 'ejada:staff_plan_detail' t.payload.staff_plan_id %}{% elif t.task_type == 'EJADA_KR_REVIEW' and t.payload.staff_plan_id %}{% url 'ejada:reviewer_staff_plan' t.payload.staff_plan_id %}{% if t.payload.key_result_id %}?kr={{ t.payload.key_result_id }}{% endif %}{% elif t.task_type == 'EJADA_KR_REVIEW' and t.payload.key_result_id %}{% url 'ejada:reviewer_detail' t.payload.key_result_id %}{% elif t.task_type == 'EJADA_HOU_STAFF_APPROVAL' and t.payload.staff_plan_id %}{% url 'ejada:hou_staff_plan_review' t.payload.staff_plan_id %}{% elif t.task_type == 'FYP_HOU_APPROVAL' and fyp_hou_approval and t.payload.fyp_template_id %}{% url 'final_year_projects:hou_review' t.payload.fyp_template_id %}{% elif t.task_type == 'FYP_HOU_PROPOSAL_RETURNED' and fyp_hou_approval and t.payload.fyp_proposal_id and t.payload.fyp_template_id and t.payload.fyp_cycle_id %}{% url 'final_year_projects:specialization_proposal_detail' t.payload.fyp_cycle_id t.payload.fyp_template_id t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_SUPERVISOR_PROPOSALS' and fyp_supervisor_proposals and t.payload.fyp_supervisor_assignment_id %}{% url 'final_year_projects:supervisor_proposals' t.payload.fyp_supervisor_assignment_id %}{% elif t.task_type == 'FYP_COORDINATOR_PROPOSAL_DECISION' and fyp_coordinator_proposal_review and t.payload.fyp_proposal_id and t.payload.fyp_template_id and t.payload.fyp_cycle_id %}{% url 'final_year_projects:specialization_proposal_detail' t.payload.fyp_cycle_id t.payload.fyp_template_id t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_PANEL_REVIEW_PROPOSAL' and fyp_supervisor_proposals and fyp_panel_review and t.payload.fyp_proposal_id %}{% url 'final_year_projects:panel_review' t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_INTERIM_PRESENTATION_MARKS_ENTRY' and fyp_student_assignment and t.payload.fyp_interim_submission_id %}{% url 'final_year_projects:interim_submission_edit' t.payload.fyp_interim_submission_id %}{% elif t.task_type == 'FYP_FINAL_PRESENTATION_MARKS_ENTRY' and fyp_student_assignment and t.payload.fyp_final_submission_id %}{% url 'final_year_projects:final_submission_edit' t.payload.fyp_final_submission_id %}{% elif t.task_type == 'FYP_REPORT_REVIEW_REVIEWER_1' and fyp_student_assignment and t.payload.fyp_workspace_id %}{% url 'final_year_projects:report_review_reviewer_1' t.payload.fyp_workspace_id %}{% elif t.task_type == 'FYP_REPORT_REVIEW_REVIEWER_2' and fyp_student_assignment and t.payload.fyp_workspace_id %}{% url 'final_year_projects:report_review_reviewer_2' t.payload.fyp_workspace_id %}{% elif t.task_type == 'FYP_SUPERVISOR_PROPOSAL_REVISION' and fyp_supervisor_proposals and t.payload.fyp_proposal_id %}{% url 'final_year_projects:proposal_revision' t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_STUDENT_CORRECTION_LPC_REVIEW' and t.payload.fyp_correction_request_id %}{% url 'final_year_projects:correction_detail' t.payload.fyp_correction_request_id %}{% elif t.task_type == 'FYP_STUDENT_CORRECTION_APPLY' and t.payload.fyp_correction_request_id %}{% url 'final_year_projects:correction_detail' t.payload.fyp_correction_request_id %}{% else %}{% url 'task_detail' t.id %}{% endif %}">{{ item.fyp_display_title|default:t.title }}</a>
+                    </div>
+                    {% if t.task_type == 'EJADA_STAFF_CONFIRM' and t.payload.description %}
+                    <div class="muted small">{{ t.payload.description }}</div>
+                    {% elif t.task_type == 'EJADA_KR_REVIEW' and t.payload.description %}
+                    <div class="muted small">{{ t.payload.description }}</div>
+                    {% elif t.task_type == 'EJADA_HOU_STAFF_APPROVAL' and t.payload.description %}
+                    <div class="muted small">{{ t.payload.description }}</div>
+                    {% elif t.task_type == 'FYP_COORDINATOR_PROPOSAL_DECISION' and item.fyp_object_label %}
+                    <div class="muted small">{{ item.fyp_object_label }}</div>
+                    {% if item.fyp_context_line %}
+                    <div class="muted small">{{ item.fyp_context_line }}</div>
+                    {% endif %}
+                    {% elif t.task_type == 'FYP_SUPERVISOR_PROPOSALS' and item.fyp_object_label %}
+                    <div class="muted small">{{ item.fyp_object_label }}</div>
+                    {% if item.fyp_context_line %}
+                    <div class="muted small">{{ item.fyp_context_line }}</div>
+                    {% endif %}
+                    {% elif t.task_type == 'FYP_HOU_APPROVAL' and item.fyp_context_line %}
+                    <div class="muted small">{{ item.fyp_context_line }}</div>
+                    {% if item.fyp_hou_count_line %}
+                    <div class="muted small">{{ item.fyp_hou_count_line }}</div>
+                    {% endif %}
+                    {% elif t.task_type == 'FYP_HOU_PROPOSAL_RETURNED' and item.fyp_object_label %}
+                    <div class="muted small">{{ item.fyp_object_label }}</div>
+                    {% if item.fyp_context_line %}
+                    <div class="muted small">{{ item.fyp_context_line }}</div>
+                    {% endif %}
+                    {% elif t.task_type == 'FYP_SUPERVISOR_PROPOSAL_REVISION' and item.fyp_object_label %}
+                    <div class="muted small">{{ item.fyp_object_label }}</div>
+                    {% if item.fyp_context_line %}
+                    <div class="muted small">{{ item.fyp_context_line }}</div>
+                    {% endif %}
+                    {% elif t.task_type == 'FYP_STUDENT_CORRECTION_LPC_REVIEW' or t.task_type == 'FYP_STUDENT_CORRECTION_APPLY' %}
+                    {% if item.fyp_object_label %}
+                    <div class="muted small">{{ item.fyp_object_label }}</div>
+                    {% endif %}
+                    {% if item.fyp_context_line %}
+                    <div class="muted small">{{ item.fyp_context_line }}</div>
+                    {% endif %}
+                    {% if item.fyp_details_line %}
+                    <div class="muted small">{{ item.fyp_details_line }}</div>
+                    {% endif %}
+                    {% endif %}
+                    {% if t.task_type == 'FYP_COORDINATOR_PROPOSAL_DECISION' and item.fyp_requester_line %}
+                    <div class="muted small">{{ item.fyp_requester_line }}</div>
+                    {% elif t.task_type == 'FYP_SUPERVISOR_PROPOSALS' and item.fyp_requester_line %}
+                    <div class="muted small">{{ item.fyp_requester_line }}</div>
+                    {% elif t.task_type == 'FYP_HOU_PROPOSAL_RETURNED' and item.fyp_requester_line %}
+                    <div class="muted small">{{ item.fyp_requester_line }}</div>
+                    {% elif t.task_type == 'FYP_SUPERVISOR_PROPOSAL_REVISION' and item.fyp_requester_line %}
+                    <div class="muted small">{{ item.fyp_requester_line }}</div>
+                    {% elif t.task_type == 'FYP_STUDENT_CORRECTION_LPC_REVIEW' and item.fyp_requester_line %}
+                    <div class="muted small">{{ item.fyp_requester_line }}</div>
+                    {% elif t.task_type == 'FYP_STUDENT_CORRECTION_APPLY' and item.fyp_requester_line %}
+                    <div class="muted small">{{ item.fyp_requester_line }}</div>
+                    {% elif t.task_type != 'FYP_COORDINATOR_PROPOSAL_DECISION' and t.task_type != 'FYP_SUPERVISOR_PROPOSALS' and t.task_type != 'FYP_HOU_APPROVAL' and t.task_type != 'FYP_HOU_PROPOSAL_RETURNED' and t.task_type != 'FYP_SUPERVISOR_PROPOSAL_REVISION' and t.task_type != 'FYP_STUDENT_CORRECTION_LPC_REVIEW' and t.task_type != 'FYP_STUDENT_CORRECTION_APPLY' %}
+                    <div class="muted small">By: {{ t.workflow.created_by.get_full_name|default:t.workflow.created_by.username }}</div>
+                    {% endif %}
+                    <div class="muted small">{{ t.created_at|date:"d M Y, g:i A" }}</div>
+                    {% if t.task_type != 'FYP_COORDINATOR_PROPOSAL_DECISION' and t.task_type != 'FYP_SUPERVISOR_PROPOSALS' and t.task_type != 'FYP_HOU_APPROVAL' and t.task_type != 'FYP_HOU_PROPOSAL_RETURNED' and t.task_type != 'FYP_SUPERVISOR_PROPOSAL_REVISION' and t.task_type != 'FYP_STUDENT_CORRECTION_LPC_REVIEW' and t.task_type != 'FYP_STUDENT_CORRECTION_APPLY' %}
+                    <div class="muted small">{% if t.workflow.workflow_type == 'CDP_APPROVAL' %}CDP: {{ t.workflow.context.course_code|default:"—" }} · {{ t.workflow.context.semester|default:"" }}{% elif t.workflow.workflow_type == 'EJADA' %}Ejada · {{ t.workflow.context.unit|default:"" }}{% if t.workflow.context.branch %} · {{ t.workflow.context.branch }}{% endif %}{% if t.workflow.context.semester %} · {{ t.workflow.context.semester }}{% endif %}{% else %}{{ t.workflow.get_workflow_type_display }} #{{ t.workflow.id }}{% if t.workflow.context.course_code %} · {{ t.workflow.context.course_code }}{% endif %}{% if t.workflow.context.semester %} · {{ t.workflow.context.semester }}{% endif %}{% endif %}</div>
+                    {% endif %}
+                  </div>
+                  <span class="badge badge--{{ t.status|lower }}">{{ t.status }}</span>
+                </li>
+                  {% endwith %}
+                {% elif item.type == "exam_moderation_returned" %}
+                {% with er=item.exam_req %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'exam_moderation_edit' er.pk %}">Exam moderation returned for revision · {{ er.course_code }} — {{ er.course_title }}</a>
+                    </div>
+                    <div class="muted small">{% if er.moderator %}Returned by {{ er.moderator.get_full_name|default:er.moderator.username }} (moderator){% else %}Returned for revision{% endif %}</div>
+                    <div class="muted small">Open the request to review remarks, make changes, then resubmit to the moderator.</div>
+                    <div class="muted small">{% if er.returned_at %}{{ er.returned_at|date:"d M Y, g:i A" }}{% else %}{{ er.updated_at|date:"d M Y, g:i A" }}{% endif %}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "final_results_approval" %}
+                {% with off=item.offering st=item.stage %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'final_results_offering_detail' off.pk %}">
+                        {% if st == "ac" %}Verify Course Grade Analysis (AC verifier){% elif st == "pc" %}Sign Course Grade Analysis (Program Coordinator){% elif item.offering.final_approver_assigned_to_id %}Approve Course Grade Analysis (Final Approver){% else %}Approve Course Grade Analysis (Head of Unit){% endif %}
+                        · {{ off.course.code }}
+                      </a>
+                    </div>
+                    <div class="muted small">By: {{ off.created_by.get_full_name|default:off.created_by.username }}</div>
+                    <div class="muted small">
+                      {% if st == "ac" and off.submitted_to_ac_at %}{{ off.submitted_to_ac_at|date:"d M Y, g:i A" }}
+                      {% elif st == "pc" and off.submitted_to_pc_at %}{{ off.submitted_to_pc_at|date:"d M Y, g:i A" }}
+                      {% elif st == "hou" and off.submitted_to_hou_at %}{{ off.submitted_to_hou_at|date:"d M Y, g:i A" }}
+                      {% else %}{{ off.updated_at|date:"d M Y, g:i A" }}{% endif %}
+                    </div>
+                    <div class="muted small">Course Grade Analysis{% if off.workflow %} #{{ off.workflow.id }}{% endif %} · {{ off.course.code }} · {{ off.semester }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "staff_timetable_review" %}
+                {% with tt=item.timetable %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'course_workspace:staff_timetable_review_detail' tt.pk %}">Review staff timetable</a>
+                    </div>
+                    <div class="muted small">Review the submitted staff timetable for approval.</div>
+                    <div class="muted small">By: {{ item.submitter_name }}</div>
+                    <div class="muted small">Staff Timetable · {{ tt.unit|default:"—" }} · {{ tt.get_branch_display }} · {{ tt.term.term_label }}</div>
+                    {% if tt.submitted_at %}
+                    <div class="muted small">{{ tt.submitted_at|date:"d M Y, g:i A" }}</div>
+                    {% else %}
+                    <div class="muted small">{{ tt.updated_at|date:"d M Y, g:i A" }}</div>
+                    {% endif %}
+                  </div>
+                  <span class="badge badge--todo">TODO</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "course_delivery_followup_week1" %}
+                {% with off=item.offering %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'course_workspace:course_delivery_followup_setup' off.pk %}">Set course delivery follow-up start date</a>
+                    </div>
+                    <div class="muted small">Set Week 1 start date for course delivery follow-up.</div>
+                    <div class="muted small">Course Delivery Follow-up · {{ off.course.code }} · {{ off.unit|default:"—" }} · {{ off.get_branch_display }} · {{ off.term.term_label }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "course_delivery_followup_due" %}
+                {% with off=item.offering %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'course_workspace:course_delivery_followup' off.pk %}">Update course delivery follow-up</a>
+                    </div>
+                    <div class="muted small">Select the actual topics delivered for the current follow-up period.</div>
+                    <div class="muted small">By: Course Workspace</div>
+                    <div class="muted small">Course Delivery Follow-up · {{ off.course.code }} · {{ off.unit|default:"—" }} · {{ off.term.term_label }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "course_elearning_verification" %}
+                {% with off=item.offering %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'course_workspace:elearning_verification_detail' off.pk %}">Open student e-learning verification</a>
+                    </div>
+                    <div class="muted small">Share the student verification link and monitor responses.</div>
+                    <div class="muted small">By: Course Workspace</div>
+                    <div class="muted small">Student Verification · {{ off.course.code }} · {{ off.unit|default:"—" }} · {{ off.term.term_label }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "certificate_hou_inbox" %}
+                {% with cer=item.certificate_request %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'certificates:detail' cer.pk %}">Certificates &amp; Recognition awaiting Head of Unit — {{ cer.reference_number|default:"reference pending" }}</a>
+                    </div>
+                    <div class="muted small">Submitted by {{ cer.created_by.get_full_name|default:cer.created_by.username }}</div>
+                    <div class="muted small">{{ cer.updated_at|date:"d M Y, g:i A" }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "certificate_hod_inbox" %}
+                {% with cer=item.certificate_request %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'certificates:detail' cer.pk %}">Certificates &amp; Recognition awaiting Head of Department — {{ cer.reference_number|default:"reference pending" }}</a>
+                    </div>
+                    <div class="muted small">Submitted by {{ cer.created_by.get_full_name|default:cer.created_by.username }}</div>
+                    <div class="muted small">{{ cer.updated_at|date:"d M Y, g:i A" }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "certificate_requester_returned" %}
+                {% with cer=item.certificate_request %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'certificates:detail' cer.pk %}">Certificates &amp; Recognition returned for updates — {{ cer.reference_number|default:"reference pending" }}</a>
+                    </div>
+                    <div class="muted small">Status: {{ cer.get_status_display }}</div>
+                    <div class="muted small">{{ cer.updated_at|date:"d M Y, g:i A" }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% elif item.type == "certificate_superuser_review" %}
+                {% with cer=item.certificate_request %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title">
+                      <a href="{% url 'certificates:detail' cer.pk %}">Certificates &amp; Recognition (admin review) — {{ cer.reference_number|default:"reference pending" }} · {{ cer.get_status_display }}</a>
+                    </div>
+                    <div class="muted small">{{ cer.updated_at|date:"d M Y, g:i A" }}</div>
+                  </div>
+                  <span class="badge badge--todo">Action</span>
+                </li>
+                {% endwith %}
+                {% endif %}
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No pending tasks 🎉</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card dashboard-beam-card" x-data="{ open: false }">
+        <div class="card__head card__head--expandable" role="button" tabindex="0" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open">
+          <h2>Tasks I Issued</h2>
+          <span class="pill">{{ issued|length }}</span>
+          <span class="card__chevron" :class="open && 'card__chevron--open'" aria-hidden="true">▼</span>
+        </div>
+
+        <div class="card__expandable" x-show="open" x-transition>
+          {% if issued %}
+            <ul class="list">
+              {% for w in issued %}
+                <li class="list__row">
+                  <div>
+                    <div class="list__title"><a href="{% url 'workflow_detail' w.id %}">{% if w.workflow_type == 'CDP_APPROVAL' %}CDP: {{ w.context.course_code|default:"—" }}{% else %}{{ w.get_workflow_type_display }} #{{ w.id }}{% if w.context.course_code %} · {{ w.context.course_code }}{% endif %}{% endif %}</a></div>
+                    <div class="muted small">{{ w.updated_at|date:"d M Y, g:i A" }}</div>
+                    <div class="muted small">{% if w.workflow_type == 'CDP_APPROVAL' %}{{ w.context.course_code|default:"—" }} · {{ w.context.semester|default:"" }}{% elif w.workflow_type == 'EJADA' %}{{ w.context.unit|default:"" }}{% if w.context.branch %} · {{ w.context.branch }}{% endif %}{% if w.context.semester %} · {{ w.context.semester }}{% endif %}{% else %}{{ w.get_workflow_type_display }}{% if w.context.semester %} · {{ w.context.semester }}{% endif %}{% endif %}</div>
+                  </div>
+                  <span class="badge badge--{{ w.display_status|lower }}">{{ w.display_status }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="muted">No workflows created yet.</p>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    {% if can_view_audit_dashboard %}
+      <section class="card card--accent2 dashboard__audit-card dashboard-beam-card">
+        <div class="card__head">
+          <h2>Audit log</h2>
+        </div>
+        <p class="muted">View actions scoped to your unit or specialization (PC / HoU / HoD).</p>
+        <a class="btn btn--primary" href="{% url 'audit_dashboard' %}">Open Audit log</a>
+      </section>
+    {% endif %}
+
+    {% if can_manage_committees %}
+      <section class="card card--accent dashboard-beam-card dashboard-stack-card">
+        <div class="card__head">
+          <h2>Committees</h2>
+        </div>
+        <p class="muted">Assign staff to committees and appoint them as members or heads.</p>
+        <a class="btn btn--primary" href="{% url 'committee_management' %}">Manage committees</a>
+      </section>
+    {% endif %}
+
+    {% if can_manage_program_coordination %}
+      <section class="card card--accent dashboard-beam-card dashboard-stack-card">
+        <div class="card__head">
+          <h2>Manage Program Coordination</h2>
+        </div>
+        <p class="muted">Update Program Coordinator and Deputy Program Coordinator assignments for your branch and unit.</p>
+        <a class="btn btn--primary" href="{% url 'manage_program_coordination' %}">Manage Program Coordination</a>
+      </section>
+    {% endif %}
+
+    {% if can_manage_academic_operations %}
+      <section class="card card--accent2 dashboard-beam-card dashboard-stack-card">
+        <div class="card__head">
+          <h2>Academic operations</h2>
+        </div>
+        <p class="muted">Create and manage department- or unit-scoped operational tasks for your staff (reminders, deadlines, acknowledgements). Templates support repeatable semester workflows.</p>
+        <a class="btn btn--primary" href="{% url 'academic_operations_manage' %}">Manage academic operations tasks</a>
+        <a class="btn" href="{% url 'academic_operations_template_list' %}">Task templates</a>
+        <a class="btn" href="{% url 'academic_operations_template_batch_generate' %}">Batch generate from templates</a>
+      </section>
+    {% endif %}
+
+    {% if can_use_observatory %}
+      <div class="dashboard-observatory-feature">
+        <section
+          class="card dashboard-observatory-feature-card dashboard-beam-card"
+          aria-labelledby="dashboard-observatory-heading"
+        >
+          <div class="dashboard-observatory-feature-card__inner">
+            <div class="dashboard-observatory-feature-card__copy">
+              <h2 id="dashboard-observatory-heading">The Observatory</h2>
+              <p class="dashboard-observatory-feature-card__lead">
+                Where institutional evidence becomes strategic direction.
+              </p>
+              <p class="muted small dashboard-observatory-feature-card__support">
+                Explore scope-based evidence, AI leadership briefs, and strategic teaching-and-learning signals.
+              </p>
+              <a class="btn btn--primary" href="{% url 'observatory:overview' %}">Open Observatory</a>
+            </div>
+            <div class="dashboard-observatory-feature-card__visual" aria-hidden="true">
+              <div class="dashboard-observatory-feature-card__stars"></div>
+              <div class="dashboard-observatory-feature-card__orbit">
+                <span class="dashboard-observatory-feature-card__satellite"></span>
+              </div>
+              <span class="dashboard-observatory-feature-card__dwarf"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+    {% endif %}
+
+    <div class="modules">
+      {% if can_use_certificates_module %}
+        <div class="card card--accent dashboard-beam-card">
+          <div style="display:flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;">
+            <h3>Certificates & Recognition</h3>
+            {% if certificates_attention_count %}
+              <span class="pill" title="Items needing attention">{{ certificates_attention_count }}</span>
+            {% endif %}
+          </div>
+          <p class="muted">Submit appreciation or participation certificates and track requests through Head of Unit and Head of Department review (later phases).</p>
+          <a class="btn btn--primary" href="{% url 'certificates:list' %}">Open Certificates & Recognition</a>
+        </div>
+      {% endif %}
+
+      <div class="card card--accent2 dashboard-beam-card">
+        <h3>Department Resources</h3>
+        <p class="muted">Access official department forms, templates, guidelines, and staff reference documents.</p>
+        <a class="btn btn--primary" href="{% url 'department_resources:list' %}">View resources</a>
+        {% if can_manage_department_resources %}
+          <a class="btn" href="{% url 'department_resources:manage' %}">Manage resources</a>
+        {% endif %}
+      </div>
+
+      {% if can_view_academic_operations_board %}
+        <div class="card card--accent2 dashboard-beam-card">
+          <h3>Academic operations</h3>
+          <p class="muted">Board: time-bucketed view. Notifications: overdue, due soon, and unread in one list.</p>
+          <a class="btn btn--primary" href="{% url 'academic_operations_board' %}">Open board</a>
+          <a class="btn" href="{% url 'academic_operations_notifications' %}">Open notifications</a>
+        </div>
+      {% endif %}
+
+      <div class="card card--accent dashboard-beam-card">
+        <h3>My Courses</h3>
+        <p class="muted">View your assigned courses and related course workflows.</p>
+        <a class="btn btn--primary" href="{% url 'course_workspace:my_courses' %}">Open My Courses</a>
+      </div>
+
+      <div class="card card--accent dashboard-beam-card">
+        <h3>CDP Builder</h3>
+        <p class="muted">Create and edit CDPs, request sign-off, and submit for coordinator approval.</p>
+        <a class="btn btn--primary" href="{% url 'cdp_list' %}">Open CDP Builder</a>
+      </div>
+
+      {% if can_use_advising %}
+        <div class="card card--accent2 dashboard-beam-card">
+          <h3>Advising</h3>
+          <p class="muted">Upload transcript ZIP bundles and build transcript-backed student advising profiles.</p>
+          <a class="btn btn--primary" href="{% url 'advising_list' %}">Open Advising</a>
+          {% if can_run_advisory_audit %}
+            <a class="btn" href="{% url 'advising_advisory_audit' %}" style="margin-top:var(--space-sm);">Advisory audit</a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      <div class="card card--accent dashboard-beam-card" x-data>
+        <h3>Course Grade Analysis</h3>
+        <p class="muted">One workspace per course and term. Import the Class Absent Percentage PDF and confirm before marks entry.</p>
+        <a class="btn btn--primary" href="{% url 'final_results_list' %}">Open Course Grade Analysis</a>
+        {% if can_view_cims_ac_head_verified_results %}
+          <a class="btn" href="{% url 'final_results_cims_ac_head_list' %}" style="margin-top:var(--space-sm);">CIMS verified results</a>
+        {% endif %}
+      </div>
+
+      <div class="card card--accent2 dashboard-beam-card">
+        <h3>Exam Moderation</h3>
+        <p class="muted">Create and manage exam moderation requests (MID or FINAL) for your courses.</p>
+        <a class="btn btn--primary" href="{% url 'exam_moderation_list' %}">Open Exam Moderation</a>
+      </div>
+
+      {% if can_use_course_audit %}
+        <div class="card card--accent dashboard-beam-card">
+          <h3>Course Audit</h3>
+          <p class="muted">Review teaching materials against the course CDP, with PC, CC, and lecturer acknowledgement.</p>
+          <a class="btn btn--primary" href="{% url 'course_audit_list' %}">Open Course Audit</a>
+        </div>
+      {% endif %}
+
+      {% if can_use_final_year_projects %}
+        <div class="card card--accent2 dashboard-beam-card">
+          <h3>Final Year Projects</h3>
+          <p class="muted">Open FYP cycles for proposals, approvals, student assignments, and monitoring.</p>
+          <a class="btn btn--primary" href="{% url 'final_year_projects:home' %}">Open Final Year Projects</a>
+        </div>
+      {% endif %}
+
+      {% if can_use_exams_invigilation %}
+        <div class="card card--accent2 dashboard-beam-card">
+          <h3>Exams & Invigilation Duties</h3>
+          <p class="muted">View final exam invigilation schedules, published duties, and your assigned invigilation duties.</p>
+          <a class="btn btn--primary" href="{% url 'exams_invigilation:home' %}">Open Exams & Invigilation Duties</a>
+          {% if can_manage_invigilation_cycles %}
+            <a class="btn" href="{% url 'exams_invigilation:cycle_list' %}">Manage cycles</a>
+          {% endif %}
+          {% if has_my_invigilation_duties %}
+            <a class="btn" href="{% url 'exams_invigilation:my_duties' %}">My Invigilation Duties</a>
+          {% endif %}
+        </div>
+      {% endif %}
+
+      {% if can_manage_ejada_cycles %}
+        <div class="card card--accent dashboard-beam-card">
+          <h3>Ejada</h3>
+          <p class="muted">Create performance cycles for your unit, issue staff objectives, and track confirmations and evidence.</p>
+          <a class="btn btn--primary" href="{% url 'ejada:cycle_list' %}">Open Ejada</a>
+        </div>
+      {% elif can_use_ejada_hou_review %}
+        <div class="card card--accent dashboard-beam-card">
+          <h3>Ejada</h3>
+          <p class="muted">Review completed staff assessments and record final Head of Unit decisions.</p>
+          <a class="btn btn--primary" href="{% url 'dashboard_home' %}">Review in My Tasks</a>
+        </div>
+      {% elif can_use_ejada_workspace and can_use_ejada_reviewer %}
+        <div class="card card--accent dashboard-beam-card">
+          <h3>Ejada</h3>
+          <p class="muted">Open your own action plan or review staff evidence assigned to you.</p>
+          <a class="btn btn--primary" href="{% url 'ejada:my_plan_list' %}">My Ejada</a>
+          <a class="btn" href="{% url 'ejada:reviewer_list' %}">Ejada Reviewer</a>
+        </div>
+      {% elif can_use_ejada_workspace %}
+        <div class="card card--accent dashboard-beam-card">
+          <h3>Ejada</h3>
+          <p class="muted">Review your issued objectives, confirm your action plan, and track your cycle progress.</p>
+          <a class="btn btn--primary" href="{% url 'ejada:my_plan_list' %}">Open my Ejada plan</a>
+        </div>
+      {% elif can_use_ejada_reviewer %}
+        <div class="card card--accent dashboard-beam-card">
+          <h3>Ejada</h3>
+          <p class="muted">Review submitted staff evidence and record key result assessments.</p>
+          <a class="btn btn--primary" href="{% url 'ejada:reviewer_list' %}">Open Ejada reviews</a>
+        </div>
+      {% endif %}
+
+      <div class="card card--accent2 dashboard-beam-card">
+        <h3>Account Security</h3>
+        <p class="muted">Manage multi-factor authentication and recovery codes for your UTAS Companion account.</p>
+        <a class="btn btn--primary" href="{% url 'account_security' %}">Open security settings</a>
+      </div>
+
+    </div>
+  </div>
+  <script>
+    (function () {
+      const cards = Array.from(document.querySelectorAll(".dashboard-beam-card")).filter((card) => {
+        const enabled = card.dataset.beamEnabled;
+        return enabled !== "false";
+      });
+      const runSweep = (index) => {
+        if (index >= cards.length) return;
+        const card = cards[index];
+        card.classList.add("is-sweeping");
+        window.setTimeout(() => {
+          card.classList.remove("is-sweeping");
+          runSweep(index + 1);
+        }, 1500);
+      };
+      runSweep(0);
+    })();
+  </script>
+{% endblock %}

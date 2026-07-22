@@ -1,0 +1,15 @@
+BUILD WEEK FICTIONAL MATERIAL - CURRENT THEORY
+
+Course: DEMO1101 Introduction to Programming
+Purpose: Public judging demonstration only. This is not an actual UTAS handout.
+
+Learning focus
+- Variables, expressions, selection, iteration and functions.
+- Tracing a short program and explaining its observable behaviour.
+- Connecting weekly examples to CLO1 and CLO2 in the fictional CDP.
+
+Current-version improvement
+Each topic includes a named formative check: a trace table, a short quiz, or a reviewed code example.
+
+Reference note
+Use the course CDP and the instructor-provided development environment guide.

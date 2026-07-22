@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Revise Staff Timetable · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="card" style="max-width: 40rem;">
+      <div class="card__head"><h1>Revise timetable</h1></div>
+      <div style="padding: 0 var(--space) var(--space);">
+        <p class="muted">
+          {{ timetable.staff_profile.name }} · {{ timetable.term.term_label }}
+          · {{ timetable.get_branch_display }} · {{ timetable.unit|default:"—" }}
+        </p>
+        <p>{{ revision_helper }}</p>
+        {% if has_generated_docx %}
+          <p class="muted small">
+            The last approved official timetable DOCX will be kept for download.
+            Generate a new official timetable after the revision is approved.
+          </p>
+        {% endif %}
+        <form method="post" style="margin-top: var(--space); display:flex; gap:0.5rem; flex-wrap:wrap;">
+          {% csrf_token %}
+          <button class="btn btn--primary" type="submit">Start revision</button>
+          <a class="btn btn--ghost" href="{% url 'course_workspace:staff_timetable_detail' timetable.pk %}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

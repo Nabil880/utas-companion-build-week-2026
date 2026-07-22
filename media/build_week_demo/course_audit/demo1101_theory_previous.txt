@@ -1,0 +1,12 @@
+BUILD WEEK FICTIONAL MATERIAL - PREVIOUS THEORY
+
+Course: DEMO1101 Introduction to Programming
+Purpose: Public judging demonstration only. This is not an actual UTAS handout.
+
+Earlier learning focus
+- Variables and basic expressions.
+- Selection and iteration introduced as broad lecture topics.
+- General practice questions without named weekly evidence checks.
+
+Comparison note
+The current fictional version adds explicit trace activities, CLO links and formative checks.

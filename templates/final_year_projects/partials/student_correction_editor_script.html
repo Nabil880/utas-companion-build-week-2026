@@ -1,0 +1,442 @@
+<script>
+  (function () {
+    var studentsEl = document.getElementById("student-correction-students");
+    if (!studentsEl) {
+      return;
+    }
+    var students = JSON.parse(studentsEl.textContent);
+    var pending = [];
+    var nextId = 1;
+
+    var form = document.getElementById("student-correction-form");
+    var tbody = document.getElementById("correction-students-tbody");
+    var pendingCard = document.getElementById("correction-pending-card");
+    var pendingList = document.getElementById("correction-pending-list");
+    var submitHelp = document.getElementById("correction-submit-help");
+    var submitBtn = document.getElementById("correction-submit-btn");
+    var formsetRows = document.getElementById("correction-formset-rows");
+    var totalFormsInput = document.getElementById("id_form-TOTAL_FORMS");
+
+    function esc(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function studentByPk(pk) {
+      return students.find(function (s) {
+        return String(s.pk) === String(pk);
+      });
+    }
+
+    function existingIdsLower() {
+      var ids = students.map(function (s) {
+        return (s.student_id || "").toLowerCase();
+      });
+      pending.forEach(function (p) {
+        if (p.operation === "add") {
+          ids.push((p.student_id || "").toLowerCase());
+        } else if (p.operation === "update") {
+          ids.push((p.student_id || "").toLowerCase());
+        }
+      });
+      return ids;
+    }
+
+    function pendingForStudent(pk) {
+      return pending.find(function (p) {
+        return p.student_pk && String(p.student_pk) === String(pk);
+      });
+    }
+
+    function pendingAddById(sid) {
+      var key = (sid || "").toLowerCase();
+      return pending.find(function (p) {
+        return p.operation === "add" && (p.student_id || "").toLowerCase() === key;
+      });
+    }
+
+    function showDialog(id) {
+      var dlg = document.getElementById(id);
+      if (dlg && typeof dlg.showModal === "function") {
+        dlg.showModal();
+      }
+    }
+
+    function closeDialog(btn) {
+      var dlg = btn.closest("dialog");
+      if (dlg) {
+        dlg.close();
+      }
+    }
+
+    document.querySelectorAll(".js-correction-dialog-cancel").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        closeDialog(btn);
+      });
+    });
+    document.querySelectorAll(".fyp-correction-dialog").forEach(function (dlg) {
+      dlg.addEventListener("click", function (e) {
+        if (e.target === dlg) {
+          dlg.close();
+        }
+      });
+    });
+
+    function badgeHtml(kind) {
+      var label = "Pending " + kind;
+      return '<span class="badge badge--draft" style="margin-left:0.35rem;">' + esc(label) + "</span>";
+    }
+
+    function renderStudentsTable() {
+      if (!tbody) {
+        return;
+      }
+      var html = "";
+      students.forEach(function (s) {
+        var p = pendingForStudent(s.pk);
+        var badge = "";
+        var actions = "";
+        if (p) {
+          if (p.operation === "remove") {
+            badge = badgeHtml("removal");
+            actions = '<span class="muted small">Pending removal</span>';
+          } else if (p.operation === "update") {
+            badge = badgeHtml("update");
+            actions = '<span class="muted small">Pending update</span>';
+          }
+        } else {
+          actions =
+            '<button type="button" class="btn btn--small js-correction-update-open" data-student-pk="' +
+            esc(s.pk) +
+            '">Update</button> ' +
+            '<button type="button" class="btn btn--small js-correction-remove-open" data-student-pk="' +
+            esc(s.pk) +
+            '">Remove</button>';
+        }
+        var displayId = s.student_id;
+        var displayName = s.student_name;
+        if (p && p.operation === "update") {
+          displayId = p.student_id;
+          displayName = p.student_name;
+        }
+        html +=
+          '<tr data-student-pk="' +
+          esc(s.pk) +
+          '"><td>' +
+          esc(displayId) +
+          badge +
+          "</td><td>" +
+          esc(displayName) +
+          '</td><td style="text-align:right;">' +
+          actions +
+          "</td></tr>";
+      });
+      pending.forEach(function (p) {
+        if (p.operation !== "add") {
+          return;
+        }
+        html +=
+          '<tr data-pending-id="' +
+          esc(p.id) +
+          '"><td>' +
+          esc(p.student_id) +
+          badgeHtml("add") +
+          "</td><td>" +
+          esc(p.student_name) +
+          '</td><td style="text-align:right;"><span class="muted small">Pending add</span></td></tr>';
+      });
+      if (!html) {
+        html = '<tr><td colspan="3" class="muted">No current students on this proposal.</td></tr>';
+      }
+      tbody.innerHTML = html;
+      tbody.querySelectorAll(".js-correction-update-open").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openUpdate(btn.getAttribute("data-student-pk"));
+        });
+      });
+      tbody.querySelectorAll(".js-correction-remove-open").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openRemove(btn.getAttribute("data-student-pk"));
+        });
+      });
+    }
+
+    function summaryText(item) {
+      if (item.operation === "add") {
+        return "Add student — " + item.student_id + " — " + item.student_name;
+      }
+      if (item.operation === "remove") {
+        return "Remove student — " + item.orig_id + " — " + item.orig_name;
+      }
+      return (
+        "Update student — " +
+        item.orig_id +
+        " → " +
+        item.student_id +
+        " / " +
+        item.student_name
+      );
+    }
+
+    function renderPending() {
+      if (!pendingList) {
+        return;
+      }
+      pendingList.innerHTML = "";
+      pending.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "fyp-correction-pending-row";
+        row.innerHTML =
+          '<span>' +
+          esc(summaryText(item)) +
+          (item.note ? ' <span class="muted small">(' + esc(item.note) + ")</span>" : "") +
+          "</span>" +
+          '<button type="button" class="btn btn--small js-correction-pending-remove" data-pending-id="' +
+          esc(item.id) +
+          '">Remove from request</button>';
+        pendingList.appendChild(row);
+      });
+      pendingList.querySelectorAll(".js-correction-pending-remove").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          removePending(btn.getAttribute("data-pending-id"));
+        });
+      });
+      var hasPending = pending.length > 0;
+      if (pendingCard) {
+        pendingCard.hidden = !hasPending;
+      }
+      if (submitHelp) {
+        submitHelp.hidden = hasPending;
+      }
+      if (submitBtn) {
+        submitBtn.disabled = !hasPending;
+      }
+      renderStudentsTable();
+      syncFormset();
+    }
+
+    function syncFormset() {
+      if (!formsetRows || !totalFormsInput) {
+        return;
+      }
+      formsetRows.innerHTML = "";
+      pending.forEach(function (item, index) {
+        var fields = [
+          ["operation", item.operation],
+          ["student", item.student_pk || ""],
+          ["student_id", item.student_id || ""],
+          ["student_name", item.student_name || ""],
+          ["note", item.note || ""],
+        ];
+        fields.forEach(function (pair) {
+          var input = document.createElement("input");
+          input.type = "hidden";
+          input.name = "form-" + index + "-" + pair[0];
+          input.value = pair[1];
+          formsetRows.appendChild(input);
+        });
+      });
+      totalFormsInput.value = String(pending.length);
+    }
+
+    function addPending(item) {
+      pending.push(item);
+      renderPending();
+    }
+
+    function removePending(pendingId) {
+      pending = pending.filter(function (p) {
+        return String(p.id) !== String(pendingId);
+      });
+      renderPending();
+    }
+
+    function validateAdd(sid, sname) {
+      sid = (sid || "").trim();
+      sname = (sname || "").trim();
+      if (!sid || !sname) {
+        return "Student ID and name are required.";
+      }
+      var key = sid.toLowerCase();
+      if (pendingAddById(sid)) {
+        return "This student ID is already in the requested changes.";
+      }
+      var onProposal = students.some(function (s) {
+        return (s.student_id || "").toLowerCase() === key;
+      });
+      if (onProposal) {
+        return "This student ID is already assigned on this proposal.";
+      }
+      var ids = existingIdsLower();
+      if (ids.filter(function (x) { return x === key; }).length > 0) {
+        return "This student ID is already in use.";
+      }
+      return "";
+    }
+
+    function validateUpdate(pk, sid, sname) {
+      sid = (sid || "").trim();
+      sname = (sname || "").trim();
+      if (!sid && !sname) {
+        return "Provide an updated student ID or name.";
+      }
+      var orig = studentByPk(pk);
+      if (!orig) {
+        return "Unknown student.";
+      }
+      if (pendingForStudent(pk)) {
+        return "This student already has a pending change.";
+      }
+      var finalId = sid || orig.student_id;
+      var key = finalId.toLowerCase();
+      var clash = students.some(function (s) {
+        return String(s.pk) !== String(pk) && (s.student_id || "").toLowerCase() === key;
+      });
+      if (clash) {
+        return "This student ID is already assigned on this proposal.";
+      }
+      var addClash = pending.some(function (p) {
+        return p.operation === "add" && (p.student_id || "").toLowerCase() === key;
+      });
+      if (addClash) {
+        return "This student ID is already in the requested changes.";
+      }
+      return "";
+    }
+
+    function validateRemove(pk) {
+      if (pendingForStudent(pk)) {
+        return "This student already has a pending change.";
+      }
+      if (!studentByPk(pk)) {
+        return "Unknown student.";
+      }
+      return "";
+    }
+
+    function openUpdate(pk) {
+      var s = studentByPk(pk);
+      if (!s) {
+        return;
+      }
+      document.getElementById("correction-update-student-pk").value = s.pk;
+      document.getElementById("correction-update-student-id").value = s.student_id;
+      document.getElementById("correction-update-student-name").value = s.student_name;
+      document.getElementById("correction-update-note").value = "";
+      document.getElementById("correction-update-error").style.display = "none";
+      showDialog("correction-update-dialog");
+    }
+
+    function openRemove(pk) {
+      var s = studentByPk(pk);
+      if (!s) {
+        return;
+      }
+      document.getElementById("correction-remove-student-pk").value = s.pk;
+      document.getElementById("correction-remove-message").textContent =
+        "This will request removing " +
+        s.student_name +
+        " from the project group. The change will be reviewed before it is applied.";
+      document.getElementById("correction-remove-note").value = "";
+      document.getElementById("correction-remove-error").style.display = "none";
+      showDialog("correction-remove-dialog");
+    }
+
+    var addOpen = document.getElementById("correction-add-open");
+    if (addOpen) {
+      addOpen.addEventListener("click", function () {
+        document.getElementById("correction-add-student-id").value = "";
+        document.getElementById("correction-add-student-name").value = "";
+        document.getElementById("correction-add-note").value = "";
+        document.getElementById("correction-add-error").style.display = "none";
+        showDialog("correction-add-dialog");
+      });
+    }
+
+    document.getElementById("correction-add-confirm").addEventListener("click", function () {
+      var sid = document.getElementById("correction-add-student-id").value;
+      var sname = document.getElementById("correction-add-student-name").value;
+      var note = document.getElementById("correction-add-note").value;
+      var err = validateAdd(sid, sname);
+      var errEl = document.getElementById("correction-add-error");
+      if (err) {
+        errEl.textContent = err;
+        errEl.style.display = "block";
+        return;
+      }
+      addPending({
+        id: nextId++,
+        operation: "add",
+        student_pk: "",
+        student_id: sid.trim(),
+        student_name: sname.trim(),
+        note: (note || "").trim(),
+      });
+      closeDialog(document.getElementById("correction-add-confirm"));
+    });
+
+    document.getElementById("correction-update-confirm").addEventListener("click", function () {
+      var pk = document.getElementById("correction-update-student-pk").value;
+      var sid = document.getElementById("correction-update-student-id").value;
+      var sname = document.getElementById("correction-update-student-name").value;
+      var note = document.getElementById("correction-update-note").value;
+      var orig = studentByPk(pk);
+      var err = validateUpdate(pk, sid, sname);
+      var errEl = document.getElementById("correction-update-error");
+      if (err) {
+        errEl.textContent = err;
+        errEl.style.display = "block";
+        return;
+      }
+      addPending({
+        id: nextId++,
+        operation: "update",
+        student_pk: pk,
+        student_id: (sid || "").trim() || orig.student_id,
+        student_name: (sname || "").trim() || orig.student_name,
+        orig_id: orig.student_id,
+        orig_name: orig.student_name,
+        note: (note || "").trim(),
+      });
+      closeDialog(document.getElementById("correction-update-confirm"));
+    });
+
+    document.getElementById("correction-remove-confirm").addEventListener("click", function () {
+      var pk = document.getElementById("correction-remove-student-pk").value;
+      var note = document.getElementById("correction-remove-note").value;
+      var orig = studentByPk(pk);
+      var err = validateRemove(pk);
+      var errEl = document.getElementById("correction-remove-error");
+      if (err) {
+        errEl.textContent = err;
+        errEl.style.display = "block";
+        return;
+      }
+      addPending({
+        id: nextId++,
+        operation: "remove",
+        student_pk: pk,
+        student_id: orig.student_id,
+        student_name: orig.student_name,
+        orig_id: orig.student_id,
+        orig_name: orig.student_name,
+        note: (note || "").trim(),
+      });
+      closeDialog(document.getElementById("correction-remove-confirm"));
+    });
+
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        syncFormset();
+        if (pending.length === 0) {
+          e.preventDefault();
+        }
+      });
+    }
+
+    renderPending();
+  })();
+</script>

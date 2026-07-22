@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Correction requests · Final Year Projects{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      {% if queue_kind == "level" %}
+        <h1>Correction requests for my level</h1>
+        <p class="muted">Review student group correction requests for your level. Accepted changes apply immediately.</p>
+      {% else %}
+        <h1>Correction requests</h1>
+        <p class="muted">Approve and apply post-approval corrections within your scope.</p>
+      {% endif %}
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a></p>
+    </div>
+
+    <div class="card">
+      {% if requests %}
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Submitted</th>
+              <th>Template</th>
+              <th>Type</th>
+              <th>Level</th>
+              <th>Requested by</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in requests %}
+              <tr>
+                <td class="muted small">{{ r.created_at|date:"d M Y" }}</td>
+                <td>{{ r.template.specialization }} · {{ r.template.semester }} {{ r.template.academic_year }}</td>
+                <td>{{ r.get_request_type_display }}</td>
+                <td>{{ r.get_level_display }}</td>
+                <td>{{ r.requested_by.get_full_name|default:r.requested_by.username }}</td>
+                <td><span class="badge">{{ r.get_status_display }}</span></td>
+                <td style="text-align:right;">
+                  <a class="btn btn--small" href="{% url 'final_year_projects:correction_detail' r.pk %}">Open</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No pending correction requests.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

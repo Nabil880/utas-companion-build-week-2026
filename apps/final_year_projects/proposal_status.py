@@ -1,0 +1,56 @@
+"""
+Shared FYP proposal status groupings for panel and coordinator review paths.
+"""
+
+from __future__ import annotations
+
+from .models import FYPProposal
+
+APPROVED_FOR_HOU_STATUSES = frozenset(
+    {
+        FYPProposal.STATUS_PANEL_APPROVED,
+        FYPProposal.STATUS_COORDINATOR_APPROVED,
+    }
+)
+
+REJECTED_PROPOSAL_STATUSES = frozenset(
+    {
+        FYPProposal.STATUS_PANEL_REJECTED,
+        FYPProposal.STATUS_COORDINATOR_REJECTED,
+    }
+)
+
+REVISION_REQUESTED_STATUSES = frozenset(
+    {
+        FYPProposal.STATUS_REVISION_REQUESTED,
+    }
+)
+
+AI_REVIEWABLE_PROPOSAL_STATUSES = frozenset(
+    {
+        FYPProposal.STATUS_SUBMITTED_BY_SUPERVISOR,
+        FYPProposal.STATUS_REVISION_SUBMITTED,
+        FYPProposal.STATUS_AWAITING_COORDINATOR_DECISION,
+    }
+)
+
+COORDINATOR_DECISION_ELIGIBLE_STATUSES = frozenset(
+    {
+        FYPProposal.STATUS_SUBMITTED_BY_SUPERVISOR,
+        FYPProposal.STATUS_REVISION_SUBMITTED,
+        FYPProposal.STATUS_AWAITING_COORDINATOR_DECISION,
+    }
+)
+
+HOU_PACKAGE_SELECTABLE_STATUSES = APPROVED_FOR_HOU_STATUSES
+
+APPROVED_PROPOSAL_STATUSES = frozenset(
+    {
+        FYPProposal.STATUS_PANEL_APPROVED,
+        FYPProposal.STATUS_PANEL_APPROVED_WITH_MODIFICATIONS,
+        FYPProposal.STATUS_COORDINATOR_APPROVED,
+        FYPProposal.STATUS_APPROVED,
+        FYPProposal.STATUS_APPROVED_MODIFIED,
+        FYPProposal.STATUS_HOU_APPROVED,
+    }
+)

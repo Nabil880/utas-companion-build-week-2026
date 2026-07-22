@@ -1,0 +1,191 @@
+{# Staff Timetable signature modal (COURSE-WORKSPACE-H2B-H). #}
+{# Expects: dialog_id, form_id, canvas_id, clear_id, data_input_id, file_input_id, #}
+{# form_action, action_value, modal_title, submit_label, open_button_id (optional), #}
+{# extra_fields (optional HTML), remarks_field_id (optional for approve). #}
+<style>
+  .staff-tt-sig-dialog {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: min(96vw, 780px);
+    max-width: min(96vw, 780px);
+    padding: 0;
+    background: var(--surface, #fff);
+    color: inherit;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  }
+  .staff-tt-sig-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .staff-tt-sig-dialog__body { padding: var(--space-lg); }
+  .staff-tt-sig-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space);
+    margin-top: var(--space-lg);
+    align-items: center;
+  }
+  .staff-tt-sig-canvas-frame {
+    width: 100%;
+    height: 260px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #fff;
+    overflow: hidden;
+  }
+  .staff-tt-sig-canvas-frame canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+    vertical-align: middle;
+  }
+</style>
+<dialog id="{{ dialog_id }}" class="staff-tt-sig-dialog">
+  <div class="staff-tt-sig-dialog__body">
+    <h2 style="margin:0 0 var(--space);">{{ modal_title }}</h2>
+    <form method="post" action="{{ form_action }}" enctype="multipart/form-data" class="form" id="{{ form_id }}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="{{ action_value }}" />
+      {% if remarks_field_id %}
+        <input type="hidden" name="review_remarks" value="" />
+      {% endif %}
+      {% if extra_fields %}{{ extra_fields }}{% endif %}
+      <p class="muted small" style="margin:0 0 var(--space) 0;">
+        <strong>Draw signature</strong> in the box below, or upload a PNG/JPEG image.
+      </p>
+      <div class="signature-canvas-wrap staff-tt-sig-canvas-wrap" style="margin:0 0 var(--space) 0;">
+        <div class="staff-tt-sig-canvas-frame">
+          <canvas id="{{ canvas_id }}" width="720" height="260" aria-label="Signature pad"></canvas>
+        </div>
+        <button type="button" class="btn btn--ghost" id="{{ clear_id }}" style="margin-top:0.5rem;">Clear</button>
+      </div>
+      <input type="hidden" name="signature_data" id="{{ data_input_id }}" value="" />
+      <div class="form__group" style="margin-top:var(--space);">
+        <label class="muted small" for="{{ file_input_id }}">Or upload signature image</label>
+        <input class="form__input" id="{{ file_input_id }}" type="file" name="signature" accept="image/png,image/jpeg" />
+      </div>
+      <div class="staff-tt-sig-dialog__actions">
+        <button type="submit" class="btn btn--primary">{{ submit_label }}</button>
+        <button type="button" class="btn btn--ghost" data-staff-tt-sig-close="{{ dialog_id }}">Cancel</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+<script>
+(function() {
+  var dialog = document.getElementById("{{ dialog_id }}");
+  var form = document.getElementById("{{ form_id }}");
+  var canvas = document.getElementById("{{ canvas_id }}");
+  var dataInput = document.getElementById("{{ data_input_id }}");
+  var clearBtn = document.getElementById("{{ clear_id }}");
+  var fileInput = document.getElementById("{{ file_input_id }}");
+  var openBtn = document.getElementById("{{ open_button_id }}");
+  if (!dialog || !form || !canvas || !dataInput) return;
+  var ctx = canvas.getContext("2d");
+  var CANVAS_H = 260;
+
+  function strokeStyle() {
+    ctx.strokeStyle = "#111";
+    ctx.lineWidth = 2.25;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+  }
+
+  function resizeCanvas() {
+    var frame = canvas.closest(".staff-tt-sig-canvas-frame");
+    var cssW = frame ? Math.floor(frame.clientWidth) : 0;
+    if (!cssW || cssW < 200) cssW = 720;
+    canvas.style.width = "100%";
+    canvas.style.height = CANVAS_H + "px";
+    // Match bitmap to on-screen size so the whole white pad is drawable.
+    canvas.width = cssW;
+    canvas.height = CANVAS_H;
+    strokeStyle();
+    dataInput.value = "";
+  }
+
+  var drawing = false;
+  function getPos(e) {
+    var rect = canvas.getBoundingClientRect();
+    var ev = e;
+    if (e.touches && e.touches.length) ev = e.touches[0];
+    else if (e.changedTouches && e.changedTouches.length) ev = e.changedTouches[0];
+    if (!rect.width || !rect.height) return { x: 0, y: 0 };
+    var sx = canvas.width / rect.width;
+    var sy = canvas.height / rect.height;
+    return {
+      x: Math.max(0, Math.min(canvas.width, (ev.clientX - rect.left) * sx)),
+      y: Math.max(0, Math.min(canvas.height, (ev.clientY - rect.top) * sy))
+    };
+  }
+  function start(e) {
+    e.preventDefault();
+    drawing = true;
+    var p = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  }
+  function move(e) {
+    e.preventDefault();
+    if (!drawing) return;
+    var p = getPos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+  function end(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (drawing) dataInput.value = canvas.toDataURL("image/png");
+    drawing = false;
+  }
+  canvas.addEventListener("mousedown", start);
+  canvas.addEventListener("mousemove", move);
+  canvas.addEventListener("mouseup", end);
+  canvas.addEventListener("mouseleave", end);
+  canvas.addEventListener("touchstart", start, { passive: false });
+  canvas.addEventListener("touchmove", move, { passive: false });
+  canvas.addEventListener("touchend", end, { passive: false });
+  if (clearBtn) clearBtn.addEventListener("click", function() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    dataInput.value = "";
+  });
+  if (fileInput) fileInput.addEventListener("change", function() {
+    if (fileInput.files && fileInput.files.length) dataInput.value = "";
+  });
+  form.addEventListener("submit", function(e) {
+    var hasFile = fileInput && fileInput.files && fileInput.files.length;
+    var hasDraw = dataInput.value && dataInput.value.length >= 80;
+    if (!hasFile && !hasDraw) {
+      e.preventDefault();
+      window.alert("Draw your signature or choose a PNG/JPEG image.");
+      return;
+    }
+    {% if remarks_field_id %}
+    var remarksSrc = document.getElementById("{{ remarks_field_id }}");
+    var remarksHidden = form.querySelector('input[name="review_remarks"]');
+    if (remarksSrc && remarksHidden) remarksHidden.value = remarksSrc.value || "";
+    {% endif %}
+  });
+
+  function openDialog() {
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "open");
+    // Size after the dialog is visible so width matches the full pad.
+    requestAnimationFrame(function() {
+      resizeCanvas();
+      requestAnimationFrame(resizeCanvas);
+    });
+  }
+  if (openBtn) openBtn.addEventListener("click", function(e) {
+    e.preventDefault();
+    openDialog();
+  });
+  document.querySelectorAll('[data-staff-tt-sig-close="{{ dialog_id }}"]').forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+    });
+  });
+  window.addEventListener("resize", function() {
+    if (dialog.open) resizeCanvas();
+  });
+})();
+</script>

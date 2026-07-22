@@ -1,0 +1,56 @@
+{% if can_view_cims_verification %}
+  <div class="card" style="margin-top: var(--space-lg);">
+    <div class="card__head">
+      <h2 style="margin:0;">CIMS marks verification</h2>
+      <p class="muted small" style="margin-top:0.25rem;">Handler packages are available after course grades are approved. Each responsible handler uploads CIMS PDFs for their assigned sections.</p>
+    </div>
+
+    {% if cims_package_rows %}
+      <div class="table-wrap" style="margin-top:0.5rem;">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Handler</th>
+              <th>Assigned sections</th>
+              <th>Uploaded sections</th>
+              <th>Missing sections</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in cims_package_rows %}
+              <tr>
+                <td>{{ row.handler_display }}</td>
+                <td>{{ row.assigned_sections_display }}</td>
+                <td>{{ row.uploaded_sections_display }}</td>
+                <td>{{ row.missing_sections_display }}</td>
+                <td>
+                  <span class="badge badge--{{ row.status_badge }}">{{ row.package.get_status_display }}</span>
+                </td>
+                <td>
+                  <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+                    <a class="btn" href="{% url 'final_results_cims_package_detail' offering.pk row.package.pk %}">View</a>
+                    {% if row.can_upload %}
+                      <a class="btn btn--primary" href="{% url 'final_results_cims_package_detail' offering.pk row.package.pk %}">Upload</a>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted" style="margin:0.75rem 0 0 0;">
+        No CIMS verification packages are available yet. Confirm section assignments and approval status.
+      </p>
+    {% endif %}
+
+    {% if legacy_cims_uploads %}
+      <p class="muted small" style="margin:0.75rem 0 0 0;">
+        Legacy offering-level uploads from an earlier phase remain on file and are not linked to handler packages.
+      </p>
+    {% endif %}
+  </div>
+{% endif %}

@@ -1,0 +1,57 @@
+<style>
+  .fyp-hou-return-dialog {
+    border: 1px solid rgba(57, 89, 168, 0.4);
+    border-radius: var(--radius);
+    max-width: min(100%, 520px);
+    padding: 0;
+    background: var(--surface, #fff);
+    color: inherit;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  }
+  .fyp-hou-return-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .fyp-hou-return-dialog__body {
+    padding: var(--space-lg);
+  }
+  .fyp-hou-return-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space);
+    margin-top: var(--space-lg);
+    align-items: center;
+  }
+</style>
+<dialog id="{{ modal.dialog_id }}" class="fyp-hou-return-dialog">
+  <form method="post" action="{{ modal.return_post_url }}" class="fyp-hou-return-dialog__form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="return_proposal" />
+    <input type="hidden" name="proposal_id" value="{{ modal.proposal_id }}" />
+    {% if modal.return_next_url %}
+    <input type="hidden" name="next" value="{{ modal.return_next_url }}" />
+    {% endif %}
+    <div class="fyp-hou-return-dialog__body">
+      <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem;">Return proposal for correction</h2>
+      <p style="margin: 0 0 0.35rem;"><strong>{{ modal.title|truncatechars:120 }}</strong></p>
+      <p class="muted small" style="margin: 0 0 var(--space-md);">
+        Supervisor: {{ modal.supervisor_name }} · Level: {{ modal.level_label }}
+      </p>
+      <label for="hou-return-remarks-{{ modal.proposal_id }}">Return remarks</label>
+      <p class="muted small" style="margin: 0.25rem 0 0.5rem;">
+        Explain what needs to be corrected before the proposal can be resubmitted.
+      </p>
+      <textarea
+        id="hou-return-remarks-{{ modal.proposal_id }}"
+        name="remarks"
+        class="form__input"
+        rows="4"
+        required
+        placeholder="Required correction notes for coordinators"
+      ></textarea>
+      <div class="fyp-hou-return-dialog__actions">
+        <button type="button" class="btn btn--ghost js-hou-return-cancel">Cancel</button>
+        <button type="submit" class="btn btn--primary">Confirm return</button>
+      </div>
+    </div>
+  </form>
+</dialog>

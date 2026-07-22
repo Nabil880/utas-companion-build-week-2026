@@ -1,0 +1,233 @@
+        <details class="card" style="margin-top: var(--space-lg); overflow-x:auto;" id="student-marks-report">
+  <summary style="cursor:pointer; list-style:none;">
+    <div class="card__head" style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+      <div style="display:flex; align-items:center; gap:0.65rem; min-width:0;">
+        <span aria-hidden="true" style="font-size:1rem; color:var(--muted, #6b7280);">▸</span>
+        <h2 style="margin:0; white-space:nowrap;">Student Marks Report</h2>
+      </div>
+      <span class="muted small" style="white-space:nowrap;">Expand / collapse</span>
+    </div>
+  </summary>
+
+  <p class="muted small" style="margin:0 0 var(--space-md) 0;">Course summary, calculated student status totals, marks, and grade distribution for this offering.</p>
+
+  {% if report_context %}
+  <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Marks summary</h3>
+  <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-md); margin-bottom: var(--space-lg);">
+    <div class="card card--accent" style="margin:0; padding:0.9rem 1rem; background: color-mix(in srgb, var(--surface) 88%, #dbeafe 12%);">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Unit of engineering</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.unit_of_engineering|default:"—" }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Section</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.section_label|default:"—" }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Specialization</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.specialization|default:"—" }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Semester</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.semester_label_display|default:"—" }} · {{ report_context.header.academic_year_display|default:"—" }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course level</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.course_level|default:"—" }}</div>
+    </div>
+    <div class="card card--accent2" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course</div>
+      <div style="margin-top:0.35rem; font-weight:700;">{{ report_context.header.course_code_name }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course coordinator</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.course_coordinator_name|default:"—" }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course lecturer(s)</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.course_lecturer_names|linebreaksbr|default:"—" }}</div>
+    </div>
+    <div class="card card--accent" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Course type</div>
+      <div style="margin-top:0.35rem; font-weight:700;">{{ report_context.header.course_type }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Theory / lab weight</div>
+      <div style="margin-top:0.35rem; font-weight:700;">{{ report_context.header.theory_marks_weight }}% / {{ report_context.header.lab_marks_weight }}%</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Students / sections</div>
+      <div style="margin-top:0.35rem; font-weight:700;">{{ report_context.header.total_students }} · {{ report_context.header.total_sections }} section{{ report_context.header.total_sections|pluralize }}</div>
+    </div>
+    <div class="card" style="margin:0; padding:0.9rem 1rem;">
+      <div class="muted small" style="text-transform:uppercase; letter-spacing:0.04em;">Academic period</div>
+      <div style="margin-top:0.35rem; font-weight:600;">{{ report_context.header.academic_period_text|default:"—" }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Examination dates</h3>
+  {% if can_manage %}
+    <form method="post" action="{% url 'final_results_report_metadata_update' offering.pk %}" class="form" style="margin-bottom: var(--space-lg);">
+      {% csrf_token %}
+      <div class="grid" style="gap: var(--space-md); grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 36rem;">
+        <div class="form__group">
+          <label for="{{ report_metadata_form.mid_exam_date.id_for_label }}">Mid exam date</label>
+          {{ report_metadata_form.mid_exam_date }}
+        </div>
+        <div class="form__group">
+          <label for="{{ report_metadata_form.final_exam_date.id_for_label }}">Final exam date</label>
+          {{ report_metadata_form.final_exam_date }}
+        </div>
+      </div>
+      <div style="margin-top: var(--space-md);">
+        <button type="submit" class="btn btn--secondary">Save exam dates</button>
+      </div>
+    </form>
+  {% else %}
+    <div class="muted" style="margin-bottom: var(--space-lg);">
+      Mid exam date: {% if offering.mid_exam_date %}{{ offering.mid_exam_date|date:"Y-m-d" }}{% else %}—{% endif %} ·
+      Final exam date: {% if offering.final_exam_date %}{{ offering.final_exam_date|date:"Y-m-d" }}{% else %}—{% endif %}
+    </div>
+  {% endif %}
+
+  <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Calculated totals</h3>
+  {% if student_status_totals %}
+    <p class="muted small" style="margin:0 0 var(--space-sm) 0;">From <strong>Student status</strong> on the <a href="{% url 'final_results_theory_entry' offering.pk %}">theory marks</a> page.</p>
+    <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-sm); margin-bottom: var(--space-lg);">
+      <div>Registered students: <strong>{{ student_status_totals.registered_students }}</strong></div>
+      <div>Took final exam: <strong>{{ student_status_totals.took_final_exam }}</strong></div>
+      <div>Withdrawn: <strong>{{ student_status_totals.withdrawn }}</strong></div>
+      <div>Debarred: <strong>{{ student_status_totals.debarred }}</strong></div>
+      <div>Missed final: <strong>{{ student_status_totals.missed_final }}</strong></div>
+      <div>Cheating cases: <strong>{{ student_status_totals.cheating_cases }}</strong></div>
+    </div>
+  {% else %}
+    <p class="muted" style="margin:0 0 var(--space-lg) 0;">Confirm the student list to see calculated totals.</p>
+  {% endif %}
+
+  {% if student_marks_report %}
+    <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Student marks</h3>
+    <div style="overflow-x:auto; margin-bottom: var(--space-lg);">
+      <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem;">
+        <thead>
+          <tr>
+            {% for col in student_marks_report.marks_table.columns %}
+              <th>{{ col.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in student_marks_report.marks_table.rows %}
+            <tr>
+              {% for cell in row.cells %}
+                <td>{{ cell }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top: var(--space-sm); margin-bottom: var(--space-lg); display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <a class="btn btn--secondary" href="{% url 'final_results_export_student_marks_list_docx' offering.pk %}">Download student marks list (DOCX)</a>
+      <span class="muted small">This is to share the total marks before the final exam.</span>
+    </div>
+  {% endif %}
+
+  {% if student_marks_report %}
+    <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Grade distribution</h3>
+    {% if student_marks_report.distribution_preview.note %}
+      <p class="muted small" style="margin:0 0 var(--space-sm) 0;">{{ student_marks_report.distribution_preview.note }}</p>
+    {% endif %}
+    {% if student_marks_report.distribution_preview.rows %}
+      <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: var(--space-md);">
+        <thead>
+          <tr>
+            {% for h in student_marks_report.number_of_grades.headers %}
+              <th style="text-align:center;">{{ h }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {% for v in student_marks_report.number_of_grades.count_row %}
+              <td style="text-align:center;">{{ v }}</td>
+            {% endfor %}
+          </tr>
+          <tr>
+            {% for v in student_marks_report.number_of_grades.percent_row %}
+              <td style="text-align:center;">{{ v }}</td>
+            {% endfor %}
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-bottom: var(--space-lg);">
+        {% include "final_results/partials/grade_distribution_bars.html" with rows=student_marks_report.distribution_preview.rows title="Grade distribution (%)" %}
+      </div>
+      <table class="table" style="width:100%; border-collapse: collapse; font-size: 0.9rem; margin-bottom: var(--space-lg);">
+        <thead>
+          <tr><th>Grade</th><th>Count</th><th>Percent</th></tr>
+        </thead>
+        <tbody>
+          {% for row in student_marks_report.distribution_preview.rows %}
+            <tr>
+              <td>{{ row.grade }}</td>
+              <td>{{ row.count }}</td>
+              <td>{{ row.percent }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted" style="margin:0 0 var(--space-lg) 0;">{{ student_marks_report.distribution_preview.label }}</p>
+    {% endif %}
+
+    {% if student_marks_report.student_marks_insights %}
+      <h3 style="margin:0 0 0.35rem 0; font-size:1rem;">Student Marks Insights</h3>
+      <p class="muted small" style="margin:0 0 var(--space-md) 0;">{{ student_marks_report.student_marks_insights.subtitle }}</p>
+      {% with insights=student_marks_report.student_marks_insights.charts %}
+        <div style="margin-bottom: var(--space-lg);">
+          <div class="card" style="margin:0; padding:1rem; max-width: 36rem;">
+            <h4 style="margin:0 0 0.75rem 0; font-size:0.95rem;">{{ insights.component_average_bar_chart.title }}</h4>
+            {% if insights.component_average_bar_chart.has_data %}
+              {% include "final_results/partials/chart_component_averages.html" with rows=insights.component_average_bar_chart.rows %}
+            {% else %}
+              <p class="muted small" style="margin:0;">{{ insights.component_average_bar_chart.empty_message }}</p>
+            {% endif %}
+          </div>
+        </div>
+      {% endwith %}
+    {% endif %}
+  {% endif %}
+
+  <h3 style="margin:0 0 0.5rem 0; font-size:1rem;">Observations and recommendations</h3>
+  {% if can_edit_smr_report_notes and merged_report_notes_form %}
+    <form method="post" action="{% url 'final_results_merged_report_metadata_update' offering.pk %}" class="form" style="margin-bottom: var(--space-lg); max-width: 48rem;">
+      {% csrf_token %}
+      <input type="hidden" name="form_kind" value="notes">
+      <div class="form__group" style="margin-bottom: var(--space-md);">
+        <label for="{{ merged_report_notes_form.merged_report_observations.id_for_label }}">Observations</label>
+        {{ merged_report_notes_form.merged_report_observations }}
+      </div>
+      <div class="form__group" style="margin-bottom: var(--space-md);">
+        <label for="{{ merged_report_notes_form.merged_report_recommendations.id_for_label }}">Recommendations</label>
+        {{ merged_report_notes_form.merged_report_recommendations }}
+      </div>
+      <button type="submit" class="btn btn--secondary">Save observations and recommendations</button>
+    </form>
+  {% elif offering.merged_report_observations or offering.merged_report_recommendations %}
+    <div style="margin-bottom: var(--space-lg); max-width: 48rem;">
+      <div style="margin-bottom: var(--space-md);">
+        <div class="muted small" style="margin-bottom:0.25rem;">Observations</div>
+        <div>{{ offering.merged_report_observations|linebreaksbr|default:"—" }}</div>
+      </div>
+      <div>
+        <div class="muted small" style="margin-bottom:0.25rem;">Recommendations</div>
+        <div>{{ offering.merged_report_recommendations|linebreaksbr|default:"—" }}</div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div style="margin-top: var(--space-md); display:flex; gap:0.5rem; flex-wrap:wrap;">
+    <a class="btn btn--primary" href="{% url 'final_results_export_merged_report_docx' offering.pk %}">Download Student Marks Report (DOCX)</a>
+  </div>
+</details>

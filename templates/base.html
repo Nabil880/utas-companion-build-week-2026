@@ -1,0 +1,102 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}UTAS Companion{% endblock %}</title>
+
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <style>
+      .ao-notif-link {
+        display: flex; flex-direction: column; align-items: flex-end; text-decoration: none; color: inherit; margin-right: 0.5rem; max-width: 11rem; text-align: right; line-height: 1.25;
+      }
+      .ao-notif-link:hover { opacity: 0.9; }
+      .ao-notif-link__label { font-weight: 600; font-size: 0.9rem; }
+      .ao-notif-link__total { margin-top: 0.1rem; }
+      .ao-notif-link__breakdown { display: block; font-size: 0.7rem; margin-top: 0.1rem; }
+    </style>
+    <script defer src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script>
+      document.addEventListener("htmx:configRequest", function (evt) {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta && meta.content) {
+          evt.detail.headers["X-CSRFToken"] = meta.content;
+        }
+      });
+    </script>
+  </head>
+
+  <body{% block body_extra_attrs %}{% endblock %}>
+    <header class="topbar">
+      <div class="container topbar__inner">
+        <a href="{% url 'dashboard_home' %}" class="brand brand__link">
+          <img src="{% static 'images/utas-logo.png' %}" alt="UTAS" class="brand__logo" />
+          <div class="brand__text">
+            <div class="brand__title">UTAS Companion</div>
+            <div class="brand__subtitle">Task-driven academic workflows</div>
+          </div>
+        </a>
+
+        <nav class="topbar__nav" x-data="{open:false}">
+          {% if request.user.is_authenticated and can_view_academic_operations_board %}
+            <a
+              href="{% url 'academic_operations_notifications' %}"
+              class="ao-notif-link"
+              title="Academic operations: unread, overdue, due soon"
+            >
+              <span class="ao-notif-link__label">Academic ops</span>
+              <span class="ao-notif-link__total pill">{{ academic_ops_total_attention_count }}</span>
+              <span class="ao-notif-link__breakdown small muted">U{{ academic_ops_unread_count }} · O{{ academic_ops_overdue_count }} · S{{ academic_ops_due_soon_count }}</span>
+            </a>
+          {% endif %}
+          {% if request.user.is_authenticated %}
+            <div class="topbar__user">
+              <div class="topbar__user-name">{{ header_display_name|default:request.user.username }}</div>
+              {% if header_unit or header_role_name %}
+                <div class="topbar__user-meta small">
+                  {% if header_role_name %}{{ header_role_name }}{% endif %}
+                  {% if header_role_name and header_unit %} · {% endif %}
+                  {% if header_unit %}{{ header_unit }}{% endif %}
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+          <button class="btn btn--ghost" @click="open=!open" aria-label="Menu">☰</button>
+          <div class="menu" :class="open ? 'menu--open' : ''">
+            {% if request.user.is_authenticated %}
+              <a class="menu__item" href="{% url 'dashboard_home' %}">Dashboard</a>
+              <a class="menu__item" href="{% url 'account_security' %}">Account security</a>
+              {% if can_manage_saved_approval_signature %}
+                <a class="menu__item" href="{% url 'saved_approval_signature' %}">My approval signature</a>
+              {% endif %}
+              {% if request.user.is_superuser %}
+                <a class="menu__item" href="{% url 'auth_security_overview' %}">Authentication security overview</a>
+                <a class="menu__item" href="{% url 'staff_password_reset' %}">Staff passwords</a>
+              {% endif %}
+              {% if can_see_admin_link %}
+                <a class="menu__item" href="/admin/" target="_blank" rel="noopener noreferrer">Admin</a>
+              {% endif %}
+              <a class="menu__item" href="{% url 'logout' %}">Logout</a>
+            {% else %}
+              <a class="menu__item" href="{% url 'login' %}">Login</a>
+            {% endif %}
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      {% if messages %}
+        <div class="flash">
+          {% for message in messages %}
+            <div class="flash__item">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>

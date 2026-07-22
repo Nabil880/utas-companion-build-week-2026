@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Semester Archive Requests · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Semester Archive Requests</h1>
+      <p class="muted">Review Program Coordinator requests to archive a term for a unit.</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Pending</h2></div>
+      {% if pending_requests %}
+        <ul class="list">
+          {% for req in pending_requests %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ req.term.term_label }} · {{ req.unit }}</div>
+                <div class="muted small">
+                  {{ req.get_branch_display }} · Requested by {{ req.requested_by.get_full_name|default:req.requested_by.username }}
+                  · {{ req.requested_at|date:"d M Y H:i" }}
+                </div>
+              </div>
+              <div>
+                <span class="pill">{{ req.get_status_display }}</span>
+                <a class="btn btn--primary" href="{% url 'course_workspace:archive_request_detail' req.pk %}">Review</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No pending archive requests.</p>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Recent</h2></div>
+      {% if recent_requests %}
+        <ul class="list">
+          {% for req in recent_requests %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ req.term.term_label }} · {{ req.unit }}</div>
+                <div class="muted small">
+                  {{ req.get_branch_display }} · {{ req.get_status_display }}
+                  {% if req.reviewed_at %} · {{ req.reviewed_at|date:"d M Y" }}{% endif %}
+                </div>
+              </div>
+              <a class="btn" href="{% url 'course_workspace:archive_request_detail' req.pk %}">Open</a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No recent returned or approved requests.</p>
+      {% endif %}
+    </div>
+
+    <p>
+      <a class="btn" href="{% url 'course_workspace:my_courses' %}">Back to My Courses</a>
+    </p>
+  </div>
+{% endblock %}

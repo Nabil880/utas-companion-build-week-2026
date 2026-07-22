@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Course Review & Reports · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Course Review &amp; Reports</h1>
+      <p class="muted">Review current semester course evidence, prepare reports, and queue results for verification.</p>
+      <p style="margin-top: var(--space-sm); display:flex; flex-wrap:wrap; gap:0.5rem;">
+        <a class="btn" href="{% url 'course_workspace:my_courses' %}">Back to My Courses</a>
+        <a class="btn btn--primary" href="{% url 'course_workspace:course_review_reports_verify_queue' %}">Results to Verify</a>
+      </p>
+    </div>
+
+    <div class="grid" style="margin-bottom: var(--space-lg);">
+      <div class="card">
+        <div class="card__head"><h2>Current term</h2></div>
+        <p>{% if page.term %}{{ page.term_label }}{% elif page.term_error %}<span style="color:#b91c1c;">{{ page.term_error }}</span>{% else %}—{% endif %}</p>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Unit / branch scope</h2></div>
+        <p>{{ page.scope_label }}</p>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Results queued for verification</h2></div>
+        <p><strong>{{ page.queued_count }}</strong></p>
+      </div>
+    </div>
+
+    {% if page.is_empty %}
+      <div class="card">
+        <p class="muted">No current-semester course evidence is available for this unit yet.</p>
+      </div>
+    {% else %}
+      {% for spec_group in page.specialization_groups %}
+        <section class="card" style="margin-bottom: var(--space-lg);">
+          <div class="card__head">
+            <h2>Specialization: {{ spec_group.specialization }}</h2>
+            <span class="pill">{{ spec_group.courses|length }}</span>
+          </div>
+          {% for course in spec_group.courses %}
+            <details style="margin: var(--space) var(--space) var(--space-sm); padding-bottom: var(--space-sm); border-bottom: 1px solid var(--border, #e5e7eb);">
+              <summary style="cursor:pointer; font-weight:600;">
+                {{ course.course_code }} — {{ course.course_title }}
+                <span class="pill" style="margin-left:0.35rem;">{{ course.staff_rows|length }} staff</span>
+              </summary>
+              {% if course.staff_rows %}
+                <div class="table-wrap" style="margin-top: var(--space-sm);">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th>Staff</th>
+                        <th>Role</th>
+                        <th>Course code</th>
+                        <th>Sections</th>
+                        <th>Current evidence</th>
+                        <th>Final QA result</th>
+                        <th>Verification</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for row in course.staff_rows %}
+                        <tr>
+                          <td>{{ row.staff_profile.name }}</td>
+                          <td><span class="badge badge--approved">{{ row.role_label }}</span></td>
+                          <td>{{ row.display_code }}</td>
+                          <td class="muted small">{% if row.sections_label %}{{ row.sections_label }}{% else %}—{% endif %}</td>
+                          <td>
+                            <strong>{{ row.evidence_score.score_display }}</strong>
+                            <span class="muted">/ {{ row.evidence_score.total_display }}</span>
+                            <span class="pill" style="margin-left:0.25rem;">{{ row.evidence_score.result_label }}</span>
+                          </td>
+                          <td>
+                            {% if row.queued_entry.final_confirmed_at %}
+                              <strong>{{ row.final_score_display }}</strong><span class="muted"> / 100</span>
+                              <br><span class="pill">{{ row.queued_entry.get_final_result_display }}</span>
+                            {% else %}<span class="muted small">Not confirmed</span>{% endif %}
+                          </td>
+                          <td>
+                            {% if row.is_queued %}
+                              <span class="badge badge--approved">{{ row.verification_status_label }}</span>
+                            {% else %}
+                              <span class="badge badge--draft">Not queued</span>
+                            {% endif %}
+                          </td>
+                          <td>
+                            <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+                              <button type="button" class="btn" disabled title="Coming next">Course File Audit Checklist</button>
+                              <span class="pill">Coming next</span>
+                              {% if row.is_queued and row.queued_entry %}
+                                <a class="btn" href="{% url 'course_workspace:course_review_reports_verification_detail' row.queued_entry.pk %}">Open verification</a>
+                              {% else %}
+                                <form method="post" action="{% url 'course_workspace:course_review_reports_add_to_verify' %}" style="display:inline;">
+                                  {% csrf_token %}
+                                  <input type="hidden" name="course_offering_id" value="{{ course.offering.pk }}">
+                                  <input type="hidden" name="staff_profile_id" value="{{ row.staff_profile.pk }}">
+                                  <button type="submit" class="btn btn--primary">Verify Results</button>
+                                </form>
+                              {% endif %}
+                            </div>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              {% else %}
+                <p class="muted small" style="margin-top: var(--space-sm);">No active staff assignments for this course.</p>
+              {% endif %}
+            </details>
+          {% endfor %}
+        </section>
+      {% endfor %}
+    {% endif %}
+  </div>
+{% endblock %}

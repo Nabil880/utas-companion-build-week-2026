@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Results to Verify · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Results to Verify</h1>
+      <p class="muted">Staff/course evidence rows queued for QA verification.</p>
+      <p style="margin-top: var(--space-sm); display:flex; flex-wrap:wrap; gap:0.5rem;">
+        <a class="btn" href="{% url 'course_workspace:course_review_reports' %}">Back to Course Review &amp; Reports</a>
+      </p>
+      <p class="muted small" style="margin-top:0.35rem;">
+        Term: <strong>{{ page.term_label }}</strong>
+        · Scope: {{ page.scope_label }}
+      </p>
+    </div>
+
+    {% if page.is_empty %}
+      <div class="card">
+        <p class="muted">No results are queued for verification yet.</p>
+      </div>
+    {% else %}
+      {% for spec_group in page.specialization_groups %}
+        <section class="card" style="margin-bottom: var(--space-lg);">
+          <div class="card__head">
+            <h2>{{ spec_group.specialization }}</h2>
+          </div>
+          {% for course in spec_group.courses %}
+            <details open style="margin: var(--space) var(--space) var(--space-sm); padding-bottom: var(--space-sm); border-bottom: 1px solid var(--border, #e5e7eb);">
+              <summary style="cursor:pointer; font-weight:600;">
+                {{ course.course_code }} — {{ course.course_title }}
+              </summary>
+              <div class="table-wrap" style="margin-top: var(--space-sm);">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Course code</th>
+                      <th>Staff</th>
+                      <th>Role</th>
+                      <th>Current evidence</th>
+                      <th>Final QA result</th>
+                      <th>Queued by</th>
+                      <th>Queued at</th>
+                      <th>Status</th>
+                      <th>Confirmed</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in course.staff_rows %}
+                      <tr>
+                        <td>{{ row.display_code }}</td>
+                        <td>{{ row.staff_profile.name }}</td>
+                        <td><span class="badge badge--approved">{{ row.role_label }}</span></td>
+                        <td>
+                          <strong>{{ row.evidence_score.score_display }}</strong>
+                          <span class="muted">/ {{ row.evidence_score.total_display }}</span>
+                          <span class="pill" style="margin-left:0.25rem;">{{ row.evidence_score.result_label }}</span>
+                        </td>
+                        <td>
+                          {% if row.queued_entry.final_confirmed_at %}
+                            <strong>{{ row.final_score_display }}</strong><span class="muted"> / 100</span>
+                            <br><span class="pill">{{ row.queued_entry.get_final_result_display }}</span>
+                          {% else %}<span class="muted small">Not confirmed</span>{% endif %}
+                        </td>
+                        <td class="muted small">
+                          {% if row.queued_entry.queued_by %}
+                            {{ row.queued_entry.queued_by.get_username }}
+                          {% else %}—{% endif %}
+                        </td>
+                        <td class="muted small">
+                          {% if row.queued_entry.queued_at %}
+                            {{ row.queued_entry.queued_at|date:"Y-m-d H:i" }}
+                          {% else %}—{% endif %}
+                        </td>
+                        <td><span class="badge badge--approved">{{ row.verification_status_label }}</span></td>
+                        <td class="muted small">
+                          {% if row.queued_entry.final_confirmed_at %}
+                            {{ row.queued_entry.final_confirmed_by.get_username }}<br>
+                            {{ row.queued_entry.final_confirmed_at|date:"Y-m-d H:i" }}
+                          {% elif row.queued_entry.confirmed_at %}
+                            {{ row.queued_entry.confirmed_by.get_username }}<br>
+                            {{ row.queued_entry.confirmed_at|date:"Y-m-d H:i" }}
+                          {% else %}—{% endif %}
+                        </td>
+                        <td>
+                          <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+                            <a class="btn" href="{% url 'course_workspace:course_review_reports_verification_detail' row.queued_entry.pk %}">Open verification</a>
+                            <form method="post" action="{% url 'course_workspace:course_review_reports_remove_from_verify' %}" style="display:inline;">
+                              {% csrf_token %}
+                              <input type="hidden" name="entry_id" value="{{ row.queued_entry.pk }}">
+                              <button type="submit" class="btn">Remove from verification list</button>
+                            </form>
+                          </div>
+                        </td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          {% endfor %}
+        </section>
+      {% endfor %}
+    {% endif %}
+  </div>
+{% endblock %}

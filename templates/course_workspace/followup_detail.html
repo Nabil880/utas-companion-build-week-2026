@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Course Delivery Follow-up · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Course Delivery Follow-up</h1>
+      <p class="muted">{{ course_display_code|default:offering.course.code }} — {{ offering.course.title }} · {{ offering.term.term_label }}</p>
+      {% if followup %}
+        <p class="muted small">
+          Staff: <strong>{{ followup.staff_profile.name }}</strong>
+          · Status: <strong>{{ followup.get_status_display }}</strong>
+          {% if section_source %} · Sections from: {{ section_source }}{% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    {% if practical_topics_missing %}
+      <div class="card" style="margin-bottom: var(--space-lg); border-color: rgba(185, 28, 28, 0.35);">
+        <p class="muted" style="margin:0;"><strong>{{ practical_topics_message }}</strong></p>
+      </div>
+    {% endif %}
+
+    {% if blocker %}
+      <div class="card">
+        <p class="muted"><strong>{{ blocker }}</strong></p>
+        {% if blocker_detail %}<p class="muted small">{{ blocker_detail }}</p>{% endif %}
+        <p style="margin-top: var(--space);">
+          <a class="btn btn--ghost" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+        </p>
+      </div>
+    {% else %}
+      {% if not schedule %}
+        <div class="card" style="margin-bottom: var(--space-lg); border-color: rgba(246, 137, 33, 0.45);">
+          <p class="muted small" style="margin:0;">
+            The Program Coordinator has not set the Week 1 start date yet. You can still record
+            actual topics; due dates will appear once Week 1 is set.
+          </p>
+        </div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        {% for group in grouped_sections %}
+          <section class="card" style="margin-bottom: var(--space-lg);">
+            <div class="card__head">
+              <h2>Section {{ group.section.section_number }}</h2>
+            </div>
+            <div style="padding: var(--space); overflow-x:auto;">
+              <table class="table" style="width:100%;">
+                <thead>
+                  <tr>
+                    <th style="width:6rem;">Week No.</th>
+                    <th style="width:30%;">Topics to be covered as per CDP</th>
+                    <th>Actual Topics Delivered</th>
+                    <th style="width:22%;">Reasons for non-completion or Delay</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for entry in group.entries %}
+                    <tr>
+                      <td>
+                        <strong>Week {{ entry.week_no }}</strong>
+                        <div class="muted small">CDP wks {{ entry.cdp_week_start }}–{{ entry.cdp_week_end }}</div>
+                        {% if entry.due_date %}<div class="muted small">Due {{ entry.due_date|date:"d M" }}</div>{% endif %}
+                      </td>
+                      <td class="muted small">
+                        {% if entry.planned_topics %}{{ entry.planned_topics|linebreaksbr }}{% else %}<em>No planned topics for these CDP weeks.</em>{% endif %}
+                      </td>
+                      <td>
+                        {% if can_edit and not is_submitted %}
+                          <div style="max-height:12rem; overflow-y:auto; border:1px solid var(--border, #e5e7eb); border-radius:6px; padding:0.5rem;">
+                            {% for choice in topic_choices %}
+                              <label style="display:block; font-size:0.85rem; margin-bottom:0.15rem;">
+                                <input type="checkbox" name="topic_{{ entry.pk }}" value="{{ choice.key }}"
+                                  {% if choice.key in entry.actual_topic_keys %}checked{% endif %} />
+                                {{ choice.label }}
+                              </label>
+                            {% empty %}
+                              <span class="muted small">
+                                {% if practical_topics_missing %}{{ practical_topics_message }}{% else %}No approved CDP topics available.{% endif %}
+                              </span>
+                            {% endfor %}
+                          </div>
+                        {% else %}
+                          <div class="muted small">
+                            {% if entry.actual_topics_delivered %}{{ entry.actual_topics_delivered|linebreaksbr }}{% else %}<em>None recorded.</em>{% endif %}
+                          </div>
+                        {% endif %}
+                      </td>
+                      <td>
+                        {% if can_edit and not is_submitted %}
+                          <textarea name="delay_{{ entry.pk }}" class="form__textarea" rows="3" style="width:100%;">{{ entry.delay_reason }}</textarea>
+                        {% else %}
+                          <div class="muted small">{{ entry.delay_reason|default:"—" }}</div>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        {% empty %}
+          <div class="card"><p class="muted">No sections or follow-up rows are available yet.</p></div>
+        {% endfor %}
+
+        <p style="margin-top: var(--space-lg); display:flex; flex-wrap:wrap; gap:0.5rem;">
+          {% if can_edit and not is_submitted %}
+            <button class="btn btn--primary" type="submit" name="action" value="save">Save progress</button>
+            <button class="btn" type="submit" name="action" value="submit">Submit follow-up</button>
+          {% endif %}
+          <a class="btn btn--ghost" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+        </p>
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}

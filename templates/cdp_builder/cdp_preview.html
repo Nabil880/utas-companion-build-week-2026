@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+{% block title %}CDP: {{ doc.course_code }} · UTAS Companion{% endblock %}
+{% block content %}
+<div class="page">
+  <style>
+    .cdp-preview-sections{
+      display:flex;
+      flex-direction:column;
+      gap:var(--space-lg);
+    }
+    .cdp-preview-card{
+      position:relative;
+      overflow:hidden;
+      background: rgba(15,26,48,.85);
+      border:1px solid var(--border);
+      border-radius:16px;
+      box-shadow:0 12px 28px rgba(0,0,0,.22);
+      padding:clamp(1rem,1.6vw,1.4rem);
+      backdrop-filter: blur(10px);
+    }
+    .cdp-preview-card--core{border-color: rgba(57,89,168,.35);}
+    .cdp-preview-card--planning{border-color: rgba(224,96,96,.45);}
+    .cdp-preview-card--signoff{border-color: rgba(246,137,33,.35);}
+    .cdp-preview-card .card__head{
+      margin:0;
+      padding-bottom:.85rem;
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .cdp-preview-card .card__head h2{
+      margin:0;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .cdp-preview-grid{
+      display:grid;
+      gap:var(--space);
+      grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+      margin-top:var(--space);
+    }
+    .cdp-preview-field{
+      background:rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:12px;
+      padding:.85rem .95rem;
+    }
+    .cdp-preview-field__label{
+      display:block;
+      color:var(--muted);
+      font-size:.78rem;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      margin-bottom:.3rem;
+    }
+    .cdp-preview-stack{
+      display:flex;
+      flex-direction:column;
+      gap:.75rem;
+      margin-top:var(--space);
+    }
+    .cdp-preview-panel{
+      background:rgba(255,255,255,.03);
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:12px;
+      padding:.95rem;
+    }
+    .cdp-preview-numbered{
+      display:flex;
+      gap:.75rem;
+      align-items:flex-start;
+    }
+    .cdp-preview-number{
+      min-width:1.75rem;
+      height:1.75rem;
+      border-radius:999px;
+      background:rgba(57,89,168,.18);
+      border:1px solid rgba(57,89,168,.35);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:.82rem;
+      color:#dbe6ff;
+      flex:0 0 auto;
+    }
+    .cdp-preview-table{
+      width:100%;
+      border-collapse:collapse;
+      margin-top:var(--space);
+      overflow:hidden;
+      border-radius:12px;
+    }
+    .cdp-preview-table th,
+    .cdp-preview-table td{
+      border:1px solid rgba(255,255,255,.08);
+      padding:.75rem;
+      vertical-align:top;
+      text-align:left;
+    }
+    .cdp-preview-table th{
+      background:rgba(255,255,255,.06);
+      font-size:.78rem;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      color:var(--muted);
+    }
+    .cdp-preview-badge{
+      display:inline-flex;
+      align-items:center;
+      gap:.35rem;
+      padding:.28rem .65rem;
+      border-radius:999px;
+      background:rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.08);
+      font-size:.85rem;
+    }
+    @media (max-width: 900px){
+      .cdp-preview-card .card__head h2{
+        white-space:normal;
+        overflow:visible;
+      }
+    }
+  </style>
+  <div class="page__header">
+    <h1>{{ doc.course_code }} — {{ doc.course_title }}</h1>
+    <p class="muted">{{ doc.semester }} · {{ doc.academic_year }}{% if doc.branch %} · {{ doc.get_branch_display }}{% endif %} · Revision {{ doc.revision }} · <span class="badge badge--{{ doc.status|lower }}">{{ doc.get_status_display }}</span></p>
+  </div>
+
+  <div class="cdp-preview-sections">
+    <section class="cdp-preview-card cdp-preview-card--planning">
+      <div class="card__head"><h2>1) Course Information</h2></div>
+      <div class="cdp-preview-grid">
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Course Code</span>{{ doc.course_code|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Course Title</span>{{ doc.course_title|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Credit Hours</span>{{ doc.data.credit_hours|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Academic Year</span>{{ doc.academic_year|default:"—" }}</div>
+        {% if doc.branch %}
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Delivery branch</span>{{ doc.get_branch_display }}</div>
+        {% endif %}
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Course Level</span>{{ doc.data.course_level|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Semester</span>{{ doc.data.semester_term|default:doc.semester|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Theory (hr/week)</span>{{ doc.data.contact_hours_theory|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Practical (hr/week)</span>{{ doc.data.contact_hours_practical|default:"—" }}</div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Passing Grade</span>{{ doc.data.passing_grade|default:"—" }}</div>
+        <div class="cdp-preview-field" style="grid-column:1 / -1;"><span class="cdp-preview-field__label">Course Pre-requisite(s)</span>{{ doc.data.prerequisites|default:"—" }}</div>
+        <div class="cdp-preview-field" style="grid-column:1 / -1;">
+          <span class="cdp-preview-field__label">Course Type</span>
+          {% if doc.data.course_type %}
+            {% for entry in doc.data.course_type %}
+              <span class="cdp-preview-badge">{{ entry }}</span>
+            {% endfor %}
+          {% else %}
+            —
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--planning">
+      <div class="card__head"><h2>2) Faculty Details</h2></div>
+      <div class="cdp-preview-stack">
+        {% for f in doc.data.faculty %}
+          <div class="cdp-preview-panel">
+            <div class="cdp-preview-grid" style="margin-top:0;">
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Name</span>{{ f.name|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Email</span>{{ f.email|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Room No.</span>{{ f.room_no|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Office Extension</span>{{ f.office_extension|default:"—" }}</div>
+              <div class="cdp-preview-field" style="grid-column:1 / -1;"><span class="cdp-preview-field__label">Office Hours</span>{{ f.office_hours|default:"—" }}</div>
+            </div>
+            {% if f.schedule %}
+              <table class="cdp-preview-table">
+                <thead>
+                  <tr>
+                    <th>Section</th>
+                    <th>Day(s)</th>
+                    <th>Time</th>
+                    <th>Location</th>
+                    <th>Tutorial Hours</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in f.schedule %}
+                    <tr>
+                      <td>{{ row.section|default:"—" }}</td>
+                      <td>{{ row.days|default:"—" }}</td>
+                      <td>{{ row.time|default:"—" }}</td>
+                      <td>{{ row.location|default:"—" }}</td>
+                      <td>{{ row.tutorial_hours|default:"—" }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% endif %}
+          </div>
+        {% empty %}
+          <div class="cdp-preview-panel muted">—</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--core">
+      <div class="card__head"><h2>3) Course Description</h2></div>
+      <div class="cdp-preview-panel" style="margin-top:var(--space); white-space:pre-wrap;">{{ doc.data.course_description|default:"—" }}</div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--core">
+      <div class="card__head"><h2>4) Course Objectives</h2></div>
+      <div class="cdp-preview-stack">
+        {% for o in doc.data.course_objectives %}
+          <div class="cdp-preview-panel cdp-preview-numbered"><span class="cdp-preview-number">{{ forloop.counter }}</span><div>{{ o|default:"—" }}</div></div>
+        {% empty %}
+          <div class="cdp-preview-panel muted">—</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--core">
+      <div class="card__head"><h2>5) Course Learning Outcomes (CLOs)</h2></div>
+      <div class="cdp-preview-stack">
+        {% for c in doc.data.clos %}
+          <div class="cdp-preview-panel cdp-preview-numbered"><span class="cdp-preview-number">{{ forloop.counter }}</span><div>{{ c|default:"—" }}</div></div>
+        {% empty %}
+          <div class="cdp-preview-panel muted">—</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--core">
+      <div class="card__head"><h2>Graduate Attributes</h2></div>
+      <table class="cdp-preview-table">
+        <tbody>
+          <tr><td><strong>1.</strong> Communication skills</td><td><strong>2.</strong> Teamwork and leadership</td></tr>
+          <tr><td><strong>3.</strong> Discipline knowledge and skills</td><td><strong>4.</strong> Creativity and innovation</td></tr>
+          <tr><td><strong>5.</strong> Entrepreneurial skills</td><td><strong>6.</strong> Lifelong learning</td></tr>
+          <tr><td><strong>7.</strong> Technical and Digital competency</td><td><strong>8.</strong> Critical thinking, analysis, and problem solving</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--planning">
+      <div class="card__head"><h2>6) Weekly Distribution of Topics (Theory)</h2></div>
+      <div class="cdp-preview-stack">
+        {% for row in doc.data.weekly_theory %}
+          <div class="cdp-preview-panel">
+            <div class="cdp-preview-grid" style="margin-top:0;">
+              <div class="cdp-preview-field" style="grid-column:1 / -1;"><span class="cdp-preview-field__label">Topic</span>{{ row.topic|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Contact hrs</span>{{ row.contact_hours|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Week no.</span>{{ row.week_no|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">CLOs</span>{{ row.clos_covered|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">GAs</span>{{ row.gas_covered|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Methods</span>{{ row.methods|default:"—" }}</div>
+              <div class="cdp-preview-field" style="grid-column:1 / -1;"><span class="cdp-preview-field__label">Assessment methods / activities</span>{{ row.assessment_methods|default:"—" }}</div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="cdp-preview-panel muted">—</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--planning">
+      <div class="card__head"><h2>7) Weekly Distribution of Topics (Practical)</h2></div>
+      {% if cdp_requires_practical_lab %}
+      <div class="cdp-preview-stack">
+        {% for row in doc.data.weekly_practical %}
+          <div class="cdp-preview-panel">
+            <div class="cdp-preview-grid" style="margin-top:0;">
+              <div class="cdp-preview-field" style="grid-column:1 / -1;"><span class="cdp-preview-field__label">Topic</span>{{ row.topic|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Contact hrs</span>{{ row.contact_hours|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Week no.</span>{{ row.week_no|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">CLOs</span>{{ row.clos_covered|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">GAs</span>{{ row.gas_covered|default:"—" }}</div>
+              <div class="cdp-preview-field"><span class="cdp-preview-field__label">Methods</span>{{ row.methods|default:"—" }}</div>
+              <div class="cdp-preview-field" style="grid-column:1 / -1;"><span class="cdp-preview-field__label">Assessment methods / activities</span>{{ row.assessment_methods|default:"—" }}</div>
+            </div>
+          </div>
+        {% empty %}
+          <div class="cdp-preview-panel muted">—</div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="cdp-preview-panel muted">This course type does not require a practical weekly distribution.</div>
+      {% endif %}
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--planning">
+      <div class="card__head"><h2>8) Reference / Resource Materials</h2></div>
+      <div class="cdp-preview-grid">
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Textbook(s)</span><div style="white-space:pre-wrap;">{{ doc.data.references_textbooks|default:"—" }}</div></div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Book References</span><div style="white-space:pre-wrap;">{{ doc.data.references_books|default:"—" }}</div></div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Web References / e-library(s)</span><div style="white-space:pre-wrap;">{{ doc.data.references_web|default:"—" }}</div></div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Software Requirement</span><div style="white-space:pre-wrap;">{{ doc.data.references_software|default:"—" }}</div></div>
+        <div class="cdp-preview-field"><span class="cdp-preview-field__label">Hardware Requirement</span><div style="white-space:pre-wrap;">{{ doc.data.references_hardware|default:"—" }}</div></div>
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--planning">
+      <div class="card__head"><h2>9) Assessment Plan</h2></div>
+      <div class="cdp-preview-panel" style="margin-top:var(--space);">
+        <p class="muted small" style="margin-bottom: var(--space-sm);">Theory</p>
+        <div class="cdp-preview-stack" style="margin-top:0;">
+          {% for row in doc.data.assessments_theory %}
+            <div class="cdp-preview-panel cdp-preview-numbered"><span class="cdp-preview-number">{{ forloop.counter }}</span><div><strong>{{ row.component|default:"—" }}</strong>{% if row.weightage_percent %} · {{ row.weightage_percent }}%{% endif %}{% if row.clos_covered %} · CLOs {{ row.clos_covered }}{% endif %}</div></div>
+          {% empty %}
+            <div class="muted">—</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% if cdp_requires_practical_lab %}
+      <div class="cdp-preview-panel" style="margin-top:var(--space);">
+        <p class="muted small" style="margin-bottom: var(--space-sm);">Practical</p>
+        <div class="cdp-preview-stack" style="margin-top:0;">
+          {% for row in doc.data.assessments_practical %}
+            <div class="cdp-preview-panel cdp-preview-numbered"><span class="cdp-preview-number">{{ forloop.counter }}</span><div><strong>{{ row.component|default:"—" }}</strong>{% if row.weightage_percent %} · {{ row.weightage_percent }}%{% endif %}{% if row.clos_covered %} · CLOs {{ row.clos_covered }}{% endif %}</div></div>
+          {% empty %}
+            <div class="muted">—</div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--signoff">
+      <div class="card__head"><h2>10) AI Review</h2></div>
+      <div class="cdp-preview-panel" style="margin-top:var(--space);">Read-only preview only. Owner and approval AI reviews run in the background from the CDP edit page and the approval task page respectively. Those reviews need the Celery worker and Redis running; see the development protocol for local setup.</div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--signoff">
+      <div class="card__head"><h2>11) Prepared &amp; Agreed By</h2></div>
+      <div class="cdp-preview-stack">
+        {# Preparer / course coordinator (owner) is PREPARED_BY_1 — not in prepared_by JSON. #}
+        <div class="cdp-preview-panel">
+          {{ owner_display_name|default:"—" }}{% if owner_branch %} · {{ owner_branch }}{% endif %}
+        </div>
+        {% for f in doc.data.prepared_by %}
+          <div class="cdp-preview-panel">{{ f.staff_name|default:"—" }}{% if f.branch %} · {{ f.branch }}{% endif %}</div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="cdp-preview-card cdp-preview-card--signoff">
+      <div class="card__head"><h2>12) Approved By</h2></div>
+      <div class="cdp-preview-panel" style="margin-top:var(--space);">
+        {% with signoff=doc.signoffs.all|dictsort:"signoff_key" %}
+          {% if signoff %}
+            Program Coordinator approval is tracked from the workflow sign-off records for this CDP.
+          {% else %}
+            —
+          {% endif %}
+        {% endwith %}
+      </div>
+    </section>
+
+    <div class="cdp-preview-card">
+      <div style="display:flex; flex-wrap:wrap; gap: var(--space); align-items:center;">
+        {% if can_download_exports %}
+        <a class="btn btn--secondary" href="{% url 'cdp_export_docx' doc.id %}">Download CDP</a>
+        {% endif %}
+        <a class="btn btn--ghost" href="javascript:history.back()">Back</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Assessment Task Plan · {{ dashboard_title }}{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Assessment Task Plan</h1>
+      <p class="muted">{{ dashboard_title }}</p>
+      <p class="muted">
+        <a href="{{ home_url }}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization Dashboard</a>
+      </p>
+      {% if plan %}
+      <p class="muted small" style="margin:0.35rem 0 0;">
+        Status: <strong>{{ plan_status }}</strong>
+        {% if plan.status != "APPROVED" %}
+        · <strong>{{ readiness.summary }}</strong>
+        {% endif %}
+      </p>
+      {% else %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Status: <strong>{{ plan_status }}</strong></p>
+      {% endif %}
+      {% if status_guidance %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ status_guidance }}</p>
+      {% endif %}
+      {% if plan and plan.status != "APPROVED" %}
+      {% if readiness.issues %}
+      <ul class="muted small" style="margin:0.35rem 0 0; padding-left:1.25rem;">
+        {% for issue in readiness.issues %}
+        <li>{{ issue }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% endif %}
+    </div>
+
+    {% if plan and plan.status == "RETURNED" and plan.return_remarks %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Return remarks</h2></div>
+      <p class="muted small" style="margin:0;">{{ plan.return_remarks }}</p>
+      {% if plan.returned_by %}
+      <p class="muted small" style="margin:0.35rem 0 0;">Returned by {{ plan.returned_by.get_full_name|default:plan.returned_by.username }}{% if plan.returned_at %} · {{ plan.returned_at|date:"Y-m-d H:i" }}{% endif %}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assessment tasks</h2></div>
+      {% if items %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Task</th>
+            <th>Description</th>
+            <th>Due date</th>
+            <th>Weight (%)</th>
+            {% if can_edit %}<th>Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          {% if edit_item and edit_item.pk == item.pk %}
+          <tr>
+            <td colspan="{% if can_edit %}5{% else %}4{% endif %}">
+              <form method="post" class="form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_item" />
+                <input type="hidden" name="item_pk" value="{{ item.pk }}" />
+                {% for field in edit_form %}
+                <div>
+                  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                  {{ field }}
+                  {% if field.errors %}<div class="form__error">{{ field.errors }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn--small btn--primary">Save changes</button>
+                <a class="btn btn--small" href="{% url 'final_year_projects:assessment_task_plan' cycle.pk template.pk %}">Cancel</a>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td>{{ item.title }}</td>
+            <td>{% if item.description %}{{ item.description }}{% else %}<span class="muted">Not set</span>{% endif %}</td>
+            <td>{% if item.due_date %}{{ item.due_date }}{% else %}<span class="muted">Not set</span>{% endif %}</td>
+            <td>{% if item.weight %}{{ item.weight }}%{% else %}<span class="muted">Not set</span>{% endif %}</td>
+            {% if can_edit %}
+            <td>
+              <a class="btn btn--small" href="{% url 'final_year_projects:assessment_task_plan' cycle.pk template.pk %}?edit={{ item.pk }}">Edit</a>
+              <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove_item" />
+                <input type="hidden" name="item_pk" value="{{ item.pk }}" />
+                <button type="submit" class="btn btn--small">Remove</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="muted">No assessment tasks yet.</p>
+      {% endif %}
+    </div>
+
+    {% if can_create %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Prepare plan</h2></div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_plan" />
+        <p class="muted small">Create a draft plan with CE starter assessment tasks for this specialization. Starter tasks can be edited or removed.</p>
+        <button type="submit" class="btn btn--primary">Create draft plan</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if can_edit %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Add assessment task</h2></div>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_item" />
+        {% for field in item_form %}
+        <div>
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div class="form__error">{{ field.errors }}</div>{% endif %}
+        </div>
+        {% endfor %}
+        <button type="submit" class="btn">Add task</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if can_confirm or can_confirm_blocked %}
+    <div class="card">
+      <div class="card__head"><h2>Actions</h2></div>
+      {% if can_confirm %}
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm" />
+        <p class="muted small">Confirm and apply this assessment plan for the specialization workspaces.</p>
+        <button type="submit" class="btn btn--primary">Confirm and apply assessment plan</button>
+      </form>
+      {% elif can_confirm_blocked %}
+      <p class="muted small" style="margin:0;">Complete all assessment tasks before confirming and applying the plan.</p>
+      <button type="button" class="btn btn--primary" disabled aria-disabled="true">Confirm and apply assessment plan</button>
+      {% endif %}
+    </div>
+    {% elif read_only and plan %}
+    <div class="card">
+      <p class="muted small">This plan is read-only in its current status.</p>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

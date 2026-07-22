@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Access denied · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Access denied</h1>
+      <p class="muted">{{ message }}</p>
+      <p style="margin-top:0.75rem;">
+        <a class="btn btn--ghost" href="{% url 'final_year_projects:home' %}">FYP home</a>
+        <a class="btn btn--ghost" href="{% url 'dashboard_home' %}">Dashboard</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

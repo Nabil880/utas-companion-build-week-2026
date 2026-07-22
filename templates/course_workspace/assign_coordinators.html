@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Assign Course Coordinators · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Assign Course Coordinators</h1>
+      <p class="muted">Assign course coordinators for the current term within your unit.</p>
+      {% if term %}
+        <p class="muted small">Current term: <strong>{{ term.term_label }}</strong></p>
+      {% elif term_error %}
+        <p class="muted" style="color:#b91c1c;">{{ term_error }}</p>
+      {% endif %}
+    </div>
+
+    {% if not assignment_enabled %}
+      <div class="card" style="margin-bottom: var(--space-lg);">
+        <p class="muted">{{ term_error }}</p>
+        <p style="margin-top: var(--space-sm);">
+          <a class="btn" href="{% url 'course_workspace:my_courses' %}">Back to My Courses</a>
+        </p>
+      </div>
+    {% else %}
+    <script type="application/json" id="cw-course-choices">
+      [
+        {% for c in course_choices %}
+          {"id": "{{ c.id }}", "label": "{{ c.label|escapejs }}"}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ]
+    </script>
+    <script type="application/json" id="cw-staff-choices">
+      [
+        {% for s in staff_choices %}
+          {"id": "{{ s.id }}", "label": "{{ s.label|escapejs }}"}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+      ]
+    </script>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head">
+        {% if change_offering %}
+          <h2>Change coordinator</h2>
+          <p class="muted small" style="margin-top:0.25rem;">
+            {{ change_offering.course.code }} — {{ change_offering.course.title }}
+            {% if change_offering.specialization %} · {{ change_offering.specialization }}{% endif %}
+          </p>
+        {% else %}
+          <h2>Assign</h2>
+          <p class="muted small" style="margin-top:0.25rem;">
+            Course and coordinator may be from different specializations, as long as both are in your branch and unit.
+          </p>
+        {% endif %}
+      </div>
+
+      <form method="post" class="form" style="display:grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items:end;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{% if change_offering %}change{% else %}assign{% endif %}" />
+        {% if change_offering %}
+          <input type="hidden" name="offering_id" value="{{ change_offering.pk }}" />
+        {% else %}
+          <div
+            class="form__searchable-select"
+            x-data="{
+              items: [],
+              query: '',
+              selected: '',
+              selectedLabel: '',
+              open: false,
+              get filtered() {
+                const q = this.query.toLowerCase().trim();
+                if (!q) return this.items;
+                return this.items.filter(c => c.label.toLowerCase().includes(q));
+              }
+            }"
+            x-init="items = JSON.parse(document.getElementById('cw-course-choices').textContent)"
+            @click.outside="open = false"
+          >
+            <label for="cw-course-search">Course</label>
+            <input type="hidden" name="course_id" :value="selected" />
+            <input
+              id="cw-course-search"
+              type="text"
+              class="form__input"
+              autocomplete="off"
+              placeholder="Search by code, title, or specialization…"
+              :value="selected ? selectedLabel : query"
+              @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+              @focus="open = true"
+              required
+            />
+            <ul
+              class="form__searchable-list"
+              x-show="open"
+              x-transition
+              x-cloak
+              style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+            >
+              <template x-for="c in filtered" :key="c.id">
+                <li>
+                  <button
+                    type="button"
+                    class="form__searchable-option"
+                    @click="selected = c.id; selectedLabel = c.label; query = ''; open = false"
+                    x-text="c.label"
+                  ></button>
+                </li>
+              </template>
+              <template x-if="filtered.length === 0">
+                <li class="form__searchable-empty" x-text="query ? 'No matching course' : 'Type to search'"></li>
+              </template>
+            </ul>
+          </div>
+        {% endif %}
+
+        <div
+          class="form__searchable-select"
+          x-data="{
+            items: [],
+            query: '',
+            selected: '',
+            selectedLabel: '',
+            open: false,
+            get filtered() {
+              const q = this.query.toLowerCase().trim();
+              if (!q) return this.items;
+              return this.items.filter(c => c.label.toLowerCase().includes(q));
+            }
+          }"
+          x-init="items = JSON.parse(document.getElementById('cw-staff-choices').textContent)"
+          @click.outside="open = false"
+        >
+          <label for="cw-staff-search">Coordinator</label>
+          <input type="hidden" name="staff_profile_id" :value="selected" />
+          <input
+            id="cw-staff-search"
+            type="text"
+            class="form__input"
+            autocomplete="off"
+            placeholder="Search by name or specialization…"
+            :value="selected ? selectedLabel : query"
+            @input="query = $event.target.value; selected = ''; selectedLabel = ''; open = true"
+            @focus="open = true"
+            required
+          />
+          <ul
+            class="form__searchable-list"
+            x-show="open"
+            x-transition
+            x-cloak
+            style="display: none; max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; background: var(--surface);"
+          >
+            <template x-for="s in filtered" :key="s.id">
+              <li>
+                <button
+                  type="button"
+                  class="form__searchable-option"
+                  @click="selected = s.id; selectedLabel = s.label; query = ''; open = false"
+                  x-text="s.label"
+                ></button>
+              </li>
+            </template>
+            <template x-if="filtered.length === 0">
+              <li class="form__searchable-empty" x-text="query ? 'No matching staff member' : 'Type to search'"></li>
+            </template>
+          </ul>
+        </div>
+
+        <div>
+          <label for="cw-note">Note (optional)</label>
+          <input id="cw-note" type="text" name="note" class="form__input" value="{{ note }}" maxlength="500" />
+        </div>
+
+        <div>
+          <button type="submit" class="btn btn--primary">
+            {% if change_offering %}Save coordinator{% else %}Assign coordinator{% endif %}
+          </button>
+          {% if change_offering %}
+            <a class="btn" href="{% url 'course_workspace:assign_coordinators' %}">Cancel</a>
+          {% endif %}
+          <a class="btn" href="{% url 'course_workspace:my_courses' %}">Back to My Courses</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card__head">
+        <h2>Current coordinator assignments</h2>
+        <p class="muted small" style="margin-top:0.25rem;">Active coordinators for {{ term.term_label }} in your unit.</p>
+      </div>
+      {% if assignments %}
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Course</th>
+                <th>Specialization</th>
+                <th>Coordinator</th>
+                <th>Term</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in assignments %}
+                <tr>
+                  <td>{{ a.offering.course.code }} — {{ a.offering.course.title }}</td>
+                  <td>{{ a.offering.specialization|default:"—" }}</td>
+                  <td>{{ a.staff_profile.name }}</td>
+                  <td>{{ a.offering.term.term_label }}</td>
+                  <td><span class="badge badge--approved">{{ a.offering.get_status_display }}</span></td>
+                  <td style="white-space:nowrap;">
+                    <a class="btn" href="{% url 'course_workspace:assign_coordinators' %}?change={{ a.offering.pk }}">Change</a>
+                    <form method="post" style="display:inline;" onsubmit="return confirm('Remove coordinator for {{ a.offering.course.code }}?');">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="remove" />
+                      <input type="hidden" name="assignment_id" value="{{ a.pk }}" />
+                      <button type="submit" class="btn btn--ghost" style="color:#b91c1c;border-color:#b91c1c;">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No course coordinators assigned for this term yet.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

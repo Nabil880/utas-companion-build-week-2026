@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Evidence Verification · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Evidence Verification</h1>
+      <p class="muted">
+        <strong>{{ entry.course_display_code_snapshot }} — {{ offering.course.title }}</strong>
+        · {{ entry.staff_profile.name }}
+        · {{ role_label }}
+        · <span class="pill">{{ verification_status_label }}</span>
+      </p>
+      <p class="muted small">
+        Current term: <strong>{{ entry.term_label_snapshot }}</strong>
+        {% if entry.unit_snapshot %} · {{ entry.unit_snapshot }}{% endif %}
+        {% if entry.branch_snapshot %} · {{ entry.branch_snapshot }}{% endif %}
+        {% if entry.specialization_snapshot %} · {{ entry.specialization_snapshot }}{% endif %}
+      </p>
+      <p style="margin-top: var(--space-sm);">
+        <a class="btn" href="{% url 'course_workspace:course_review_reports_verify_queue' %}">Back to Results to Verify</a>
+      </p>
+    </div>
+
+    <div class="grid" style="margin-bottom: var(--space-lg);">
+      <div class="card">
+        <div class="card__head"><h2>Current evidence result</h2></div>
+        <p>
+          Score: <strong>{{ evidence_score.score_display }}</strong> / {{ evidence_score.total_display }}
+          · <span class="pill">{{ evidence_score.result_label }}</span>
+        </p>
+      </div>
+      <div class="card">
+        <div class="card__head"><h2>Final QA result</h2></div>
+        {% if entry.final_confirmed_at %}
+          <p>
+            Score: <strong>{{ final_score_display }}</strong> / 100
+            · <span class="pill">{{ entry.get_final_result_display }}</span>
+          </p>
+          <p class="muted small">
+            Confirmed by {{ entry.final_confirmed_by.get_username }}
+            on {{ entry.final_confirmed_at|date:"Y-m-d H:i" }}.
+          </p>
+        {% else %}
+          <p class="muted">Not confirmed yet</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="card">
+        <div class="card__head"><h2>Evidence review</h2></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Evidence item</th>
+                <th>Current status</th>
+                <th>Current source</th>
+                <th>QA result</th>
+                <th>QA remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in evidence_item_rows %}
+                <tr>
+                  <td class="muted small">{{ row.number }}</td>
+                  <td>{{ row.label }}</td>
+                  <td><span class="pill">{{ row.item.current_status_snapshot|default:"Pending" }}</span></td>
+                  <td class="muted small">{{ row.item.current_source_snapshot|default:"No current evidence source" }}</td>
+                  <td>
+                    {% if can_edit_verification %}
+                      <select name="qa_value_{{ row.item.item_key }}" class="input">
+                        <option value="BLANK" {% if row.selected_value == "BLANK" %}selected{% endif %}>Select</option>
+                        <option value="YES" {% if row.selected_value == "YES" %}selected{% endif %}>{% if row.is_attendance %}Yes{% else %}Checked{% endif %}</option>
+                        <option value="NO" {% if row.selected_value == "NO" %}selected{% endif %}>{% if row.is_attendance %}No{% else %}Not OK{% endif %}</option>
+                        {% if row.allow_na %}<option value="NA" {% if row.selected_value == "NA" %}selected{% endif %}>N/A</option>{% endif %}
+                      </select>
+                    {% else %}
+                      {{ row.qa_value_display }}
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if can_edit_verification %}
+                      <textarea name="qa_remarks_{{ row.item.item_key }}" class="input" rows="2">{{ row.item.qa_remarks }}</textarea>
+                    {% else %}
+                      <span class="muted small">{{ row.item.qa_remarks|default:"—" }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if can_edit_verification %}
+          <div style="padding: var(--space);">
+            <label for="final_remarks"><strong>Final remarks</strong></label>
+            <textarea id="final_remarks" name="final_remarks" class="input" rows="3">{{ entry.final_remarks }}</textarea>
+            <p style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap:0.5rem;">
+              <button type="submit" name="action" value="draft" class="btn">Save draft</button>
+              <button type="submit" name="action" value="confirm_final" class="btn btn--primary">
+                {% if entry.final_confirmed_at %}Reconfirm final QA result{% else %}Confirm final QA result{% endif %}
+              </button>
+            </p>
+          </div>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+{% endblock %}

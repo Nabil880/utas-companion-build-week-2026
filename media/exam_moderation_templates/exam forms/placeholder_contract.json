@@ -1,0 +1,106 @@
+{
+  "package": "utas_exam_forms_template_pack",
+  "version": "0.1",
+  "pre_export_required_uploads": [
+    {
+      "key": "classabsentlist_pdf",
+      "label": "ClassAbsentList PDF",
+      "required": true,
+      "purpose": "Extract student numbers, student names, section and available course metadata before exporting the three exam forms."
+    }
+  ],
+  "forms": [
+    {
+      "id": "exam_envelope_cover",
+      "template_file": "01_exam_envelope_cover_template.docx",
+      "description": "Exam envelope cover page with exam metadata, student rules, contacts and invigilator signatures.",
+      "student_rows": false,
+      "signature_placeholders": [
+        "invigilator_1_signature",
+        "invigilator_2_signature"
+      ]
+    },
+    {
+      "id": "exam_attendance_signature_list",
+      "template_file": "02_exam_student_attendance_signature_list_template.docx",
+      "description": "Attendance/signature list with physical student signature column.",
+      "student_rows": true,
+      "row_capacity": 30,
+      "student_placeholders": {
+        "number_series": "student_01_no ... student_30_no",
+        "name_series": "student_01_name ... student_30_name"
+      },
+      "signature_placeholders": [
+        "invigilator_1_signature",
+        "invigilator_2_signature"
+      ],
+      "physical_signature_column": true
+    },
+    {
+      "id": "exam_door_list",
+      "template_file": "03_exam_door_list_template.docx",
+      "description": "Door-posted student list without student signature column.",
+      "student_rows": true,
+      "row_capacity": 30,
+      "student_placeholders": {
+        "number_series": "student_01_no ... student_30_no",
+        "name_series": "student_01_name ... student_30_name"
+      },
+      "signature_placeholders": []
+    }
+  ],
+  "extracted_from_classabsentlist_pdf": {
+    "students": [
+      {
+        "student_no": "string",
+        "student_name": "string"
+      }
+    ],
+    "optional_metadata": [
+      "course_code",
+      "course_name",
+      "section_number",
+      "unit",
+      "level_specialization"
+    ]
+  },
+  "derived_fields": {
+    "total_students": "len(students)",
+    "exam_day": "derive from exam_date when exam_date is supplied"
+  },
+  "manual_or_schedule_fields": [
+    "department",
+    "exam_type",
+    "semester",
+    "academic_year",
+    "exam_hall",
+    "exam_date",
+    "exam_time",
+    "exam_duration",
+    "lecturer_name",
+    "lecturer_mobile",
+    "invigilator_1_name",
+    "invigilator_2_name",
+    "exam_coordinator_1_name",
+    "exam_coordinator_1_phone",
+    "exam_coordinator_2_name",
+    "exam_coordinator_2_phone",
+    "college_emergency_phone",
+    "clinic_phone",
+    "absent_student_count"
+  ],
+  "signature_images": {
+    "invigilator_1_signature": {
+      "type": "image",
+      "source": "UTAS Companion canvas or PNG upload"
+    },
+    "invigilator_2_signature": {
+      "type": "image",
+      "source": "UTAS Companion canvas or PNG upload"
+    }
+  },
+  "student_batching": {
+    "row_capacity_per_form_instance": 30,
+    "overflow_strategy": "duplicate the student-list form instance or row block for students 31+"
+  }
+}

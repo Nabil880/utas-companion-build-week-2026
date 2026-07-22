@@ -1,0 +1,200 @@
+{% if ai_review.show_section %}
+<div class="card fyp-ai-review-card" style="margin-bottom: var(--space-lg);" id="ai-review-guidance"
+  {% if ai_review.should_auto_refresh and ai_review.poll_url %}
+  data-fyp-ai-poll-url="{{ ai_review.poll_url }}"
+  data-fyp-ai-poll-ms="8000"
+  data-fyp-ai-live="polling"
+  {% endif %}>
+  <div class="card__head"><h2>AI Proposal Review</h2></div>
+  <p class="muted small" style="margin-top:0;">This guidance supports your review. You make the final decision.</p>
+
+  {% if ai_review.latest_review %}
+    {% if ai_review.is_processing %}
+    <p class="muted small" style="margin:0.75rem 0 0;">
+      AI-assisted review is being prepared.
+    </p>
+    {% if ai_review.should_auto_refresh %}
+    <p class="muted small" style="margin:0.25rem 0 0;">
+      This page will update automatically.
+    </p>
+    {% endif %}
+    {% endif %}
+
+    {% if ai_review.is_stale %}
+    <p class="muted small fyp-ai-review-card__notice fyp-ai-review-card__notice--warning" style="margin-top:0.75rem;">
+      Proposal content changed after this review. Request fresh AI-assisted review guidance before recording your decision.
+    </p>
+    {% endif %}
+
+    {% if ai_review.is_failed %}
+    <p class="muted small fyp-ai-review-card__notice fyp-ai-review-card__notice--danger" style="margin-top:0.75rem;">
+      {{ ai_review.latest_review.user_message|default:"AI-assisted review could not be completed. You may retry or proceed according to department policy." }}
+    </p>
+    {% endif %}
+
+    {% if ai_review.can_view and ai_review.latest_review.status == 'COMPLETED' %}
+      {% if ai_review.suggested_coordinator_action %}
+      <div class="fyp-ai-action-panel">
+        <p class="fyp-ai-action-panel__label">Suggested coordinator action</p>
+        <p style="margin:0.35rem 0 0;">
+          <span class="badge badge--{{ ai_review.suggested_action_badge }} fyp-ai-action-panel__badge">{{ ai_review.suggested_coordinator_action }}</span>
+        </p>
+      </div>
+      {% endif %}
+
+      {% if ai_review.suggested_action_reason %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Reason for suggested action</h3>
+        <p class="muted small" style="margin:0;">{{ ai_review.suggested_action_reason|linebreaksbr }}</p>
+      </section>
+      {% endif %}
+
+      {% if ai_review.overview_text %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Overview</h3>
+        <p class="muted small" style="margin:0;">{{ ai_review.overview_text|linebreaksbr }}</p>
+      </section>
+      {% endif %}
+
+      {% if ai_review.similarity_check or ai_review.latest_review.similarity_summary %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Similarity check</h3>
+        {% if ai_review.similarity_check.badge_label %}
+        <p style="margin:0.35rem 0 0;">
+          <span class="badge badge--{{ ai_review.similarity_check.badge_key }}">{{ ai_review.similarity_check.badge_label }}</span>
+        </p>
+        {% endif %}
+        {% if ai_review.similarity_check.sources %}
+          {% for source in ai_review.similarity_check.sources %}
+          <div style="margin-top:0.75rem;">
+            <p class="muted small" style="margin:0;"><strong>{{ source.label }}</strong></p>
+            {% if source.badge_label %}
+            <p style="margin:0.25rem 0 0;">
+              <span class="badge badge--{{ source.badge_key }}">{{ source.badge_label }}</span>
+            </p>
+            {% endif %}
+            {% if source.message %}
+            <p class="muted small" style="margin:0.35rem 0 0;">{{ source.message }}</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+        {% elif ai_review.similarity_check.message %}
+        <p class="muted small" style="margin:0.35rem 0 0;">{{ ai_review.similarity_check.message|linebreaksbr }}</p>
+        {% elif ai_review.latest_review.similarity_summary %}
+        <p class="muted small" style="margin:0.35rem 0 0;">{{ ai_review.latest_review.similarity_summary|linebreaksbr }}</p>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      {% if ai_review.risk_badges %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Suggested checks before decision</h3>
+        <p style="margin:0;">
+          {% for badge in ai_review.risk_badges %}
+            <span class="badge badge--neutral fyp-ai-review-card__risk-badge">{{ badge.label }}: {{ badge.value }}</span>
+          {% endfor %}
+        </p>
+      </section>
+      {% endif %}
+
+      {% if ai_review.strengths %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Strengths</h3>
+        <ul class="fyp-ai-review-card__list muted small">
+          {% for item in ai_review.strengths %}
+            <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if ai_review.concerns %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Concerns</h3>
+        <ul class="fyp-ai-review-card__list muted small">
+          {% for item in ai_review.concerns %}
+            <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if ai_review.suggested_improvements %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Suggested improvements</h3>
+        <ul class="fyp-ai-review-card__list muted small">
+          {% for item in ai_review.suggested_improvements %}
+            <li>{{ item }}</li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if ai_review.latest_review.ethics_or_safety_notes %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Ethics or safety notes</h3>
+        <p class="muted small" style="margin:0;">{{ ai_review.latest_review.ethics_or_safety_notes|linebreaksbr }}</p>
+      </section>
+      {% endif %}
+
+      {% if ai_review.latest_review.suggested_title_revision %}
+      <section class="fyp-ai-review-card__section">
+        <h3 class="fyp-ai-review-card__heading">Suggested title revision</h3>
+        <p class="muted small" style="margin:0;">{{ ai_review.latest_review.suggested_title_revision }}</p>
+      </section>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <p class="muted small" style="margin:0.75rem 0 0;">AI Proposal Review: Not requested</p>
+  {% endif %}
+
+  {% if can_request_ai %}
+  <form method="post" action="{{ request_ai_url }}" style="margin-top:0.75rem;">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button type="submit" class="btn btn--small btn--primary">{{ ai_review.request_ai_label|default:"Request AI-assisted review" }}</button>
+  </form>
+  {% endif %}
+</div>
+{% if ai_review.should_auto_refresh and ai_review.poll_url %}
+<script>
+(function () {
+  var card = document.getElementById("ai-review-guidance");
+  if (!card || card.getAttribute("data-fyp-ai-live") !== "polling") {
+    return;
+  }
+  var pollUrl = card.getAttribute("data-fyp-ai-poll-url");
+  var pollMs = parseInt(card.getAttribute("data-fyp-ai-poll-ms") || "8000", 10);
+  if (!pollUrl) {
+    return;
+  }
+  var timer = null;
+  async function poll() {
+    try {
+      var res = await fetch(pollUrl, {
+        headers: { "Accept": "application/json" },
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        return;
+      }
+      var data = await res.json();
+      if (data && data.should_poll === false) {
+        if (timer) {
+          clearInterval(timer);
+        }
+        card.removeAttribute("data-fyp-ai-live");
+        if (data.status === "COMPLETED" || data.status === "FAILED" || data.status === "STALE") {
+          window.location.reload();
+        }
+      }
+    } catch (err) {
+      /* ignore transient poll errors */
+    }
+  }
+  timer = setInterval(poll, pollMs);
+  window.setTimeout(poll, pollMs);
+})();
+</script>
+{% endif %}
+{% endif %}

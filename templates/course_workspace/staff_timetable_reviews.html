@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Staff Timetable Reviews · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Staff Timetable Reviews</h1>
+      <p class="muted">Submitted staff timetables assigned to you for approval.</p>
+    </div>
+
+    <div class="card">
+      {% if timetables %}
+        <ul class="list">
+          {% for tt in timetables %}
+            <li class="list__row">
+              <div>
+                <div class="list__title">{{ tt.staff_profile.name }}</div>
+                <div class="muted small">
+                  {{ tt.term.term_label }} · {{ tt.get_branch_display }} · {{ tt.unit|default:"—" }}
+                  {% if tt.specialization %} · {{ tt.specialization }}{% endif %}
+                </div>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.5rem;">
+                <span class="pill">{{ tt.get_status_display }}</span>
+                <a class="btn" href="{% url 'course_workspace:staff_timetable_review_detail' tt.pk %}">Review</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted" style="padding: var(--space);">No submitted staff timetables are waiting for your review.</p>
+      {% endif %}
+    </div>
+
+    <p style="margin-top: var(--space-lg);">
+      <a class="btn" href="{% url 'course_workspace:semester_qa_compliance' %}">Back to Courses QA Compliance</a>
+    </p>
+  </div>
+{% endblock %}

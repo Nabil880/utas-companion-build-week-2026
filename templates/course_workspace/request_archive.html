@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Request Semester Archive · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Request Semester Archive</h1>
+      <p class="muted">Request HoU approval to archive the current term for your unit.</p>
+    </div>
+
+    {% if returned_request %}
+      <div class="card" style="margin-bottom: var(--space-lg); border-color: #e0a0a0;">
+        <p class="muted">Previous request was returned.</p>
+        {% if returned_request.review_remarks %}
+          <p class="muted small">Remarks: {{ returned_request.review_remarks }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="card card--narrow">
+      <dl class="muted" style="display:grid; gap:0.5rem; margin-bottom: var(--space-lg);">
+        <div><strong>Term:</strong> {{ term.term_label }}</div>
+        <div><strong>Branch:</strong> {{ branch }}</div>
+        <div><strong>Unit:</strong> {{ unit }}</div>
+        <div><strong>Active offerings to archive:</strong> {{ offering_count }}</div>
+      </dl>
+
+      {% if offerings %}
+        <ul class="list" style="margin-bottom: var(--space-lg);">
+          {% for o in offerings %}
+            <li class="list__row">
+              <div class="list__title">{{ o.course.code }} — {{ o.course.title }}</div>
+              <div class="muted small">{% if o.specialization %}{{ o.specialization }}{% else %}—{% endif %}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted" style="margin-bottom: var(--space-lg);">No active offerings found for this scope. You can still submit if coordination is complete.</p>
+      {% endif %}
+
+      <form method="post" class="form">
+        {% csrf_token %}
+        <div class="form__group">
+          <label for="request_note">Request note (optional)</label>
+          <textarea id="request_note" name="request_note" class="form__textarea" rows="3" placeholder="Optional note for HoU"></textarea>
+        </div>
+        <div style="margin-top: var(--space-lg);">
+          <button class="btn btn--primary" type="submit">Submit archive request</button>
+          <a class="btn btn--ghost" href="{% url 'course_workspace:my_courses' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

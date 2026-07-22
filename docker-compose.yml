@@ -1,0 +1,69 @@
+services:
+  web:
+    build: .
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    environment:
+      # Ensures `apps.*` imports work if autoreload/cwd differs (common with Docker Desktop + bind mounts on Windows).
+      PYTHONPATH: /app
+      # FYP AI provider settings (demo mode keeps the deterministic mock provider)
+      FYP_AI_REVIEW_PROVIDER: ${FYP_AI_REVIEW_PROVIDER:-mock}
+      FYP_AI_MODEL: ${FYP_AI_MODEL:-}
+      FYP_AI_TIMEOUT: ${FYP_AI_TIMEOUT:-60}
+      FYP_AI_MAX_PREVIOUS_PROJECT_MATCHES: ${FYP_AI_MAX_PREVIOUS_PROJECT_MATCHES:-5}
+      FYP_AI_INCLUDE_PREVIOUS_PROJECTS_LOOKBACK: ${FYP_AI_INCLUDE_PREVIOUS_PROJECTS_LOOKBACK:-4}
+      FYP_ENABLE_SUPERVISOR_PROPOSALS: ${FYP_ENABLE_SUPERVISOR_PROPOSALS:-1}
+      FYP_ENABLE_AI_PROPOSAL_REVIEW: ${FYP_ENABLE_AI_PROPOSAL_REVIEW:-1}
+      FYP_ENABLE_COORDINATOR_PROPOSAL_REVIEW: ${FYP_ENABLE_COORDINATOR_PROPOSAL_REVIEW:-1}
+      FYP_ENABLE_PANEL_REVIEW: ${FYP_ENABLE_PANEL_REVIEW:-0}
+      FYP_ENABLE_HOU_APPROVAL: ${FYP_ENABLE_HOU_APPROVAL:-1}
+      FYP_ENABLE_STUDENT_ASSIGNMENT: ${FYP_ENABLE_STUDENT_ASSIGNMENT:-1}
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - type: bind
+        source: .
+        target: /app
+
+  worker:
+    build: .
+    command: celery -A utascompanion worker -l INFO --concurrency=3
+    environment:
+      PYTHONPATH: /app
+      FYP_AI_REVIEW_PROVIDER: ${FYP_AI_REVIEW_PROVIDER:-mock}
+      FYP_AI_MODEL: ${FYP_AI_MODEL:-}
+      FYP_AI_TIMEOUT: ${FYP_AI_TIMEOUT:-60}
+      FYP_AI_MAX_PREVIOUS_PROJECT_MATCHES: ${FYP_AI_MAX_PREVIOUS_PROJECT_MATCHES:-5}
+      FYP_AI_INCLUDE_PREVIOUS_PROJECTS_LOOKBACK: ${FYP_AI_INCLUDE_PREVIOUS_PROJECTS_LOOKBACK:-4}
+    env_file:
+      - .env
+    depends_on:
+      - db
+      - redis
+    volumes:
+      - type: bind
+        source: .
+        target: /app
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-utas_companion}
+      POSTGRES_USER: ${DATABASE_USER:-utas_companion}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-utas_companion_demo}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

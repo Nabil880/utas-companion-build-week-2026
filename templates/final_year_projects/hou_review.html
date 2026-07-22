@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}HoU FYP package · UTAS Companion{% endblock %}
+{% block content %}
+  <style>
+    .fyp-hou-review__title-row{display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem 0.75rem;}
+    .fyp-hou-review__summary{
+      display:flex;flex-wrap:wrap;gap:0.35rem 1.25rem;align-items:baseline;
+      margin:0;font-size:0.9rem;
+    }
+    .fyp-hou-review__summary-item{margin:0;}
+    .fyp-hou-review__summary-label{color:var(--muted);font-weight:500;}
+    .fyp-detail-collapse summary{cursor:pointer;list-style:none;}
+    .fyp-detail-collapse summary::-webkit-details-marker{display:none;}
+    .fyp-detail-collapse .card__chevron{transition:transform .2s ease;}
+    .fyp-detail-collapse[open] .card__chevron{transform:rotate(180deg);}
+    .fyp-detail-collapse summary.card__head{margin-bottom:0;}
+    .fyp-detail-collapse__body{padding:0 var(--space-lg) var(--space-lg);}
+    .fyp-hou-proposal-card__meta{display:flex;flex-wrap:wrap;align-items:center;gap:0.35rem 0.5rem;}
+    .fyp-hou-proposal-card__actions{display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-top:0.75rem;}
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <div class="fyp-hou-review__title-row">
+        <h1 style="margin:0;">Head of Unit review</h1>
+        {% if package_summary.package_status %}
+        <span class="badge badge--{{ package_summary.package_status_key }}">{{ package_summary.package_status }}</span>
+        {% endif %}
+      </div>
+      <p class="muted">{{ package_summary.context_line }}</p>
+      {% if package_summary.cycle_display_name %}
+      <p class="muted">{{ package_summary.cycle_display_name }}</p>
+      {% endif %}
+      <p class="muted">
+        {% if cycle and dashboard_url %}
+        <a href="{% url 'final_year_projects:home' %}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+        · <a href="{{ dashboard_url }}">Specialization Dashboard</a>
+        {% if proposals_url %}· <a href="{{ proposals_url }}">Proposals</a>{% endif %}
+        {% else %}
+        <a href="{% url 'final_year_projects:detail' template.pk %}">Template detail</a>
+        · <a href="{% url 'final_year_projects:hou_queue' %}">Queue</a>
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Package summary</h2></div>
+      <dl class="fyp-hou-review__summary">
+        <div class="fyp-hou-review__summary-item">
+          <dt class="fyp-hou-review__summary-label" style="display:inline;">Submitted by:</dt>
+          <dd style="display:inline; margin:0;">{{ package_summary.submitted_by_name }}</dd>
+        </div>
+        <div class="fyp-hou-review__summary-item">
+          <dt class="fyp-hou-review__summary-label" style="display:inline;">Submitted at:</dt>
+          <dd style="display:inline; margin:0;">{% if package_summary.submitted_at %}{{ package_summary.submitted_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</dd>
+        </div>
+        <div class="fyp-hou-review__summary-item">
+          <dt class="fyp-hou-review__summary-label" style="display:inline;">Proposals included:</dt>
+          <dd style="display:inline; margin:0;">{{ package_summary.proposal_count }}</dd>
+        </div>
+        <div class="fyp-hou-review__summary-item">
+          <dt class="fyp-hou-review__summary-label" style="display:inline;">Levels included:</dt>
+          <dd style="display:inline; margin:0;">{{ package_summary.levels_display }}</dd>
+        </div>
+      </dl>
+      <p class="muted small" style="margin:0.75rem 0 0;">{{ package_summary.decision_counts_line }}</p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Proposals for HoU review</h2></div>
+      {% if proposal_cards %}
+      <ul class="list" style="margin:0;">
+        {% for card in proposal_cards %}
+        <li class="list__row" style="display:block; padding:0; border:none;">
+          <details class="fyp-detail-collapse" style="margin:0 0 var(--space-md); border:1px solid var(--border); border-radius:var(--radius);"{% if card.can_hou_return %} open{% endif %}>
+            <summary class="card__head card__head--expandable" style="padding:var(--space-md) var(--space-lg);">
+              <div style="flex:1; min-width:0;">
+                <div class="list__title">{{ card.title|truncatechars:100 }}</div>
+                <p class="muted small" style="margin:0.35rem 0 0;">
+                  Supervisor: {{ card.supervisor_name }} · Level: {{ card.level_label }}
+                </p>
+                <p class="fyp-hou-proposal-card__meta" style="margin:0.35rem 0 0;">
+                  {% if card.hou_status_badge_label %}
+                  <span class="badge badge--{{ card.hou_status_badge_key }}">{{ card.hou_status_badge_label }}</span>
+                  {% elif card.coordinator_badge_label %}
+                  <span class="badge badge--{{ card.status_badge }}">{{ card.coordinator_badge_label }}</span>
+                  {% endif %}
+                </p>
+              </div>
+              <span class="card__chevron" aria-hidden="true">▼</span>
+            </summary>
+            <div class="fyp-detail-collapse__body">
+              {% if card.returned_by_hou and card.hou_return_remarks_snippet %}
+              <p class="muted small" style="margin:0 0 0.75rem;"><strong>Return remarks:</strong> {{ card.hou_return_remarks_snippet }}</p>
+              {% endif %}
+              {% if card.slot_label %}
+              <p class="muted small" style="margin:0 0 0.75rem;">{{ card.slot_label }}</p>
+              {% endif %}
+              <div class="muted small" style="display:grid; gap:0.35rem;">
+                {% if card.lpc_decided_by_name %}
+                <div><strong>LPC decision by:</strong> {{ card.lpc_decided_by_name }}</div>
+                {% endif %}
+                {% if card.lpc_decided_at %}
+                <div><strong>LPC decision at:</strong> {{ card.lpc_decided_at|date:"d M Y, g:i A" }}</div>
+                {% endif %}
+                <div><strong>AI suggested action:</strong> {{ card.ai_suggested_action }}</div>
+                <div><strong>Similarity status:</strong> <span class="badge badge--{{ card.similarity_badge }}">{{ card.similarity_label }}</span></div>
+              </div>
+              {% if card.student_count %}
+              <p class="muted small" style="margin:0.75rem 0 0;">{{ card.student_count }} student{{ card.student_count|pluralize }} assigned</p>
+              {% endif %}
+              {% if card.detail_url %}
+              <div class="fyp-hou-proposal-card__actions" style="margin-top:0.75rem;">
+                <a class="btn btn--small" href="{{ card.detail_url }}">View proposal details</a>
+                {% if card.can_hou_return %}
+                <button
+                  type="button"
+                  class="btn btn--small js-hou-return-open"
+                  data-dialog="hou-return-dialog-{{ card.proposal_id }}"
+                >Return proposal</button>
+                {% endif %}
+              </div>
+              {% elif card.can_hou_return %}
+              <div class="fyp-hou-proposal-card__actions">
+                <button
+                  type="button"
+                  class="btn btn--small js-hou-return-open"
+                  data-dialog="hou-return-dialog-{{ card.proposal_id }}"
+                >Return proposal</button>
+              </div>
+              {% endif %}
+              {% if card.can_hou_return and card.return_modal %}
+              {% include "final_year_projects/partials/hou_proposal_return_modal.html" with modal=card.return_modal %}
+              {% endif %}
+            </div>
+          </details>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted">No proposals in this package.</p>
+      {% endif %}
+    </div>
+
+    {% if can_bulk_approve or can_bulk_return %}
+    <div class="card">
+      <div class="card__head"><h2>Package decision</h2></div>
+      {% if can_bulk_approve %}
+      <form method="post" class="form" style="margin-bottom: var(--space-md);">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="approve" />
+        <button type="submit" class="btn btn--primary">{{ bulk_approve_label }}</button>
+      </form>
+      {% endif %}
+      {% if can_bulk_return %}
+      <h3 class="h3" style="margin-top: var(--space-lg);">Return full package for correction</h3>
+      <p class="muted small" style="margin:0 0 var(--space-sm);">Remarks required</p>
+      <form method="post" class="form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="return" />
+        <div>
+          <label for="id_remarks">Remarks</label>
+          {{ return_form.remarks }}
+          {% if return_form.remarks.errors %}<div class="form__error">{{ return_form.remarks.errors }}</div>{% endif %}
+        </div>
+        <button type="submit" class="btn">Return package</button>
+      </form>
+      {% endif %}
+    </div>
+    {% elif review_complete %}
+    <div class="card">
+      <p class="muted">Package review is complete. No further Head of Unit action is required from this screen.</p>
+    </div>
+    {% else %}
+    <div class="card">
+      <p class="muted">You can view this summary, but no further action is required from this screen.</p>
+    </div>
+    {% endif %}
+  </div>
+  {% include "final_year_projects/partials/hou_proposal_return_modal_script.html" %}
+{% endblock %}

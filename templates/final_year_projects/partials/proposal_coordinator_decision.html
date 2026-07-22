@@ -1,0 +1,56 @@
+{% if coordinator_decision.show_card %}
+<div class="card" style="margin-bottom: var(--space-lg);">
+  <div class="card__head"><h2>Recorded Level Project Coordinator decision</h2></div>
+  <dl class="dl">
+    <dt>Decision</dt>
+    <dd>{{ coordinator_decision.decision_label }}</dd>
+    {% if coordinator_decision.review.remarks %}
+    <dt>Decision remarks</dt>
+    <dd>{{ coordinator_decision.review.remarks|linebreaksbr }}</dd>
+    {% endif %}
+    {% if coordinator_decision.review.approved_title %}
+    <dt>Updated title</dt>
+    <dd>{{ coordinator_decision.review.approved_title }}</dd>
+    {% endif %}
+    <dt>Decided by</dt>
+    <dd>{{ coordinator_decision.decided_by_name }}</dd>
+    <dt>Decided at</dt>
+    <dd>{{ coordinator_decision.review.decided_at|date:"d M Y, g:i A" }}</dd>
+  </dl>
+  {% if coordinator_decision.ai_used_label %}
+  <p class="muted small" style="margin:0;">{{ coordinator_decision.ai_used_label }}</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if coordinator_form_ctx.show_form %}
+<div class="card fyp-lpc-decision-card" style="margin-bottom: var(--space-lg);" id="coordinator-decision-form">
+  <div class="card__head"><h2>Your Level Project Coordinator decision</h2></div>
+  <p class="muted small" style="margin-bottom:0.75rem;">Record your official decision on this proposal.</p>
+  <form method="post" style="margin-top:0;">
+    {% csrf_token %}
+    <input type="hidden" name="form_kind" value="coordinator_decision">
+    <div class="form__group">
+      <label for="{{ coordinator_form.decision.id_for_label }}">{{ coordinator_form.decision.label }}</label>
+      {{ coordinator_form.decision }}
+      {% if coordinator_form.decision.errors %}<p class="form__error">{{ coordinator_form.decision.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="form__group">
+      <label for="{{ coordinator_form.remarks.id_for_label }}">{{ coordinator_form.remarks.label }}</label>
+      {{ coordinator_form.remarks }}
+      {% if coordinator_form.remarks.errors %}<p class="form__error">{{ coordinator_form.remarks.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="form__group" id="approved-title-field">
+      <label for="{{ coordinator_form.approved_title.id_for_label }}">{{ coordinator_form.approved_title.label }}</label>
+      {{ coordinator_form.approved_title }}
+      {% if coordinator_form.approved_title.errors %}<p class="form__error">{{ coordinator_form.approved_title.errors.0 }}</p>{% endif %}
+    </div>
+    <button type="submit" class="btn btn--primary">Record decision</button>
+  </form>
+</div>
+{% elif coordinator_form_ctx.can_decide and coordinator_form_ctx.ai_block_reason %}
+<div class="card" style="margin-bottom: var(--space-lg);">
+  <div class="card__head"><h2>Your Level Project Coordinator decision</h2></div>
+  <p class="muted small">{{ coordinator_form_ctx.ai_block_reason }}</p>
+</div>
+{% endif %}

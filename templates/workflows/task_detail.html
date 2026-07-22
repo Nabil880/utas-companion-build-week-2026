@@ -1,0 +1,644 @@
+{% extends "base.html" %}
+{% block title %}Task #{{ task.id }} · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <style>
+      .task-approval-grid{display:flex;flex-direction:column;gap:var(--space-lg);}
+      .task-approval-card{
+        background: rgba(15,26,48,.85);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: 0 12px 28px rgba(0,0,0,.22);
+      }
+      .task-approval-card--primary{border-color: rgba(57,89,168,.35);}
+      .task-approval-card--accent{border-color: rgba(246,137,33,.35);}
+      .task-approval-card--danger{border-color: rgba(224,96,96,.4);}
+      .task-ai-card{
+        position: relative;
+        overflow: hidden;
+      }
+      .task-ai-card::after{
+        content:"";
+        position:absolute;
+        inset:0;
+        border-radius: inherit;
+        pointer-events:none;
+        opacity:0;
+        background:
+          linear-gradient(90deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) top left / 200% 3px no-repeat,
+          linear-gradient(180deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) top right / 3px 200% no-repeat,
+          linear-gradient(270deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) bottom right / 200% 3px no-repeat,
+          linear-gradient(0deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) bottom left / 3px 200% no-repeat;
+      }
+      .task-ai-card.is-running::after{opacity:1;animation: task-ai-beam 1.45s linear infinite;}
+      @keyframes task-ai-beam{
+        0%{background-position:-200% 0,100% -200%,200% 100%,0 200%;}
+        100%{background-position:200% 0,100% 200%,-200% 100%,0 -200%;}
+      }
+      .task-approval-modal{
+        position:fixed;
+        inset:0;
+        z-index:80;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:1.25rem;
+        background: rgba(2, 6, 18, .72);
+        backdrop-filter: blur(6px);
+      }
+      .task-approval-modal__panel{
+        width:min(100%, 760px);
+        max-height:90vh;
+        overflow:auto;
+        background: rgba(15,26,48,.97);
+        border: 1px solid rgba(57,89,168,.35);
+        border-radius: 18px;
+        box-shadow: 0 24px 54px rgba(0,0,0,.35);
+        padding: clamp(1rem, 2vw, 1.4rem);
+      }
+    </style>
+    <div class="page__header">
+      <h1>{% if is_cdp_signoff and cdp_doc %}{{ cdp_doc.course_code }} — {{ cdp_doc.course_title }}{% else %}{{ task.title }}{% endif %}</h1>
+      <p class="muted">
+        {% if is_cdp_signoff and cdp_doc %}
+          Created {{ cdp_doc.created_at|date:"d M Y, g:i A" }} by {{ cdp_owner_name|default:cdp_doc.owner.username }}
+          {% if pc_assignee_is_deputy %}
+          · <span class="badge badge--doing">Deputy Program Coordinator assigned: {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}</span>
+          {% endif %}
+        {% else %}
+          {{ wf.get_workflow_type_display }} #{{ wf.id }}{% if wf.context.course_code %} · {{ wf.context.course_code }}{% endif %}{% if wf.context.semester %} · {{ wf.context.semester }}{% endif %}
+        {% endif %}
+      </p>
+    </div>
+
+    <div class="card" x-data="{ approveModalOpen: false, openApproveModal() { this.approveModalOpen = true; this.$nextTick(() => window.dispatchEvent(new CustomEvent('task-signature-opened'))); } }">
+      {% if not is_cdp_signoff %}
+      <div class="card__head">
+        <h2>Action</h2>
+        <span class="badge badge--{{ task.status|lower }}">{{ task.status }}</span>
+      </div>
+      {% endif %}
+
+      {% if task.status == "REJECTED" and rejection_reasons %}
+        <p class="muted">This task was rejected by the Program Coordinator.</p>
+        <div class="form" style="margin: var(--space) 0;">
+          <p class="muted small">Rejection reasons</p>
+          <div style="white-space: pre-wrap; padding: var(--space); background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border);">{{ rejection_reasons }}</div>
+        </div>
+        <a class="btn btn--ghost" href="{% url 'workflow_detail' wf.id %}">Back</a>
+      {% elif is_cdp_signoff and task.assigned_to_id == user.id and task.status != "DONE" %}
+        <div class="task-approval-grid">
+        {% if cdp_doc_id %}
+        <div class="task-approval-card task-approval-card--primary" style="padding: var(--space-lg);">
+          <div class="card__head" style="margin-bottom: 0.75rem;"><h2>CDP Preview</h2></div>
+          <p class="muted">Open the full CDP in the same sectioned layout, read-only, before taking action on this request.</p>
+          <div style="margin-top: var(--space);">
+            <a class="btn btn--ghost" href="{% url 'cdp_preview' cdp_doc_id %}">Open read-only CDP</a>
+          </div>
+        </div>
+        {% endif %}
+        {% if signature_artifact and signature_artifact.file %}
+        <div class="task-approval-card task-approval-card--primary" style="padding: var(--space-lg);">
+          <p class="muted small">Your signature</p>
+          <div style="display:flex;align-items:center;gap:var(--space);flex-wrap:wrap;">
+            <img src="{{ signature_artifact.file.url }}" alt="Your signature" style="max-height:80px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;">
+            <span class="muted small">{{ signature_artifact.original_name|default:signature_artifact.file.name }} · {{ signature_artifact.created_at|date:"M j, Y H:i" }}</span>
+            <a href="{{ signature_artifact.file.url }}" class="btn btn--ghost" target="_blank" rel="noopener">Download</a>
+          </div>
+        </div>
+        {% endif %}
+        {% if can_delegate_cdp_pc %}
+        <div class="task-approval-card task-approval-card--accent" style="padding: var(--space-lg);">
+          <div class="card__head" style="margin-bottom: 0.75rem;"><h2>Delegate Program Coordinator approval</h2></div>
+          <p class="muted">Delegate this Program Coordinator approval to a Deputy Program Coordinator.</p>
+          {% if deputy_pc_users %}
+          <form method="post" class="form" style="margin-top: var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="assign_deputy_pc" />
+            <label for="id-deputy-pc-user">Deputy Program Coordinator</label>
+            <select class="form__select" id="id-deputy-pc-user" name="deputy_pc_user" required>
+              <option value="">— Select —</option>
+              {% for u in deputy_pc_users %}
+              <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn--secondary" style="margin-top: var(--space);">Assign Deputy PC</button>
+          </form>
+          {% else %}
+          <p class="muted">No Deputy Program Coordinators are available in this branch.</p>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if is_cdp_approval_task %}
+        {% if creator_ai_review_prep_pending %}
+        <p class="muted small" style="margin-bottom: var(--space);">AI Review is being prepared for this CDP. Please try again shortly.</p>
+        {% elif creator_ai_review_prep_failed %}
+        <p class="muted small" style="margin-bottom: var(--space);">AI Review could not be prepared automatically. You can still run AI Review based on the current CDP.</p>
+        {% endif %}
+        <div class="task-approval-card task-approval-card--accent task-ai-card" id="task-ai-review-card" x-data="cdpApprovalAi()" :class="loading && 'is-running'" style="padding: var(--space-lg);">
+          <div class="card__head" style="margin-bottom: 0.75rem;"><h2>AI Review</h2></div>
+          <p class="muted">Optional approval assistance before you sign this CDP.</p>
+          <button type="button" class="btn btn--secondary" @click="runApprovalAi()" :disabled="loading">
+            <span x-show="!loading">Run AI review for approval</span>
+            <span x-show="loading">Running AI review…</span>
+          </button>
+          <p class="small muted" x-show="loading && progressMessage" style="margin-top:0.35rem;" x-text="progressMessage"></p>
+          <p class="small muted" x-show="loading && staleWarning" style="margin-top:0.35rem;" x-text="staleWarning"></p>
+          <p class="small muted" x-show="longWaitMessage" style="margin-top:0.35rem;" x-text="longWaitMessage"></p>
+          <div x-show="structuredDisplay || summary || full" style="margin-top: var(--space); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); background: var(--surface-2);">
+            {% include "cdp_builder/partials/ai_review_approver_structured.html" %}
+            <template x-if="!structuredDisplay && (summary || full)">
+              <div>
+                <p class="small muted" x-show="summary" x-text="summary"></p>
+                <button type="button" class="btn btn--ghost btn--small" x-show="full" style="margin-top:0.25rem;" @click="expanded = !expanded">
+                  <span x-show="!expanded">Show full review</span>
+                  <span x-show="expanded">Hide full review</span>
+                </button>
+                <pre x-show="expanded && full" style="white-space:pre-wrap; margin-top:var(--space); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New';" x-text="full"></pre>
+              </div>
+            </template>
+            <template x-if="structuredDisplay && legacyFull">
+              <div style="margin-top: var(--space);">
+                <button type="button" class="btn btn--ghost btn--small" @click="showLegacyReview = !showLegacyReview">
+                  <span x-show="!showLegacyReview">Show full text review</span>
+                  <span x-show="showLegacyReview">Hide full text review</span>
+                </button>
+                <pre x-show="showLegacyReview" style="white-space:pre-wrap; margin-top:0.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New';" x-text="legacyFull"></pre>
+              </div>
+            </template>
+          </div>
+          <p class="small muted" x-show="!structuredDisplay && suggested" style="margin-top:0.75rem;">
+            <span>Suggested rejection reasons</span>
+            <button type="button" class="btn btn--ghost btn--small" @click="copyToRejection()">Copy to rejection box</button>
+          </p>
+          <pre class="small muted" x-show="!structuredDisplay && suggested" style="white-space:pre-wrap; margin-top:0.35rem;" x-text="suggested"></pre>
+          <p class="small" x-show="error" style="color:#f87171; margin-top:0.75rem;" x-text="error"></p>
+        </div>
+        <div class="task-approval-card task-approval-card--primary" style="padding: var(--space-lg);">
+          <div class="card__head" style="margin-bottom: 0.75rem;"><h2>Approve</h2></div>
+          <p class="muted">Review the CDP, then capture your signature in the approval popup.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:var(--space);margin-top:var(--space);">
+            <button type="button" class="btn btn--primary" @click="openApproveModal()">Approve &amp; sign</button>
+            <a class="btn btn--ghost" href="{% url 'workflow_detail' wf.id %}">Back</a>
+          </div>
+        </div>
+        {% endif %}
+        {% if not is_cdp_approval_task %}
+        <div class="task-approval-card task-approval-card--primary" style="padding: var(--space-lg);">
+          <div class="card__head" style="margin-bottom: 0.75rem;"><h2>Sign</h2></div>
+          <p class="muted">Review the CDP, then capture your signature in the popup to complete this prepared-by sign-off.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:var(--space);margin-top:var(--space);">
+            <button type="button" class="btn btn--primary" @click="openApproveModal()">Sign CDP</button>
+            <a class="btn btn--ghost" href="{% url 'workflow_detail' wf.id %}">Back</a>
+          </div>
+        </div>
+        {% endif %}
+        {% if is_cdp_approval_task %}
+        <div class="task-approval-card task-approval-card--danger" style="padding: var(--space-lg);">
+          <div class="card__head" style="margin-bottom: 0.75rem;"><h2>Reject</h2></div>
+          <p class="muted small">If you reject this CDP, provide reasons so the author can make adjustments.</p>
+          <form method="post" style="margin-top: var(--space);">
+            {% csrf_token %}
+            <input type="hidden" name="reject" value="1">
+            <label for="rejection_reasons">Rejection reasons (required)</label>
+            <textarea name="rejection_reasons" id="rejection_reasons" rows="4" class="form__textarea" placeholder="Explain what needs to be changed..."></textarea>
+            <div style="margin-top: var(--space);">
+              <button type="submit" class="btn btn--ghost" style="color: #c05050;">Submit rejection</button>
+            </div>
+          </form>
+        </div>
+        {% endif %}
+        </div>
+        <div class="task-approval-modal" x-show="approveModalOpen" x-cloak @keydown.escape.window="approveModalOpen = false" style="display:none;">
+          <div class="task-approval-modal__panel" @click.outside="approveModalOpen = false">
+            <div class="card__head">
+              <h2>{% if is_cdp_approval_task %}Approve &amp; sign{% else %}Sign CDP{% endif %}</h2>
+              <button type="button" class="btn btn--ghost" @click="approveModalOpen = false">Close</button>
+            </div>
+            <form method="post" enctype="multipart/form-data" id="cdp-signature-form">
+              {% csrf_token %}
+              <div class="form" x-data="cdpSignature()">
+                <div class="signature-canvas-wrap" style="margin-bottom: var(--space); max-width: 100%;">
+                  <label>Draw signature (optional)</label>
+                  <div style="width:100%; min-height:300px; border:1px solid var(--border); border-radius:var(--radius); background:#fff; overflow:hidden;">
+                    <canvas id="signature-canvas" style="display:block; width:100%; height:300px; cursor:crosshair; touch-action:none;"></canvas>
+                  </div>
+                  <button type="button" class="btn btn--ghost" @click="clearCanvas()">Clear</button>
+                </div>
+                <input type="hidden" name="signature_data" id="signature-data" :value="dataUrl">
+                <p class="muted">— or upload an image file —</p>
+                <input type="file" name="signature_file" accept="image/*" />
+                <div style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap:var(--space);">
+                  <button class="btn btn--primary" type="submit">{% if is_cdp_approval_task %}Approve &amp; sign{% else %}Submit signature{% endif %}</button>
+                  <button type="button" class="btn btn--ghost" @click="approveModalOpen = false">Cancel</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      {% elif not is_cdp_signoff %}
+        <p class="muted">This is a placeholder task page. We'll replace this with step-specific UI (upload/verify CDP, outcomes editor, export).</p>
+        <form method="post">
+          {% csrf_token %}
+          <button class="btn btn--primary" type="submit">Mark Done (demo)</button>
+          <a class="btn btn--ghost" href="{% url 'workflow_detail' wf.id %}">Back</a>
+        </form>
+      {% else %}
+        <p class="muted">This task is assigned to someone else or already completed.</p>
+        {% if task.status == "REJECTED" and rejection_reasons %}
+        <div class="form" style="margin: var(--space) 0;">
+          <p class="muted small">Rejection reasons</p>
+          <div style="white-space: pre-wrap; padding: var(--space); background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border);">{{ rejection_reasons }}</div>
+        </div>
+        {% endif %}
+        {% if is_cdp_signoff and signature_artifact and signature_artifact.file %}
+        <div class="form" style="margin-top: var(--space);">
+          <p class="muted small">Your signature</p>
+          <div style="display:flex;align-items:center;gap:var(--space);flex-wrap:wrap;">
+            <img src="{{ signature_artifact.file.url }}" alt="Your signature" style="max-height:80px;border:1px solid var(--border);border-radius:var(--radius);background:#fff;">
+            <span class="muted small">{{ signature_artifact.original_name|default:signature_artifact.file.name }} · {{ signature_artifact.created_at|date:"M j, Y H:i" }}</span>
+            <a href="{{ signature_artifact.file.url }}" class="btn btn--ghost" target="_blank" rel="noopener">Download</a>
+          </div>
+        </div>
+        {% endif %}
+        <a class="btn btn--ghost" href="{% url 'workflow_detail' wf.id %}">Back</a>
+      {% endif %}
+    </div>
+
+    {% if is_cdp_signoff and task.assigned_to_id == user.id %}
+{% if approval_ai_job_bootstrap and is_cdp_approval_task %}
+{{ approval_ai_job_bootstrap|json_script:"approval-ai-review-job-bootstrap" }}
+{% endif %}
+<script>
+const CDP_APPROVAL_AI_URL = "{% if cdp_doc_id and is_cdp_approval_task %}{% url 'cdp_ai_approval_review' cdp_doc_id %}?workflow_task_id={{ task.id }}{% endif %}";
+const CDP_APPROVAL_AI_LONG_WAIT_MESSAGE =
+  "Approval AI review is taking longer than expected. The background worker may still be processing it. Please refresh this page later or contact the system administrator.";
+const CDP_APPROVAL_AI_STALE_HINT =
+  "This approval AI review has been waiting longer than expected. If the status does not change, the background worker may not be running—ask your administrator to check the Celery worker and Redis, then refresh this page.";
+      (function () {
+        const aiCard = document.getElementById('task-ai-review-card');
+        if (!aiCard || !('IntersectionObserver' in window)) return;
+        const observer = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            if (aiCard.dataset.swept === '1') return;
+            aiCard.dataset.swept = '1';
+            aiCard.classList.add('is-running');
+            window.setTimeout(() => {
+              aiCard.classList.remove('is-running');
+            }, 1450);
+            observer.disconnect();
+          });
+        }, { threshold: 0.35 });
+        observer.observe(aiCard);
+      })();
+      document.addEventListener('alpine:init', function() {
+        Alpine.data('cdpSignature', function() {
+          return {
+            dataUrl: '',
+            canvas: null,
+            ctx: null,
+            drawing: false,
+            lastX: 0,
+            lastY: 0,
+            listenersBound: false,
+            resizeCanvas() {
+              if (!this.canvas) return;
+              const wrap = this.canvas.closest('.signature-canvas-wrap');
+              const cssW = wrap && wrap.clientWidth > 0 ? wrap.clientWidth : 700;
+              const cssH = 300;
+              const dpr = Math.max(window.devicePixelRatio || 1, 1);
+              this.canvas.width = Math.floor(cssW * dpr);
+              this.canvas.height = Math.floor(cssH * dpr);
+              this.canvas.style.width = cssW + 'px';
+              this.canvas.style.height = cssH + 'px';
+              this.ctx = this.canvas.getContext('2d');
+              if (!this.ctx) return;
+              this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              this.ctx.strokeStyle = '#000';
+              this.ctx.lineWidth = 2.25;
+              this.ctx.lineCap = 'round';
+              this.ctx.lineJoin = 'round';
+            },
+            init() {
+              this.$nextTick(() => {
+                this.canvas = document.getElementById('signature-canvas');
+                if (!this.canvas) return;
+                this.resizeCanvas();
+                if (this.listenersBound) return;
+                const self = this;
+                const getPos = (e) => {
+                  const rect = self.canvas.getBoundingClientRect();
+                  const ev = e.touches && e.touches[0] ? e.touches[0] : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e);
+                  return {
+                    x: ev.clientX - rect.left,
+                    y: ev.clientY - rect.top,
+                  };
+                };
+                const start = (e) => {
+                  e.preventDefault();
+                  if (!self.ctx) return;
+                  self.drawing = true;
+                  const p = getPos(e);
+                  self.lastX = p.x;
+                  self.lastY = p.y;
+                  self.ctx.beginPath();
+                  self.ctx.moveTo(p.x, p.y);
+                };
+                const move = (e) => {
+                  e.preventDefault();
+                  if (!self.drawing || !self.ctx) return;
+                  const p = getPos(e);
+                  const midX = (self.lastX + p.x) / 2;
+                  const midY = (self.lastY + p.y) / 2;
+                  self.ctx.quadraticCurveTo(self.lastX, self.lastY, midX, midY);
+                  self.ctx.stroke();
+                  self.ctx.beginPath();
+                  self.ctx.moveTo(midX, midY);
+                  self.lastX = p.x;
+                  self.lastY = p.y;
+                };
+                const end = (e) => {
+                  e.preventDefault();
+                  if (self.drawing && self.canvas) {
+                    self.dataUrl = self.canvas.toDataURL('image/png');
+                  }
+                  self.drawing = false;
+                };
+                if (window.PointerEvent) {
+                  this.canvas.addEventListener('pointerdown', start);
+                  this.canvas.addEventListener('pointermove', move);
+                  this.canvas.addEventListener('pointerup', end);
+                  this.canvas.addEventListener('pointercancel', end);
+                  this.canvas.addEventListener('pointerleave', end);
+                } else {
+                  this.canvas.addEventListener('mousedown', start);
+                  this.canvas.addEventListener('mousemove', move);
+                  this.canvas.addEventListener('mouseup', end);
+                  this.canvas.addEventListener('mouseleave', end);
+                  this.canvas.addEventListener('touchstart', start, { passive: false });
+                  this.canvas.addEventListener('touchmove', move, { passive: false });
+                  this.canvas.addEventListener('touchend', end, { passive: false });
+                }
+                window.addEventListener('task-signature-opened', () => {
+                  self.$nextTick(() => self.resizeCanvas());
+                });
+                window.addEventListener('resize', () => {
+                  if (!self.canvas) return;
+                  const existing = self.dataUrl;
+                  self.resizeCanvas();
+                  if (existing && self.ctx) {
+                    const img = new Image();
+                    img.onload = () => {
+                      self.ctx.drawImage(img, 0, 0, self.canvas.clientWidth, self.canvas.clientHeight);
+                    };
+                    img.src = existing;
+                  }
+                });
+                this.listenersBound = true;
+              });
+            },
+            clearCanvas() {
+              if (!this.ctx || !this.canvas) return;
+              this.ctx.save();
+              this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+              this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+              this.ctx.restore();
+              this.dataUrl = '';
+            }
+          };
+        });
+        Alpine.data('cdpApprovalAi', function() {
+          return {
+            loading: false,
+            summary: '',
+            full: '',
+            suggested: '',
+            structuredDisplay: null,
+            legacyFull: '',
+            showLegacyReview: false,
+            copyRemarksMessage: '',
+            error: '',
+            progressMessage: '',
+            staleWarning: '',
+            longWaitMessage: '',
+            expanded: false,
+            _pollTimer: null,
+            _pollTicks: 0,
+            _pollMaxTicks: 120,
+            _formatFailure(data) {
+              let msg = (data && data.user_message) ? data.user_message : 'AI review failed.';
+              const cid = data && data.correlation_id;
+              if (cid) {
+                msg += ' Reference ID: ' + cid;
+              }
+              return msg;
+            },
+            init() {
+              const bootEl = document.getElementById('approval-ai-review-job-bootstrap');
+              if (!bootEl) return;
+              try {
+                const b = JSON.parse(bootEl.textContent || 'null');
+                if (b && b.job_id && b.status_url) {
+                  if (b.status === 'QUEUED' || b.status === 'RUNNING') {
+                    this.pollApprovalAiUntilDone(b.status_url);
+                  } else if (b.status === 'COMPLETED') {
+                    this.applyApprovalResult(b);
+                  } else if (b.status === 'FAILED') {
+                    this.error = this._formatFailure(b);
+                  }
+                }
+              } catch (e) {}
+            },
+            stopPoll() {
+              if (this._pollTimer) {
+                clearInterval(this._pollTimer);
+                this._pollTimer = null;
+              }
+            },
+            applyApprovalResult(data) {
+              const payload = data || {};
+              if (payload.structured_display) {
+                this.structuredDisplay = payload.structured_display;
+                this.legacyFull = (payload.full_review || '').trim();
+                this.summary = '';
+                this.full = '';
+                this.suggested = (payload.suggested_rejection_reasons || '').trim();
+                this.showLegacyReview = false;
+                this.expanded = false;
+                return;
+              }
+              this.structuredDisplay = null;
+              this.legacyFull = '';
+              this.showLegacyReview = false;
+              this.summary = (payload.quick_verdict || '').trim();
+              this.full = (payload.full_review || '').trim();
+              this.suggested = (payload.suggested_rejection_reasons || '').trim();
+              this.expanded = false;
+            },
+            copyReturnRemarks() {
+              const text = this.structuredDisplay && this.structuredDisplay.suggested_return_remarks;
+              if (!text) return;
+              if (!navigator.clipboard || !navigator.clipboard.writeText) {
+                this.copyRemarksMessage = 'Copy is not available in this browser.';
+                return;
+              }
+              navigator.clipboard.writeText(text).then(() => {
+                this.copyRemarksMessage = 'Copied to clipboard.';
+                setTimeout(() => { this.copyRemarksMessage = ''; }, 2500);
+              }).catch(() => {
+                this.copyRemarksMessage = 'Could not copy. Select the text manually.';
+              });
+            },
+            async pollApprovalAiUntilDone(statusUrl) {
+              this.error = '';
+              this.longWaitMessage = '';
+              this.expanded = false;
+              this.loading = true;
+              this.stopPoll();
+              this._pollTicks = 0;
+              const tick = async () => {
+                this._pollTicks += 1;
+                if (this._pollTicks > this._pollMaxTicks) {
+                  this.stopPoll();
+                  this.loading = false;
+                  this.progressMessage = '';
+                  this.staleWarning = '';
+                  this.longWaitMessage = CDP_APPROVAL_AI_LONG_WAIT_MESSAGE;
+                  return true;
+                }
+                try {
+                  const r = await fetch(statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                  if (!r.ok) return false;
+                  const data = await r.json();
+                  if (data.status === 'QUEUED' || data.status === 'RUNNING') {
+                    this.progressMessage = data.user_message || '';
+                    this.staleWarning = data.is_stale ? CDP_APPROVAL_AI_STALE_HINT : '';
+                  }
+                  if (data.status === 'COMPLETED') {
+                    this.stopPoll();
+                    this.loading = false;
+                    this.progressMessage = '';
+                    this.staleWarning = '';
+                    this.applyApprovalResult(data);
+                    return true;
+                  }
+                  if (data.status === 'FAILED') {
+                    this.stopPoll();
+                    this.loading = false;
+                    this.progressMessage = '';
+                    this.staleWarning = '';
+                    this.error = this._formatFailure(data);
+                    return true;
+                  }
+                } catch (e) {}
+                return false;
+              };
+              const done = await tick();
+              if (done) return;
+              this._pollTimer = setInterval(async () => {
+                const finished = await tick();
+                if (finished) this.stopPoll();
+              }, 3000);
+            },
+            async runApprovalAi() {
+              this.error = '';
+              this.longWaitMessage = '';
+              this.staleWarning = '';
+              this.progressMessage = '';
+              this.loading = true;
+              this.expanded = false;
+              this.showLegacyReview = false;
+              this.structuredDisplay = null;
+              this.legacyFull = '';
+              this.summary = '';
+              this.full = '';
+              this.suggested = '';
+              this.copyRemarksMessage = '';
+              if (!CDP_APPROVAL_AI_URL) {
+                this.error = 'AI review is not available for this CDP.';
+                this.loading = false;
+                return;
+              }
+              try {
+                const resp = await fetch(CDP_APPROVAL_AI_URL, {
+                  method: 'GET',
+                  headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                let data = {};
+                try {
+                  data = await resp.json();
+                } catch (je) {
+                  this.error = 'AI review request could not be completed. Please try again.';
+                  this.loading = false;
+                  return;
+                }
+                if (resp.status === 403 || (data.error && !data.job_id)) {
+                  this.error = data.error || 'AI review failed. Please try again.';
+                  this.loading = false;
+                  return;
+                }
+                if (resp.status === 200 && data.creator_prep_pending) {
+                  this.progressMessage = data.message || 'AI Review is being prepared for this CDP. Please try again shortly.';
+                  this.loading = false;
+                  return;
+                }
+                if (resp.status === 503) {
+                  this.error = data.error || 'AI review could not be started. Please try again.';
+                  this.loading = false;
+                  return;
+                }
+                if (resp.status === 202 && data.status_url) {
+                  if (data.info_message) {
+                    this.progressMessage = data.info_message;
+                  }
+                  await this.pollApprovalAiUntilDone(data.status_url);
+                  return;
+                }
+                this.error = 'Unexpected response from server.';
+                this.loading = false;
+              } catch (e) {
+                this.error = 'AI review request could not be completed. Please try again.';
+                this.loading = false;
+              }
+            },
+            copyToRejection() {
+              const textarea = document.getElementById('rejection_reasons');
+              if (!textarea || !this.suggested) return;
+              textarea.value = this.suggested;
+              textarea.focus();
+            },
+          };
+        });
+      });
+    </script>
+    {% endif %}
+
+    {% if not is_cdp_signoff %}
+    <div class="card" id="uploads-section">
+      <div class="card__head">
+        <h2>Uploads</h2>
+      </div>
+      <form
+        method="post"
+        action="{% url 'task_detail' task.id %}"
+        enctype="multipart/form-data"
+        hx-post="{% url 'task_detail' task.id %}"
+        hx-encoding="multipart/form-data"
+        hx-target="#artifact-list"
+        hx-swap="innerHTML"
+        class="form"
+      >
+        {% csrf_token %}
+        <label for="{{ upload_form.file.id_for_label }}">{{ upload_form.file.label }}</label>
+        {{ upload_form.file }}
+        {{ upload_form.file.errors }}
+        <button class="btn btn--primary" type="submit">Upload</button>
+      </form>
+      <div class="list" id="artifact-list">
+        {% include "workflows/partials/artifact_list.html" with artifacts=artifacts %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

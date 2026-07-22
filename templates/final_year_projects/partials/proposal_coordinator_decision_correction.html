@@ -1,0 +1,36 @@
+{% if coordinator_correction_ctx.show_form %}
+<div class="card" style="margin-bottom: var(--space-lg);" id="coordinator-decision-correction-form">
+  <div class="card__head"><h2>Correct Level Project Coordinator decision</h2></div>
+  <p class="muted small">Use this only if the recorded decision was entered in error. The correction will be audited.</p>
+  <form method="post" style="margin-top:0.75rem;">
+    {% csrf_token %}
+    <input type="hidden" name="form_kind" value="coordinator_decision_correction">
+    <div class="form__group">
+      <label for="{{ coordinator_correction_form.new_decision.id_for_label }}">{{ coordinator_correction_form.new_decision.label }}</label>
+      {{ coordinator_correction_form.new_decision }}
+      {% if coordinator_correction_form.new_decision.errors %}<p class="form__error">{{ coordinator_correction_form.new_decision.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="form__group">
+      <label for="{{ coordinator_correction_form.correction_reason.id_for_label }}">{{ coordinator_correction_form.correction_reason.label }}</label>
+      {{ coordinator_correction_form.correction_reason }}
+      {% if coordinator_correction_form.correction_reason.errors %}<p class="form__error">{{ coordinator_correction_form.correction_reason.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="form__group">
+      <label for="{{ coordinator_correction_form.remarks.id_for_label }}">{{ coordinator_correction_form.remarks.label }}</label>
+      {{ coordinator_correction_form.remarks }}
+      {% if coordinator_correction_form.remarks.errors %}<p class="form__error">{{ coordinator_correction_form.remarks.errors.0 }}</p>{% endif %}
+    </div>
+    <div class="form__group">
+      <label for="{{ coordinator_correction_form.approved_title.id_for_label }}">{{ coordinator_correction_form.approved_title.label }}</label>
+      {{ coordinator_correction_form.approved_title }}
+      {% if coordinator_correction_form.approved_title.errors %}<p class="form__error">{{ coordinator_correction_form.approved_title.errors.0 }}</p>{% endif %}
+    </div>
+    <button type="submit" class="btn btn--primary">Correct decision</button>
+  </form>
+</div>
+{% elif coordinator_correction_ctx.show_blocked %}
+<div class="card" style="margin-bottom: var(--space-lg);">
+  <div class="card__head"><h2>Correct Level Project Coordinator decision</h2></div>
+  <p class="muted small">{{ coordinator_correction_ctx.block_message }}</p>
+</div>
+{% endif %}

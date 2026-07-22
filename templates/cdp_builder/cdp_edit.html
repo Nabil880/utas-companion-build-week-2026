@@ -1,0 +1,1392 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Edit {{ doc.course_code }} · UTAS Companion{% endblock %}
+{% block content %}
+{{ cdp_edit_initial_data|json_script:"doc-data" }}
+{{ courses|json_script:"courses-data" }}
+{{ staff_profiles|json_script:"staff-profiles-data" }}
+{{ doc.course_code|json_script:"initial-course-code" }}
+{{ signoffs_for_prepared|json_script:"signoffs-for-prepared-data" }}
+{{ creator_signoff|json_script:"creator-signoff-data" }}
+{{ catalog_fields_locked|json_script:"cdp-catalog-fields-locked-json" }}
+{{ cdp_requires_practical_lab|json_script:"cdp-practical-lab-required" }}
+{% if owner_ai_review_job_bootstrap %}
+{{ owner_ai_review_job_bootstrap|json_script:"owner-ai-review-job-bootstrap" }}
+{% endif %}
+
+<div class="page" x-data="cdpEditForm()">
+  <style>
+    .cdp-edit-form-shell{
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      padding: 0;
+    }
+    .cdp-edit-sections{
+      display:flex;
+      flex-direction:column;
+      gap: var(--space-lg);
+    }
+    .cdp-edit-section-card{
+      position: relative;
+      overflow: hidden;
+      background: rgba(15,26,48,.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 12px 28px rgba(0,0,0,.22);
+      padding: clamp(1rem, 1.6vw, 1.4rem);
+      backdrop-filter: blur(10px);
+    }
+    .cdp-edit-section-card--core{border-color: rgba(57,89,168,.35);}
+    .cdp-edit-section-card--planning{border-color: rgba(224,96,96,.45);}
+    .cdp-edit-section-card--red{border-color: rgba(224,96,96,.45);}
+    .cdp-edit-section-card--signoff{border-color: rgba(246,137,33,.35);}
+    .cdp-edit-section-card .card__head{
+      margin: 0;
+      padding-bottom: .85rem;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .cdp-edit-section-card .card__head h2{
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: .01em;
+    }
+    .cdp-edit-section-card__toggle{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: var(--space);
+      cursor:pointer;
+      user-select:none;
+    }
+    .cdp-edit-section-card__toggle:focus-visible{
+      outline: 1px solid var(--border);
+      outline-offset: 3px;
+      border-radius: 10px;
+    }
+    .cdp-edit-section-card__chevron{
+      color: var(--muted);
+      font-size: .8rem;
+      transition: transform .18s ease;
+      flex: 0 0 auto;
+    }
+    .cdp-edit-section-card.is-collapsed .cdp-edit-section-card__chevron{
+      transform: rotate(-90deg);
+    }
+    .cdp-edit-section-card__content{
+      padding-top: var(--space);
+    }
+    .cdp-edit-section-card.is-collapsed .cdp-edit-section-card__content{
+      display:none;
+    }
+    .cdp-edit-section-card .form{
+      gap: var(--space);
+    }
+    .cdp-edit-section-card .cdp-section-helper{
+      margin-top: -.15rem;
+    }
+    .cdp-edit-section-card .weekly-row,
+    .cdp-edit-section-card .cdp-assessment-plan__row,
+    .cdp-edit-section-card .prepared-by-row__inputs,
+    .cdp-edit-section-card .cdp-numbered-row{
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 12px;
+      padding: .9rem;
+    }
+    .cdp-edit-section-card .cdp-numbered-row{
+      margin-bottom: .75rem;
+      align-items: stretch;
+    }
+    .cdp-edit-section-card .graduate-attributes-table{
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .cdp-edit-section-card--ai::after{
+      content:"";
+      position:absolute;
+      inset:0;
+      border-radius: inherit;
+      pointer-events:none;
+      opacity:0;
+      background:
+        linear-gradient(90deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) top left / 200% 3px no-repeat,
+        linear-gradient(180deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) top right / 3px 200% no-repeat,
+        linear-gradient(270deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) bottom right / 200% 3px no-repeat,
+        linear-gradient(0deg, transparent 0%, rgba(255,255,255,.95) 50%, transparent 100%) bottom left / 3px 200% no-repeat;
+    }
+    .cdp-edit-section-card--ai.is-running::after{
+      opacity:1;
+      animation: cdp-ai-beam 1.45s linear infinite;
+    }
+    .cdp-edit-section-card--ai.is-sweeping-once::after{
+      opacity:1;
+      animation: cdp-ai-beam 1.45s linear 1;
+    }
+    .cdp-ai-review-panel{
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+    @keyframes cdp-ai-beam{
+      0%{
+        background-position:-200% 0,100% -200%,200% 100%,0 200%;
+      }
+      100%{
+        background-position:200% 0,100% 200%,-200% 100%,0 -200%;
+      }
+    }
+    @media (max-width: 900px){
+      .cdp-edit-section-card .card__head h2{
+        white-space: normal;
+        overflow: visible;
+      }
+    }
+    .cdp-signature-modal{
+      position:fixed;
+      inset:0;
+      z-index:80;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:1.25rem;
+      background: rgba(2, 6, 18, .72);
+      backdrop-filter: blur(6px);
+    }
+    .cdp-signature-modal__panel{
+      width:min(100%, 760px);
+      max-height:90vh;
+      overflow:auto;
+      background: rgba(15,26,48,.97);
+      border: 1px solid rgba(57,89,168,.35);
+      border-radius: 18px;
+      box-shadow: 0 24px 54px rgba(0,0,0,.35);
+      padding: clamp(1rem, 2vw, 1.4rem);
+    }
+    .cdp-signature-modal .signature-canvas-frame{
+      width:100%;
+      min-height:280px;
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      background:#fff;
+      overflow:hidden;
+    }
+    .cdp-form-actions{
+      margin-top: var(--space-lg);
+      padding-top: var(--space);
+      border-top: 1px solid var(--border);
+      display:flex;
+      flex-wrap:wrap;
+      gap: var(--space);
+      align-items:center;
+    }
+  </style>
+  <div class="page__header">
+    <h1>{{ doc.course_code }} — {{ doc.course_title }}</h1>
+    <p class="muted">{{ doc.data.semester_term|default:doc.semester }} · {{ doc.academic_year }}{% if doc.branch %} · {{ doc.get_branch_display }}{% endif %} · Revision {{ doc.revision }} · <span class="badge badge--{{ doc.status|lower }}">{{ doc.get_status_display }}</span></p>
+  </div>
+
+  {% if doc.status == "REJECTED" and latest_rejection_reasons %}
+  <div class="card" style="margin-bottom: var(--space); border-color: #e0a0a0;">
+    <div class="card__head"><h2>Rejection feedback</h2></div>
+    <p class="muted">The Program Coordinator rejected this CDP. Please review the reasons below, make adjustments, and submit for approval again.</p>
+    <div style="white-space: pre-wrap; padding: var(--space); background: var(--bg); border-radius: var(--radius);">{{ latest_rejection_reasons }}</div>
+  </div>
+  {% endif %}
+  {% if doc.status in "DRAFT,PREPARER_SIGNED,IN_SIGNOFF,REJECTED" %}
+  <form method="post" id="cdp-form" class="card cdp-edit-form-shell" enctype="multipart/form-data" @submit.prevent="submitForm()">
+    {% csrf_token %}
+
+    <input type="hidden" name="sign_cdp_after_save" id="sign_cdp_after_save" value="">
+    <input type="hidden" id="cdp-main-signature-data" value="">
+    <input type="hidden" name="faculty_json" id="faculty_json">
+    <input type="hidden" name="weekly_theory_json" id="weekly_theory_json">
+    <input type="hidden" name="weekly_practical_json" id="weekly_practical_json">
+    <input type="hidden" name="assessments_theory_json" id="assessments_theory_json">
+    <input type="hidden" name="assessments_practical_json" id="assessments_practical_json">
+    <input type="hidden" name="prepared_by_json" id="prepared_by_json">
+    <input type="hidden" name="request_signoff" id="request_signoff_flag" value="">
+    <input type="hidden" name="submit_for_approval" id="submit_for_approval_flag" value="">
+    <input type="hidden" name="update_cdp_template" id="update_cdp_template_flag" value="">
+
+    <!-- 1) Course Information -->
+    <div class="cdp-edit-sections" id="cdp-edit-sections">
+    <div class="card__head"><h2>1) Course Information</h2></div>
+    {% if catalog_fields_locked %}
+    <p class="cdp-section-helper cdp-section-helper--locked">These fields are maintained from the course catalog and can only be edited by an administrator.</p>
+    {% endif %}
+    <div class="form" style="display:grid; gap: var(--space);">
+      {% if not catalog_fields_locked %}
+      <div>
+        <label>Pick Course (optional)</label>
+        <select class="form__select" x-model="courseSelection" @change="onCourseSelect()">
+          <option value="">— Select to autofill —</option>
+          {% for c in courses %}
+          <option value="{{ c.code }}">{{ c.code }} — {{ c.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div><label for="course_code">Course Code</label><input type="text" name="course_code" id="course_code" class="form__input{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" value="{{ doc.course_code }}" required {% if catalog_fields_locked %}readonly{% endif %}></div>
+      <div><label for="course_title">Course Title</label><input type="text" name="course_title" id="course_title" class="form__input{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" value="{{ doc.course_title }}" required {% if catalog_fields_locked %}readonly{% endif %}></div>
+      <div><label for="credit_hours">Credit hours</label><input type="number" name="credit_hours" id="credit_hours" class="form__input{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" value="{{ doc.data.credit_hours }}" min="0" {% if catalog_fields_locked %}readonly{% endif %}></div>
+      <div>
+        <label for="academic_year">Academic Year{% if workspace_term_locked %} <span class="cdp-field-inline-note">(inherited from course offering)</span>{% elif catalog_fields_locked %} <span class="cdp-field-inline-note">(You need to update this if required)</span>{% endif %}</label>
+        <input type="text" name="academic_year" id="academic_year" class="form__input{% if workspace_term_locked or catalog_fields_locked %} cdp-field--{% if workspace_term_locked %}catalog-locked{% else %}staff-update{% endif %}{% endif %}" value="{{ doc.academic_year }}" placeholder="e.g. 2025-26" {% if workspace_term_locked %}readonly{% endif %}>
+        {% if workspace_term_locked %}
+        <p class="muted small" style="margin:0.25rem 0 0;">Semester and academic year are inherited from the assigned course offering.</p>
+        {% endif %}
+      </div>
+      {% if doc.branch %}
+      <div>
+        <label>Delivery branch</label>
+        <input type="text" class="form__input cdp-field--catalog-locked" value="{{ doc.get_branch_display }}" readonly aria-readonly="true">
+      </div>
+      {% endif %}
+      <div>
+        <label for="course_level">Course Level</label>
+        <select name="course_level" id="course_level" class="form__select{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" {% if catalog_fields_locked %}disabled{% endif %}>
+          <option value="">—</option>
+          {% for val, label in course_level_choices %}<option value="{{ val }}" {% if doc.data.course_level == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label for="contact_hours_theory">Theory (hr/week)</label><input type="number" name="contact_hours_theory" id="contact_hours_theory" class="form__input{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" value="{{ doc.data.contact_hours_theory }}" step="any" {% if catalog_fields_locked %}readonly{% endif %}></div>
+      <div><label for="contact_hours_practical">Practical (hr/week)</label><input type="number" name="contact_hours_practical" id="contact_hours_practical" class="form__input{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" value="{{ doc.data.contact_hours_practical }}" step="any" {% if catalog_fields_locked %}readonly{% endif %}></div>
+      <div>
+        <label for="semester_term">Semester{% if workspace_term_locked %} <span class="cdp-field-inline-note">(inherited from course offering)</span>{% elif catalog_fields_locked %} <span class="cdp-field-inline-note">(You need to update this if required)</span>{% endif %}</label>
+        <select name="semester_term" id="semester_term" class="form__select{% if workspace_term_locked %} cdp-field--catalog-locked{% elif catalog_fields_locked %} cdp-field--staff-update{% endif %}" {% if workspace_term_locked %}disabled{% endif %}>
+          <option value="">—</option>
+          {% for val, label in semester_term_choices %}<option value="{{ val }}" {% if doc.data.semester_term == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {% if workspace_term_locked %}
+        <input type="hidden" name="semester_term" value="{{ doc.data.semester_term }}">
+        {% endif %}
+      </div>
+      <div><label for="passing_grade">Passing Grade</label><input type="text" name="passing_grade" id="passing_grade" class="form__input{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" value="{{ doc.data.passing_grade }}" placeholder="e.g. A, B, C" {% if catalog_fields_locked %}readonly{% endif %}></div>
+      <div><label for="prerequisites">Course Pre-requisite(s)</label><textarea name="prerequisites" id="prerequisites" rows="3" class="form__textarea{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" {% if catalog_fields_locked %}readonly{% endif %}>{{ doc.data.prerequisites }}</textarea></div>
+      {% if catalog_course %}
+      <div style="grid-column: 1 / -1;">
+        <label>Course delivery mode</label>
+        <p class="muted small" style="margin:0.25rem 0 0;">{% if catalog_course.course_delivery_mode %}{{ catalog_course.get_course_delivery_mode_display }}{% else %}Not set{% endif %}</p>
+      </div>
+      {% endif %}
+      <div>
+        <label>Course Type</label>
+        <div class="cdp-course-type {% if catalog_fields_locked %}cdp-field-group--catalog-locked{% endif %}" style="display:flex; flex-wrap:wrap; gap: 0.5rem;">
+          {% for opt in course_type_options %}
+          <label class="cdp-course-type__label" style="display:flex; align-items:center; gap: 0.25rem;"><input class="cdp-course-type__checkbox" type="checkbox" name="course_type" value="{{ opt }}" {% if opt in doc.data.course_type %}checked{% endif %} {% if catalog_fields_locked %}disabled{% endif %}> {{ opt }}</label>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- 2) Faculty Details -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>2) Faculty Details</h2></div>
+    <template x-for="(f, fi) in faculty" :key="fi">
+      <div class="form" style="border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin-bottom: var(--space);">
+        <div style="display:grid; gap: var(--space); grid-template-columns: 1fr 1fr;">
+          <div>
+            <label>Pick Staff</label>
+            <select class="form__select" x-model="f.staff" @change="onStaffSelect(fi)">
+              <option value="">— Manual entry —</option>
+              <template x-for="s in staffList" :key="s.user__username">
+                <option :value="s.name" x-text="s.name"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; gap: var(--space); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-top: var(--space);">
+          <div><label>Name</label><input type="text" x-model="f.name"></div>
+          <div><label>Room No.</label><input type="text" x-model="f.room_no"></div>
+          <div><label>Office Hours</label><input type="text" x-model="f.office_hours"></div>
+          <div><label>Office Extension</label><input type="text" x-model="f.office_extension"></div>
+          <div><label>Email</label><input type="email" x-model="f.email"></div>
+        </div>
+        <p class="muted small" style="margin-top: var(--space);">Schedule (Section, Day(s), Time, Location, Tutorial Hours)</p>
+        <template x-for="(s, si) in f.schedule" :key="si">
+          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr auto; gap: 0.5rem; align-items:end; margin-bottom: 0.5rem;">
+            <input type="text" x-model="s.section" placeholder="Section">
+            <input type="text" x-model="s.days" placeholder="Day(s)">
+            <input type="text" x-model="s.time" placeholder="Time">
+            <input type="text" x-model="s.location" placeholder="Location">
+            <input type="text" x-model="s.tutorial_hours" placeholder="Tutorial hrs">
+            <button type="button" class="btn btn--ghost" @click="removeSchedule(fi, si)">Remove</button>
+          </div>
+        </template>
+        <button type="button" class="btn btn--secondary" @click="addSchedule(fi)">Add schedule row</button>
+        <button type="button" class="btn btn--ghost" @click="removeFaculty(fi)" style="margin-left: var(--space);">Remove faculty</button>
+      </div>
+    </template>
+    <button type="button" class="btn btn--secondary" @click="addFaculty()">Add faculty</button>
+
+    <!-- 3) Course Description -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>3) Course Description</h2></div>
+    {% if catalog_fields_locked %}
+    <p class="cdp-section-helper cdp-section-helper--locked">These fields are maintained from the course catalog and can only be edited by an administrator.</p>
+    {% endif %}
+    <div class="form"><textarea name="course_description" rows="6" class="form__textarea{% if catalog_fields_locked %} cdp-field--catalog-locked{% endif %}" {% if catalog_fields_locked %}readonly{% endif %}>{{ doc.data.course_description }}</textarea></div>
+
+    <!-- 4) Course Objectives -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>4) Course Objectives</h2></div>
+    {% if catalog_fields_locked %}
+    <p class="cdp-section-helper cdp-section-helper--locked">These fields are maintained from the course catalog and can only be edited by an administrator.</p>
+    {% endif %}
+    <template x-for="(obj, oi) in course_objectives" :key="oi">
+      <div class="cdp-numbered-row">
+        <span class="cdp-number" x-text="(oi + 1) + '.'"></span>
+        <textarea :name="'course_objectives'" rows="2" x-model="course_objectives[oi]" class="form__textarea" :class="{'cdp-field--catalog-locked': catalogFieldsLocked}" style="flex:1;" :readonly="catalogFieldsLocked"></textarea>
+        <button type="button" class="btn btn--ghost" x-show="!catalogFieldsLocked" @click="course_objectives.splice(oi, 1)">Remove</button>
+      </div>
+    </template>
+    <button type="button" class="btn btn--secondary" x-show="!catalogFieldsLocked" @click="course_objectives.push('')">Add objective</button>
+
+    <!-- 5) CLOs -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>5) Course Learning Outcomes (CLOs)</h2></div>
+    {% if catalog_fields_locked %}
+    <p class="cdp-section-helper cdp-section-helper--locked">These fields are maintained from the course catalog and can only be edited by an administrator.</p>
+    {% endif %}
+    <template x-for="(clo, ci) in course_clos" :key="ci">
+      <div class="cdp-numbered-row">
+        <span class="cdp-number" x-text="(ci + 1) + '.'"></span>
+        <textarea :name="'course_clos'" rows="2" x-model="course_clos[ci]" class="form__textarea" :class="{'cdp-field--catalog-locked': catalogFieldsLocked}" style="flex:1;" :readonly="catalogFieldsLocked"></textarea>
+        <button type="button" class="btn btn--ghost" x-show="!catalogFieldsLocked" @click="course_clos.splice(ci, 1)">Remove</button>
+      </div>
+    </template>
+    <button type="button" class="btn btn--secondary" x-show="!catalogFieldsLocked" @click="course_clos.push('')">Add CLO</button>
+
+    <!-- Graduate Attributes (reference for GAs column in weekly distribution) -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>Graduate Attributes</h2></div>
+    <p class="muted small" style="margin-bottom: var(--space);">Reference list for the GAs column in the weekly distribution tables below. Use the number when entering GAs.</p>
+    <div class="form" style="overflow-x: auto;">
+      <table class="graduate-attributes-table graduate-attributes-table--grid">
+        <tbody>
+          <tr>
+            <td><strong>1.</strong> Communication skills</td>
+            <td><strong>2.</strong> Teamwork and leadership</td>
+          </tr>
+          <tr>
+            <td><strong>3.</strong> Discipline knowledge and skills</td>
+            <td><strong>4.</strong> Creativity and innovation</td>
+          </tr>
+          <tr>
+            <td><strong>5.</strong> Entrepreneurial skills</td>
+            <td><strong>6.</strong> Lifelong learning</td>
+          </tr>
+          <tr>
+            <td><strong>7.</strong> Technical and Digital competency</td>
+            <td><strong>8.</strong> Critical thinking, analysis, and problem solving</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 6) Weekly Theory -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>6) Weekly Distribution of Topics (Theory)</h2></div>
+    <p class="cdp-section-helper cdp-section-helper--editable"><strong>(You need to update this if required)</strong></p>
+    <div class="form" style="overflow-x: auto;">
+      <template x-for="(row, ri) in weekly_theory" :key="ri">
+        <div class="weekly-row">
+          <div class="weekly-row__line1">
+            <div class="weekly-row__field weekly-row__topic"><label>Topic</label><textarea x-model="row.topic" rows="2" class="form__textarea"></textarea></div>
+            <div class="weekly-row__field weekly-row__small"><label>Contact hrs</label><input type="number" x-model="row.contact_hours" step="any"></div>
+            <div class="weekly-row__field weekly-row__small"><label>Week no.</label><input type="text" x-model="row.week_no"></div>
+            <div class="weekly-row__field weekly-row__actions"><button type="button" class="btn btn--ghost" @click="weekly_theory.splice(ri, 1)">Remove</button></div>
+          </div>
+          <div class="weekly-row__line2">
+            <div class="weekly-row__field"><label>CLOs</label><input type="text" x-model="row.clos_covered"></div>
+            <div class="weekly-row__field"><label>GAs</label><input type="text" x-model="row.gas_covered"></div>
+            <div class="weekly-row__field"><label>Methods</label><input type="text" x-model="row.methods"></div>
+            <div class="weekly-row__field"><label>Assessment</label><input type="text" x-model="row.assessment_methods"></div>
+          </div>
+        </div>
+      </template>
+    </div>
+    <button type="button" class="btn btn--secondary" @click="addWeeklyTheory()">Add topic</button>
+
+    <!-- 7) Weekly Practical -->
+    <div x-show="practicalLabRequired">
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>7) Weekly Distribution of Topics (Practical)</h2></div>
+    <p class="cdp-section-helper cdp-section-helper--editable"><strong>(You need to update this if required)</strong></p>
+    <div class="form" style="overflow-x: auto;">
+      <template x-for="(row, ri) in weekly_practical" :key="ri">
+        <div class="weekly-row">
+          <div class="weekly-row__line1">
+            <div class="weekly-row__field weekly-row__topic"><label>Topic</label><textarea x-model="row.topic" rows="2" class="form__textarea"></textarea></div>
+            <div class="weekly-row__field weekly-row__small"><label>Contact hrs</label><input type="number" x-model="row.contact_hours" step="any"></div>
+            <div class="weekly-row__field weekly-row__small"><label>Week no.</label><input type="text" x-model="row.week_no"></div>
+            <div class="weekly-row__field weekly-row__actions"><button type="button" class="btn btn--ghost" @click="weekly_practical.splice(ri, 1)">Remove</button></div>
+          </div>
+          <div class="weekly-row__line2">
+            <div class="weekly-row__field"><label>CLOs</label><input type="text" x-model="row.clos_covered"></div>
+            <div class="weekly-row__field"><label>GAs</label><input type="text" x-model="row.gas_covered"></div>
+            <div class="weekly-row__field"><label>Methods</label><input type="text" x-model="row.methods"></div>
+            <div class="weekly-row__field"><label>Assessment</label><input type="text" x-model="row.assessment_methods"></div>
+          </div>
+        </div>
+      </template>
+    </div>
+    <button type="button" class="btn btn--secondary" @click="addWeeklyPractical()">Add topic</button>
+    </div>
+    <p class="muted small" x-show="!practicalLabRequired" style="margin-top: var(--space-lg);">
+      This course type does not require a practical weekly distribution.
+    </p>
+
+    <!-- 8) References -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>8) Reference / Resource Materials</h2></div>
+    <p class="cdp-section-helper cdp-section-helper--editable"><strong>(You need to update this if required)</strong></p>
+    <div class="form" style="display:grid; gap: var(--space);">
+      <div><label>Textbook(s)</label><textarea name="references_textbooks" rows="3" class="form__textarea">{{ doc.data.references_textbooks }}</textarea></div>
+      <div><label>Book References</label><textarea name="references_books" rows="3" class="form__textarea">{{ doc.data.references_books }}</textarea></div>
+      <div><label>Web References / e-library(s)</label><textarea name="references_web" rows="3" class="form__textarea">{{ doc.data.references_web }}</textarea></div>
+      <div><label>Software Requirement</label><textarea name="references_software" rows="2" class="form__textarea">{{ doc.data.references_software }}</textarea></div>
+      <div><label>Hardware Requirement</label><textarea name="references_hardware" rows="2" class="form__textarea">{{ doc.data.references_hardware }}</textarea></div>
+    </div>
+
+    <!-- 9) Assessment Plan -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>9) Assessment Plan</h2></div>
+    <p class="cdp-section-helper cdp-section-helper--editable"><strong>(You need to update this if required)</strong></p>
+    <p class="muted small">Theory</p>
+    <div class="cdp-assessment-plan__header" role="presentation" style="display:grid; grid-template-columns: 2rem 1fr minmax(9rem, 10rem) 1fr auto; gap: 0.5rem; align-items:end; margin-bottom: 0.35rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border);">
+      <span class="small muted">No.</span>
+      <span class="small muted">Assessment Components</span>
+      <span class="small muted" style="white-space: nowrap;">Weightage %</span>
+      <span class="small muted">Learning Outcomes Mapping</span>
+      <span class="small muted" aria-hidden="true"></span>
+    </div>
+    <template x-for="(row, ri) in assessments_theory" :key="ri">
+      <div style="display:grid; grid-template-columns: 2rem 1fr minmax(9rem, 10rem) 1fr auto; gap: 0.5rem; align-items:center; margin-bottom: 0.5rem;">
+        <span x-text="ri + 1"></span>
+        <input type="text" x-model="row.component" placeholder="Component">
+        <input type="number" x-model="row.weightage_percent" step="any" placeholder="%">
+        <input type="text" x-model="row.clos_covered" placeholder="CLOs">
+        <button type="button" class="btn btn--ghost" @click="assessments_theory.splice(ri, 1)">Remove</button>
+      </div>
+    </template>
+    <button type="button" class="btn btn--secondary" @click="addAssessmentTheory()">Add theory component</button>
+    <div x-show="practicalLabRequired">
+    <p class="muted small" style="margin-top: var(--space);">Practical</p>
+    <div class="cdp-assessment-plan__header" role="presentation" style="display:grid; grid-template-columns: 2rem 1fr minmax(9rem, 10rem) 1fr auto; gap: 0.5rem; align-items:end; margin-bottom: 0.35rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border);">
+      <span class="small muted">No.</span>
+      <span class="small muted">Assessment Components</span>
+      <span class="small muted" style="white-space: nowrap;">Weightage %</span>
+      <span class="small muted">Learning Outcomes Mapping</span>
+      <span class="small muted" aria-hidden="true"></span>
+    </div>
+    <template x-for="(row, ri) in assessments_practical" :key="ri">
+      <div style="display:grid; grid-template-columns: 2rem 1fr minmax(9rem, 10rem) 1fr auto; gap: 0.5rem; align-items:center; margin-bottom: 0.5rem;">
+        <span x-text="ri + 1"></span>
+        <input type="text" x-model="row.component" placeholder="Component">
+        <input type="number" x-model="row.weightage_percent" step="any" placeholder="%">
+        <input type="text" x-model="row.clos_covered" placeholder="CLOs">
+        <button type="button" class="btn btn--ghost" @click="assessments_practical.splice(ri, 1)">Remove</button>
+      </div>
+    </template>
+    <button type="button" class="btn btn--secondary" @click="addAssessmentPractical()">Add practical component</button>
+    </div>
+
+    <!-- 10) AI Review (optional) -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>10) AI Review</h2></div>
+    <div class="form cdp-ai-review-panel" id="cdp-ai-review-card">
+      <p class="muted small" x-show="!hasPriorAiReview">
+        Run an AI quality review of the weekly plans, assessment plan, and references before requesting sign-off.
+        The review never changes your CDP; it only provides feedback.
+      </p>
+      <p class="muted small" x-show="hasPriorAiReview" style="margin-top:0;">
+        Run AI Review to check the latest version of this CDP.
+      </p>
+      <p class="muted small" x-show="aiReviewLoading && aiReviewProgressMessage" style="margin-top:0.35rem;" x-text="aiReviewProgressMessage"></p>
+      <p class="muted small" x-show="aiReviewLoading && aiReviewStaleWarning" style="margin-top:0.35rem;" x-text="aiReviewStaleWarning"></p>
+      <p class="muted small" x-show="aiReviewLongWaitMessage" style="margin-top:0.35rem;" x-text="aiReviewLongWaitMessage"></p>
+      <button type="button" class="btn btn--secondary" @click="runAiReview()" :disabled="aiReviewLoading">
+        <span x-show="!aiReviewLoading">Run AI review</span>
+        <span x-show="aiReviewLoading">Running review…</span>
+      </button>
+      <p class="small" x-show="aiReviewError" style="color:#f87171; margin-top:0.5rem;" x-text="aiReviewError"></p>
+      <div x-show="structuredDisplay || aiReviewText" style="margin-top:var(--space); border:1px solid var(--border); border-radius:var(--radius); padding:var(--space); background:var(--surface-2);">
+        {% include "cdp_builder/partials/ai_review_followup_structured.html" %}
+        <div x-show="structuredDisplay && structuredDisplay.format !== 'followup_v1'">
+          {% include "cdp_builder/partials/ai_review_creator_structured.html" %}
+        </div>
+        <template x-if="!structuredDisplay && aiReviewText">
+          <div>
+            <p class="small muted" x-show="aiReviewSummary" x-text="aiReviewSummary"></p>
+            <button type="button" class="btn btn--ghost" style="margin-top:0.5rem;" @click="aiReviewExpanded = !aiReviewExpanded">
+              <span x-show="!aiReviewExpanded">Show full review</span>
+              <span x-show="aiReviewExpanded">Hide full review</span>
+            </button>
+            <pre x-show="aiReviewExpanded" style="white-space:pre-wrap; margin-top:var(--space); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New';" x-text="aiReviewText"></pre>
+          </div>
+        </template>
+        <template x-if="structuredDisplay && legacyReviewText">
+          <div style="margin-top: var(--space);">
+            <button type="button" class="btn btn--ghost btn--small" @click="showLegacyReview = !showLegacyReview">
+              <span x-show="!showLegacyReview">Show full text review</span>
+              <span x-show="showLegacyReview">Hide full text review</span>
+            </button>
+            <pre x-show="showLegacyReview" style="white-space:pre-wrap; margin-top:0.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New';" x-text="legacyReviewText"></pre>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 11) Prepared & Agreed By -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>11) Prepared & Agreed By</h2></div>
+
+    <div
+      class="form"
+      style="border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space); margin-bottom: var(--space);"
+      x-data="cdpCreatorSignature()"
+    >
+      <h3 class="small muted" style="margin-top:0;">Your signature (preparer)</h3>
+      <p><strong>{{ owner_display_name }}</strong>{% if owner_branch %} · Branch: {{ owner_branch }}{% endif %}</p>
+      <div style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap: var(--space); align-items:center;">
+        <button
+          type="button"
+          class="btn btn--primary"
+          @click="openSignatureModal()"
+          x-text="(creatorSignoff && creatorSignoff.status === 'SIGNED') ? 'Update signature' : 'Sign CDP'"
+        ></button>
+        <span class="muted small" x-show="!(creatorSignoff && creatorSignoff.status === 'SIGNED')">Open the signature pad to draw or upload your signature.</span>
+      </div>
+      <p class="muted small" x-show="creatorSignoff && creatorSignoff.status === 'SIGNED'" style="margin-top: var(--space);">Signed for this revision.</p>
+      <div x-show="creatorSignoff && creatorSignoff.signature_url" style="margin-top: var(--space);">
+        <span class="badge badge--completed">Saved signature</span>
+        <img :src="creatorSignoff && creatorSignoff.signature_url" alt="Signature" style="max-height: 48px; border: 1px solid var(--border); border-radius: 8px; margin-left: 0.5rem; vertical-align: middle;">
+      </div>
+      <p class="small" style="margin-top: var(--space); color: var(--color-error, #c05050);" x-show="creatorSignError" x-text="creatorSignError"></p>
+
+      <div
+        class="cdp-signature-modal"
+        x-show="signatureModalOpen"
+        x-cloak
+        @keydown.escape.window="closeSignatureModal()"
+        style="display:none;"
+      >
+        <div class="cdp-signature-modal__panel" @click.outside="closeSignatureModal()">
+          <div class="card__head" style="margin-bottom: var(--space);">
+            <h2 x-text="(creatorSignoff && creatorSignoff.status === 'SIGNED') ? 'Update signature' : 'Sign CDP'"></h2>
+            <button type="button" class="btn btn--ghost" @click="closeSignatureModal()">Close</button>
+          </div>
+          <p class="muted small" style="margin:0 0 var(--space) 0;">Draw in the box below, or upload an image, then save your signature.</p>
+          <div class="signature-canvas-wrap" style="margin-bottom: var(--space);">
+            <label>Draw signature</label>
+            <div class="signature-canvas-frame">
+              <canvas id="cdp-creator-signature-canvas" style="display:block; width:100%; height:280px; cursor:crosshair; touch-action:none;"></canvas>
+            </div>
+            <button type="button" class="btn btn--ghost" style="margin-top:0.5rem;" @click="clearCanvas()">Clear</button>
+          </div>
+          <p class="muted small">— or upload an image —</p>
+          <input type="file" form="cdp-form" id="cdp-creator-sig-file" accept="image/*" class="form__input">
+          <p class="small" style="margin-top: var(--space); color: var(--color-error, #c05050);" x-show="creatorSignError" x-text="creatorSignError"></p>
+          <div style="margin-top: var(--space); display:flex; flex-wrap:wrap; gap: var(--space); align-items:center;">
+            <button type="button" class="btn btn--primary" @click="creatorBeforeSubmit($event)">Save signature</button>
+            <button type="button" class="btn btn--ghost" @click="closeSignatureModal()">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="small muted">Additional signers</h3>
+    <p class="muted small" style="margin-bottom: var(--space);">Optional. Do not add yourself—you already sign above.</p>
+    <template x-for="(row, ri) in prepared_by" :key="ri">
+      <div class="prepared-by-row">
+        <div class="prepared-by-row__inputs">
+          <div>
+            <label class="small muted">Staff</label>
+            <select class="form__select" x-model="row.staff_user_id" @change="onPreparedByStaffSelect(ri)">
+              <option value="">— Select staff —</option>
+              {% for s in staff_profiles %}
+              {% if s.user__id != doc.owner_id %}
+              <option value="{{ s.user__id }}">{{ s.name }}</option>
+              {% endif %}
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="small muted">Branch</label>
+            <input type="text" class="form__input" readonly tabindex="-1" style="background: var(--surface-2, #f4f4f5); cursor: default;" x-model="row.branch" title="Set by staff profile when you select staff">
+          </div>
+          <div class="prepared-by-row__actions">
+            <button type="button" class="btn btn--ghost" @click="prepared_by.splice(ri, 1)">Remove</button>
+          </div>
+        </div>
+        <div class="prepared-by-row__signoff" x-show="signoffsForPrepared && signoffsForPrepared[ri]">
+          <div class="prepared-by-row__status" x-show="signoffsForPrepared[ri]">
+            <span class="badge" :class="signoffsForPrepared[ri].status === 'SIGNED' ? 'badge--completed' : 'badge--in_progress'" x-text="signoffsForPrepared[ri].status === 'SIGNED' ? 'Signed' : 'In progress'"></span>
+            <img x-show="signoffsForPrepared[ri].signature_url" :src="signoffsForPrepared[ri].signature_url" alt="Signature" class="prepared-by-row__signature" style="max-height: 36px; border: 1px solid var(--border); border-radius: 8px;">
+          </div>
+        </div>
+      </div>
+    </template>
+    <button type="button" class="btn btn--secondary" @click="addPreparedByRow()">Add staff</button>
+    {% if doc.status == "REJECTED" %}
+    <p class="small" style="color: var(--color-warning, #b8860b); margin-top: var(--space);">This CDP was rejected. After you make your changes, click &quot;Request sign-off&quot; again so additional staff receive a new task for the updated version.</p>
+    {% endif %}
+    {% if doc.status == "DRAFT" or doc.status == "PREPARER_SIGNED" or doc.status == "IN_SIGNOFF" or doc.status == "REJECTED" %}
+    <p style="margin-top: var(--space);" x-show="prepared_by.length > 0">
+      {% if request_signoff_already_sent %}
+      <span class="badge badge--completed">Sign-off sent</span>
+      <span class="muted small">Already sent for this revision. Click <strong>Save CDP</strong> after edits, or change the additional staff list, to enable &quot;Request sign-off&quot; again.</span>
+      {% else %}
+      <button type="button" class="btn btn--primary" :disabled="requestSignoffBusy" @click="requestSignoffBusy = true; document.getElementById('request_signoff_flag').value='1'; submitForm();">Request sign-off</button>
+      <span class="muted small">Saves the CDP and sends sign-off tasks to additional staff only (not to you).</span>
+      {% endif %}
+    </p>
+    {% endif %}
+
+    <!-- 12) Approved By -->
+    <div class="card__head" style="margin-top: var(--space-lg);"><h2>12) Approved By</h2></div>
+    <p class="muted small">{{ cdp_approve_by_helper|default:"Select the Program Coordinator for this branch. Submit for approval only after you have signed as preparer and any additional signers have signed." }}</p>
+    {% if doc.status == "PREPARER_SIGNED" or doc.status == "IN_SIGNOFF" or doc.status == "REJECTED" %}
+    {% if not all_prepared_signed %}
+    <p class="small" style="color: var(--color-warning, #b8860b); margin-bottom: var(--space);">You cannot submit for approval until you have signed as preparer and every additional signer has signed.</p>
+    {% endif %}
+    {% if cdp_approve_by_profiles or pc_profiles %}
+    <div style="display:grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items:end; margin-bottom: var(--space);">
+      <div>
+        <label for="approved_by_user_id" class="small muted">{{ cdp_approve_by_label|default:"Program Coordinator" }}</label>
+        <select name="approved_by_user_id" id="approved_by_user_id" class="form__select">
+          <option value="">— Select {{ cdp_approve_by_label|default:"PC" }} —</option>
+          {% for p in cdp_approve_by_profiles|default:pc_profiles %}
+          <option value="{{ p.user__id }}" {% if doc.data.approved_by_user_id == p.user__id|stringformat:"s" or doc.data.approved_by_user_id == p.user__id %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if all_prepared_signed %}
+      <button type="button" class="btn btn--primary" @click="document.getElementById('submit_for_approval_flag').value='1'; submitForm();">Submit for approval</button>
+      {% else %}
+      <button type="button" class="btn btn--secondary" disabled title="Complete all sign-offs above first">Submit for approval</button>
+      {% endif %}
+    </div>
+    {% else %}
+    {% if cdp_requires_deputy_approve_by %}
+    <p class="muted">No Deputy Program Coordinator is available for this specialization. Ask the Head of Unit to update Program Coordination.</p>
+    {% else %}
+    <p class="muted">No Program Coordinator is available for this branch. Contact your administrator.</p>
+    {% endif %}
+    {% if all_prepared_signed %}
+    <button type="button" class="btn btn--secondary" disabled title="No approver available">Submit for approval</button>
+    {% endif %}
+    {% endif %}
+    {% if submit_for_approval_error %}
+    <p class="small" style="color: var(--color-error, #c05050); margin-top: var(--space);">{{ submit_for_approval_error }}</p>
+    {% endif %}
+    {% endif %}
+
+    </div>{# /cdp-edit-sections — form actions sit below section 12 #}
+
+    <div class="cdp-form-actions">
+      <button type="submit" class="btn btn--primary">Save CDP</button>
+      <a class="btn btn--ghost" href="{% url 'cdp_list' %}">Back to list</a>
+      <form method="post" action="{% url 'cdp_delete' doc.id %}" style="display:inline;" onsubmit="return confirm('Delete this CDP?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--ghost" style="color: #f05050;">Delete</button>
+      </form>
+    </div>
+  </form>
+  {% if user.is_superuser %}
+    {% if doc.status == "DRAFT" or doc.status == "PREPARER_SIGNED" or doc.status == "IN_SIGNOFF" or doc.status == "REJECTED" %}
+  <div class="card" style="margin-top: var(--space); border-color: var(--border);">
+    <div class="card__head"><h2>Course template (superuser)</h2></div>
+    <p class="muted small" style="margin-bottom: var(--space);">
+      Saves the CDP and writes the <strong>current form content</strong> into the database template for course code <strong>{{ doc.course_code }}</strong>.
+      Staff creating a new CDP for that course will prefill from this data (one click).
+    </p>
+    <button type="button" class="btn btn--secondary" form="cdp-form" @click="submitUpdateTemplate()">Update CDP template in database</button>
+  </div>
+    {% endif %}
+  {% endif %}
+  {% elif doc.status == "SUBMITTED" or doc.status == "APPROVED" %}
+  {% if cdp_docx_error %}
+  <div class="card" style="margin-bottom: var(--space); border-color: #e0a0a0;">
+    <p><strong>Generate Docx failed:</strong> {{ cdp_docx_error }}</p>
+  </div>
+  {% endif %}
+  <div class="card">
+    <div class="card__head"><h2>CDP {{ doc.get_status_display }}</h2></div>
+    <p class="muted">This CDP is {{ doc.get_status_display|lower }}.{% if doc.status == "APPROVED" %} You can view it read-only or download the Word export.{% else %} You can view it read-only.{% endif %}</p>
+    <div style="display:flex; flex-wrap:wrap; gap: var(--space); margin-top: var(--space);">
+      <a class="btn btn--primary" href="{% url 'cdp_preview' doc.id %}">View CDP (read-only)</a>
+      {% if doc.status == "APPROVED" %}
+      <a class="btn btn--secondary" href="{% url 'cdp_export_docx' doc.id %}">Generate Docx</a>
+      {% endif %}
+    </div>
+    <div style="margin-top: var(--space-lg);">
+      <a class="btn btn--ghost" href="{% url 'cdp_list' %}">Back to list</a>
+    </div>
+  </div>
+  {% else %}
+  <div class="card">
+    <p class="muted">This CDP can no longer be edited ({{ doc.get_status_display }}).</p>
+    <a class="btn btn--ghost" href="{% url 'cdp_list' %}">Back to list</a>
+    <form method="post" action="{% url 'cdp_delete' doc.id %}" style="display:inline; margin-left: 0.5rem;" onsubmit="return confirm('Delete this CDP?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn--ghost" style="color: #f05050;">Delete</button>
+    </form>
+  </div>
+  {% endif %}
+
+</div>
+
+<script>
+const CDP_AI_REVIEW_URL = "{% url 'cdp_ai_review' doc.id %}";
+const CDP_OWNER_AI_LONG_WAIT_MESSAGE =
+  "AI review is taking longer than expected. The background worker may still be processing it. Please refresh this page later or contact the system administrator.";
+const CDP_OWNER_AI_STALE_HINT =
+  "This review has been waiting longer than expected. If the status does not change, the background worker may not be running—ask your administrator to check the Celery worker and Redis, then refresh this page.";
+
+function decorateCdpEditSections() {
+  const container = document.getElementById('cdp-edit-sections');
+  if (!container || container.dataset.decorated === '1') return;
+  const nodes = Array.from(container.children);
+  let current = null;
+  let currentContent = null;
+
+  function sectionClassForTitle(title) {
+    if (title.includes('AI Review')) return 'cdp-edit-section-card cdp-edit-section-card--signoff cdp-edit-section-card--ai';
+    if (title.includes('Prepared') || title.includes('Approved')) return 'cdp-edit-section-card cdp-edit-section-card--signoff';
+    if (
+      title.includes('Course Information')
+      || title.includes('Faculty Details')
+      || title.includes('Weekly Distribution of Topics')
+      || title.includes('Reference / Resource Materials')
+      || title.includes('Assessment Plan')
+    ) {
+      return 'cdp-edit-section-card cdp-edit-section-card--red';
+    }
+    if (title.includes('Weekly') || title.includes('Assessment') || title.includes('Reference')) return 'cdp-edit-section-card cdp-edit-section-card--planning';
+    return 'cdp-edit-section-card cdp-edit-section-card--core';
+  }
+
+  nodes.forEach((node) => {
+    if (node.nodeType !== 1) return;
+    const isHead = node.classList.contains('card__head');
+    if (isHead) {
+      const title = (node.textContent || '').trim();
+      current = document.createElement('section');
+      current.className = sectionClassForTitle(title) + ' is-collapsed';
+      if (title.includes('AI Review')) current.id = 'cdp-ai-review-card';
+      container.appendChild(current);
+      currentContent = document.createElement('div');
+      currentContent.className = 'cdp-edit-section-card__content';
+
+      const toggle = document.createElement('div');
+      toggle.className = 'cdp-edit-section-card__toggle';
+      toggle.setAttribute('role', 'button');
+      toggle.setAttribute('tabindex', '0');
+      toggle.setAttribute('aria-expanded', 'false');
+
+      const chevron = document.createElement('span');
+      chevron.className = 'cdp-edit-section-card__chevron';
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.textContent = '▼';
+
+      toggle.appendChild(node);
+      toggle.appendChild(chevron);
+      current.appendChild(toggle);
+      current.appendChild(currentContent);
+
+      const sectionEl = current;
+      const toggleSection = () => {
+        const collapsed = sectionEl.classList.toggle('is-collapsed');
+        toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      };
+      toggle.addEventListener('click', toggleSection);
+      toggle.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleSection();
+        }
+      });
+      return;
+    }
+    if (currentContent) currentContent.appendChild(node);
+  });
+  container.dataset.decorated = '1';
+}
+
+document.addEventListener('DOMContentLoaded', decorateCdpEditSections);
+document.addEventListener('DOMContentLoaded', function () {
+  const aiCard = document.getElementById('cdp-ai-review-card');
+  if (!aiCard || !('IntersectionObserver' in window)) return;
+  let beamInterval = null;
+  let beamTimeout = null;
+  const startSweepLoop = () => {
+    if (beamInterval) return;
+    const runSweep = () => {
+      if (aiCard.classList.contains('is-running')) return;
+      aiCard.classList.remove('is-sweeping-once');
+      void aiCard.offsetWidth;
+      aiCard.classList.add('is-sweeping-once');
+      window.setTimeout(() => {
+        aiCard.classList.remove('is-sweeping-once');
+      }, 1500);
+    };
+    runSweep();
+    beamInterval = window.setInterval(runSweep, 4000);
+  };
+  const stopSweepLoop = () => {
+    if (beamInterval) {
+      window.clearInterval(beamInterval);
+      beamInterval = null;
+    }
+    if (beamTimeout) {
+      window.clearTimeout(beamTimeout);
+      beamTimeout = null;
+    }
+    aiCard.classList.remove('is-sweeping-once');
+  };
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        startSweepLoop();
+      } else {
+        stopSweepLoop();
+      }
+    });
+  }, { threshold: 0.35 });
+  observer.observe(aiCard);
+});
+
+document.addEventListener('alpine:init', function() {
+  const docEl = document.getElementById('doc-data');
+  const coursesEl = document.getElementById('courses-data');
+  const staffEl = document.getElementById('staff-profiles-data');
+  const docData = docEl ? JSON.parse(docEl.textContent) : {};
+  const coursesData = coursesEl ? JSON.parse(coursesEl.textContent) : [];
+  const staffData = staffEl ? JSON.parse(staffEl.textContent) : [];
+  const initialCourseEl = document.getElementById('initial-course-code');
+  const initialCourse = initialCourseEl ? JSON.parse(initialCourseEl.textContent) : '';
+  const signoffsForPreparedEl = document.getElementById('signoffs-for-prepared-data');
+  const signoffsForPrepared = signoffsForPreparedEl ? JSON.parse(signoffsForPreparedEl.textContent) : [];
+  const creatorSignoffEl = document.getElementById('creator-signoff-data');
+  const creatorSignoffInitial = creatorSignoffEl ? JSON.parse(creatorSignoffEl.textContent) : null;
+  const catalogLockedEl = document.getElementById('cdp-catalog-fields-locked-json');
+  const catalogFieldsLockedFlag = catalogLockedEl ? JSON.parse(catalogLockedEl.textContent) : false;
+  const practicalLabEl = document.getElementById('cdp-practical-lab-required');
+  const practicalLabRequiredInitial = practicalLabEl ? JSON.parse(practicalLabEl.textContent) : true;
+  const hasPriorAiReviewInitial = {{ cdp_has_prior_ai_review|yesno:"true,false" }};
+
+  function normPreparedBy(rows) {
+    return (rows || []).map(r => ({
+      staff_user_id: r.staff_user_id != null ? String(r.staff_user_id) : '',
+      staff_name: r.staff_name || '',
+      branch: r.branch || '',
+      signature_image: r.signature_image || '',
+      submission_date: r.submission_date || ''
+    }));
+  }
+
+  Alpine.data('cdpEditForm', function() {
+    return {
+      courseSelection: initialCourse || '',
+      faculty: Array.isArray(docData.faculty) && docData.faculty.length ? docData.faculty.map(f => ({ staff: f.staff || '', name: f.name || '', room_no: f.room_no || '', office_hours: f.office_hours || '', office_extension: f.office_extension || '', email: f.email || '', schedule: Array.isArray(f.schedule) ? f.schedule.map(s => ({ section: s.section || '', days: s.days || '', time: s.time || '', location: s.location || '', tutorial_hours: s.tutorial_hours || '' })) : [] })) : [{ staff: '', name: '', room_no: '', office_hours: '', office_extension: '', email: '', schedule: [] }],
+      course_objectives: Array.isArray(docData.course_objectives) && docData.course_objectives.length ? docData.course_objectives.map(o => typeof o === 'string' ? o : (o || '')) : [''],
+      course_clos: Array.isArray(docData.clos) && docData.clos.length ? docData.clos.map(c => typeof c === 'string' ? c : (c && (c.description || c.code || '')) || '') : [''],
+      weekly_theory: Array.isArray(docData.weekly_theory) && docData.weekly_theory.length ? docData.weekly_theory : [],
+      weekly_practical: Array.isArray(docData.weekly_practical) && docData.weekly_practical.length ? docData.weekly_practical : [],
+      assessments_theory: Array.isArray(docData.assessments_theory) && docData.assessments_theory.length ? docData.assessments_theory : [],
+      assessments_practical: Array.isArray(docData.assessments_practical) && docData.assessments_practical.length ? docData.assessments_practical : [],
+      prepared_by: normPreparedBy(docData.prepared_by).length ? normPreparedBy(docData.prepared_by) : [],
+      signoffsForPrepared: signoffsForPrepared,
+      requestSignoffBusy: false,
+      staffList: staffData,
+      aiReviewLoading: false,
+      aiReviewError: '',
+      aiReviewProgressMessage: '',
+      aiReviewStaleWarning: '',
+      aiReviewLongWaitMessage: '',
+      aiReviewText: '',
+      aiReviewSummary: '',
+      aiReviewExpanded: false,
+      structuredDisplay: null,
+      legacyReviewText: '',
+      showLegacyReview: false,
+      catalogFieldsLocked: catalogFieldsLockedFlag,
+      practicalLabRequired: practicalLabRequiredInitial,
+      hasPriorAiReview: hasPriorAiReviewInitial,
+      _aiPollTimer: null,
+      _aiPollTicks: 0,
+      _aiPollMaxTicks: 120,
+      _formatAiFailureMessage(data) {
+        let msg = (data && data.user_message) ? data.user_message : 'AI review failed.';
+        const cid = data && data.correlation_id;
+        if (cid) {
+          msg += ' Reference ID: ' + cid;
+        }
+        return msg;
+      },
+      init() {
+        const bootEl = document.getElementById('owner-ai-review-job-bootstrap');
+        if (!bootEl) return;
+        try {
+          const b = JSON.parse(bootEl.textContent || 'null');
+          if (!b) return;
+          if (b.job_id && b.status_url) {
+            if (b.status === 'QUEUED' || b.status === 'RUNNING') {
+              this.pollAiReviewUntilDone(b.status_url);
+            } else if (b.status === 'COMPLETED') {
+              this.applyAiReviewFromStatus(b);
+              this.hasPriorAiReview = true;
+            } else if (b.status === 'FAILED') {
+              this.aiReviewError = this._formatAiFailureMessage(b);
+            }
+          } else if (b.status === 'COMPLETED') {
+            this.applyAiReviewFromStatus(b);
+            this.hasPriorAiReview = true;
+          }
+        } catch (e) {}
+      },
+      onCourseSelect() {
+        if (this.catalogFieldsLocked) return;
+        const code = this.courseSelection;
+        const c = coursesData.find(x => x.code === code);
+        if (!c) return;
+
+        const codeInput = document.getElementById('course_code');
+        const titleInput = document.getElementById('course_title');
+        const prereqInput = document.getElementById('prerequisites');
+        const levelInput = document.getElementById('course_level');
+        const creditInput = document.getElementById('credit_hours');
+        const theoryInput = document.getElementById('contact_hours_theory');
+        const practicalInput = document.getElementById('contact_hours_practical');
+        const passingInput = document.getElementById('passing_grade');
+
+        if (codeInput) codeInput.value = c.code;
+        if (titleInput) codeInput.value = c.code, titleInput.value = c.title;
+        if (prereqInput) {
+          if (Array.isArray(c.prerequisites)) {
+            prereqInput.value = c.prerequisites.join(', ');
+          } else if (c.prerequisites) {
+            prereqInput.value = c.prerequisites;
+          }
+        }
+        if (levelInput) {
+          const map = { 'Diploma First Year': 'Diploma FY', 'Diploma Second Year': 'Diploma SY' };
+          levelInput.value = map[c.course_level] || c.course_level || '';
+        }
+        if (creditInput && c.credit_hours != null) {
+          creditInput.value = c.credit_hours;
+        }
+        if (theoryInput && c.hours_theory != null) {
+          theoryInput.value = c.hours_theory;
+        }
+        if (practicalInput && c.hours_practical != null) {
+          practicalInput.value = c.hours_practical;
+        }
+        if (passingInput && c.pass_grade) {
+          passingInput.value = c.pass_grade;
+        }
+
+        // Course type checkboxes – tick those that match the course's type
+        const checkboxes = document.querySelectorAll('input[name="course_type"]');
+        const selectedType = c.course_type;
+        checkboxes.forEach(cb => {
+          if (!selectedType) {
+            cb.checked = false;
+          } else if (Array.isArray(selectedType)) {
+            cb.checked = selectedType.includes(cb.value);
+          } else {
+            cb.checked = cb.value === selectedType;
+          }
+        });
+        if (c.has_practical_lab != null) {
+          this.practicalLabRequired = !!c.has_practical_lab;
+        }
+      },
+      onStaffSelect(fi) {
+        const sel = this.faculty[fi].staff;
+        const s = staffData.find(x => x.name === sel);
+        if (!s) return;
+        this.faculty[fi].name = s.name || '';
+        this.faculty[fi].email = s.email || '';
+        this.faculty[fi].room_no = s.office || '';
+        this.faculty[fi].office_extension = s.extension || '';
+      },
+      onPreparedByStaffSelect(ri) {
+        const id = this.prepared_by[ri].staff_user_id;
+        const s = staffData.find(x => String(x.user__id) === String(id));
+        if (s) {
+          this.prepared_by[ri].staff_name = s.name || '';
+          this.prepared_by[ri].branch = s.branch || '';
+        }
+      },
+      addPreparedByRow() {
+        this.prepared_by.push({ staff_user_id: '', staff_name: '', branch: '', signature_image: '', submission_date: '' });
+      },
+      addFaculty() { this.faculty.push({ staff: '', name: '', room_no: '', office_hours: '', office_extension: '', email: '', schedule: [] }); },
+      removeFaculty(i) { this.faculty.splice(i, 1); },
+      addSchedule(fi) { this.faculty[fi].schedule.push({ section: '', days: '', time: '', location: '', tutorial_hours: '' }); },
+      removeSchedule(fi, si) { this.faculty[fi].schedule.splice(si, 1); },
+      addWeeklyTheory() { this.weekly_theory.push({ topic: '', contact_hours: '', week_no: '', clos_covered: '', gas_covered: '', methods: '', assessment_methods: '' }); },
+      addWeeklyPractical() { this.weekly_practical.push({ topic: '', contact_hours: '', week_no: '', clos_covered: '', gas_covered: '', methods: '', assessment_methods: '' }); },
+      addAssessmentTheory() { this.assessments_theory.push({ no: this.assessments_theory.length + 1, component: '', weightage_percent: '', clos_covered: '' }); },
+      addAssessmentPractical() { this.assessments_practical.push({ no: this.assessments_practical.length + 1, component: '', weightage_percent: '', clos_covered: '' }); },
+      applyAiReviewFromStatus(data) {
+        const payload = data || {};
+        if (payload.structured_display) {
+          this.structuredDisplay = payload.structured_display;
+          this.legacyReviewText = (payload.review || '').trim();
+          this.aiReviewText = '';
+          this.aiReviewSummary = '';
+          this.showLegacyReview = false;
+          this.aiReviewExpanded = false;
+          return;
+        }
+        this.structuredDisplay = null;
+        this.legacyReviewText = '';
+        this.showLegacyReview = false;
+        this.applyAiReviewText(payload.review || '');
+      },
+      applyAiReviewText(reviewText) {
+        this.aiReviewText = reviewText || '';
+        let idx = this.aiReviewText.indexOf('\n2) ');
+        if (idx === -1) {
+          idx = this.aiReviewText.indexOf('\n2)');
+        }
+        if (idx === -1) {
+          idx = this.aiReviewText.indexOf('2) ');
+        }
+        if (idx > 0) {
+          this.aiReviewSummary = this.aiReviewText.slice(0, idx).trim();
+        } else {
+          const parts = this.aiReviewText.split('\n\n');
+          this.aiReviewSummary = (parts[0] || this.aiReviewText).trim();
+        }
+        this.aiReviewExpanded = false;
+      },
+      stopAiPoll() {
+        if (this._aiPollTimer) {
+          clearInterval(this._aiPollTimer);
+          this._aiPollTimer = null;
+        }
+      },
+      async pollAiReviewUntilDone(statusUrl) {
+        this.aiReviewError = '';
+        this.aiReviewLongWaitMessage = '';
+        this.aiReviewExpanded = false;
+        this.aiReviewLoading = true;
+        const aiCard = document.getElementById('cdp-ai-review-card');
+        if (aiCard) aiCard.classList.add('is-running');
+        this.stopAiPoll();
+        this._aiPollTicks = 0;
+        const tick = async () => {
+          this._aiPollTicks += 1;
+          if (this._aiPollTicks > this._aiPollMaxTicks) {
+            this.stopAiPoll();
+            this.aiReviewLoading = false;
+            if (aiCard) aiCard.classList.remove('is-running');
+            this.aiReviewProgressMessage = '';
+            this.aiReviewStaleWarning = '';
+            this.aiReviewLongWaitMessage = CDP_OWNER_AI_LONG_WAIT_MESSAGE;
+            return true;
+          }
+          try {
+            const r = await fetch(statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!r.ok) return false;
+            const data = await r.json();
+            if (data.status === 'QUEUED' || data.status === 'RUNNING') {
+              this.aiReviewProgressMessage = data.user_message || '';
+              this.aiReviewStaleWarning = data.is_stale ? CDP_OWNER_AI_STALE_HINT : '';
+            }
+            if (data.status === 'COMPLETED') {
+              this.stopAiPoll();
+              this.aiReviewLoading = false;
+              if (aiCard) aiCard.classList.remove('is-running');
+              this.aiReviewProgressMessage = '';
+              this.aiReviewStaleWarning = '';
+              this.applyAiReviewFromStatus(data);
+              this.hasPriorAiReview = true;
+              return true;
+            }
+            if (data.status === 'FAILED') {
+              this.stopAiPoll();
+              this.aiReviewLoading = false;
+              if (aiCard) aiCard.classList.remove('is-running');
+              this.aiReviewProgressMessage = '';
+              this.aiReviewStaleWarning = '';
+              this.aiReviewError = this._formatAiFailureMessage(data);
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        };
+        const done = await tick();
+        if (done) return;
+        this._aiPollTimer = setInterval(async () => {
+          const finished = await tick();
+          if (finished) this.stopAiPoll();
+        }, 3000);
+      },
+      async runAiReview() {
+        this.aiReviewError = '';
+        this.aiReviewLongWaitMessage = '';
+        this.aiReviewStaleWarning = '';
+        this.aiReviewProgressMessage = '';
+        this.aiReviewLoading = true;
+        this.aiReviewExpanded = false;
+        this.showLegacyReview = false;
+        this.structuredDisplay = null;
+        this.legacyReviewText = '';
+        this.aiReviewText = '';
+        const aiCard = document.getElementById('cdp-ai-review-card');
+        if (aiCard) aiCard.classList.add('is-running');
+        const facAi = Array.isArray(this.faculty) ? this.faculty : [];
+        document.getElementById('faculty_json').value = JSON.stringify(facAi);
+        document.getElementById('weekly_theory_json').value = JSON.stringify(this.weekly_theory);
+        document.getElementById('weekly_practical_json').value = JSON.stringify(this.weekly_practical);
+        document.getElementById('assessments_theory_json').value = JSON.stringify(this.assessments_theory);
+        document.getElementById('assessments_practical_json').value = JSON.stringify(this.assessments_practical);
+        document.getElementById('prepared_by_json').value = JSON.stringify(this.prepared_by);
+
+        const formEl = document.getElementById('cdp-form');
+        const formData = new FormData(formEl);
+        try {
+          const resp = await fetch(CDP_AI_REVIEW_URL, {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          });
+          let data = {};
+          try {
+            data = await resp.json();
+          } catch (je) {
+            this.aiReviewError = 'AI review request could not be completed. Please check your connection and try again.';
+            this.aiReviewLoading = false;
+            if (aiCard) aiCard.classList.remove('is-running');
+            return;
+          }
+          if (resp.status === 503 || (data.error && !data.job_id)) {
+            this.aiReviewError = data.error || 'AI review could not be started. Please try again.';
+            this.aiReviewLoading = false;
+            if (aiCard) aiCard.classList.remove('is-running');
+            return;
+          }
+          if (resp.status === 202 && data.status_url) {
+            await this.pollAiReviewUntilDone(data.status_url);
+            return;
+          }
+          this.aiReviewError = 'Unexpected response from server.';
+          this.aiReviewLoading = false;
+          if (aiCard) aiCard.classList.remove('is-running');
+        } catch (e) {
+          this.aiReviewError = 'AI review request could not be completed. Please check your connection and try again.';
+          this.aiReviewLoading = false;
+          if (aiCard) aiCard.classList.remove('is-running');
+        }
+      },
+      syncCdpJsonHiddens() {
+        const fac = Array.isArray(this.faculty) ? this.faculty : [];
+        document.getElementById('faculty_json').value = JSON.stringify(fac);
+        document.getElementById('weekly_theory_json').value = JSON.stringify(this.weekly_theory);
+        document.getElementById('weekly_practical_json').value = JSON.stringify(this.weekly_practical);
+        document.getElementById('assessments_theory_json').value = JSON.stringify(this.assessments_theory);
+        document.getElementById('assessments_practical_json').value = JSON.stringify(this.assessments_practical);
+        document.getElementById('prepared_by_json').value = JSON.stringify(this.prepared_by);
+      },
+      submitUpdateTemplate() {
+        if (!confirm('Save this CDP and replace the stored database template for {{ doc.course_code|escapejs }}? New CDPs for this course will prefill from this content.')) {
+          return;
+        }
+        const f = document.getElementById('update_cdp_template_flag');
+        if (f) f.value = '1';
+        this.submitForm();
+      },
+      submitForm() {
+        const signFlag = document.getElementById('sign_cdp_after_save');
+        const isSignFlow = signFlag && signFlag.value === '1';
+        const updateTplFlag = document.getElementById('update_cdp_template_flag');
+        const isUpdateTplFlow = updateTplFlag && updateTplFlag.value === '1';
+        if (!isSignFlow && !isUpdateTplFlow) {
+          if (signFlag) signFlag.value = '';
+          if (updateTplFlag) updateTplFlag.value = '';
+          const fileEl = document.getElementById('cdp-creator-sig-file');
+          if (fileEl) fileEl.removeAttribute('name');
+          const sigH = document.getElementById('cdp-main-signature-data');
+          if (sigH) {
+            sigH.removeAttribute('name');
+            sigH.value = '';
+          }
+        }
+        this.syncCdpJsonHiddens();
+        document.getElementById('cdp-form').submit();
+      }
+    };
+  });
+
+  Alpine.data('cdpCreatorSignature', function () {
+    return {
+      dataUrl: '',
+      canvas: null,
+      ctx: null,
+      drawing: false,
+      lastX: 0,
+      lastY: 0,
+      listenersBound: false,
+      signatureModalOpen: false,
+      creatorSignoff: creatorSignoffInitial,
+      creatorSignError: '',
+      openSignatureModal() {
+        this.creatorSignError = '';
+        this.signatureModalOpen = true;
+        this.$nextTick(() => {
+          this.ensureCanvas();
+          this.resizeCanvas();
+        });
+      },
+      closeSignatureModal() {
+        this.signatureModalOpen = false;
+      },
+      ensureCanvas() {
+        this.canvas = document.getElementById('cdp-creator-signature-canvas');
+        if (!this.canvas || this.listenersBound) return;
+        const self = this;
+        const getPos = (e) => {
+          const rect = self.canvas.getBoundingClientRect();
+          const ev = e.touches && e.touches[0] ? e.touches[0] : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e);
+          return {
+            x: ev.clientX - rect.left,
+            y: ev.clientY - rect.top,
+          };
+        };
+        const start = (e) => {
+          e.preventDefault();
+          if (!self.ctx) return;
+          self.drawing = true;
+          const p = getPos(e);
+          self.lastX = p.x;
+          self.lastY = p.y;
+          self.ctx.beginPath();
+          self.ctx.moveTo(p.x, p.y);
+        };
+        const move = (e) => {
+          e.preventDefault();
+          if (!self.drawing || !self.ctx) return;
+          const p = getPos(e);
+          const midX = (self.lastX + p.x) / 2;
+          const midY = (self.lastY + p.y) / 2;
+          self.ctx.quadraticCurveTo(self.lastX, self.lastY, midX, midY);
+          self.ctx.stroke();
+          self.ctx.beginPath();
+          self.ctx.moveTo(midX, midY);
+          self.lastX = p.x;
+          self.lastY = p.y;
+        };
+        const end = (e) => {
+          e.preventDefault();
+          if (self.drawing && self.canvas) {
+            self.dataUrl = self.canvas.toDataURL('image/png');
+          }
+          self.drawing = false;
+        };
+        if (window.PointerEvent) {
+          this.canvas.addEventListener('pointerdown', start);
+          this.canvas.addEventListener('pointermove', move);
+          this.canvas.addEventListener('pointerup', end);
+          this.canvas.addEventListener('pointercancel', end);
+          this.canvas.addEventListener('pointerleave', end);
+        } else {
+          this.canvas.addEventListener('mousedown', start);
+          this.canvas.addEventListener('mousemove', move);
+          this.canvas.addEventListener('mouseup', end);
+          this.canvas.addEventListener('mouseleave', end);
+          this.canvas.addEventListener('touchstart', start, { passive: false });
+          this.canvas.addEventListener('touchmove', move, { passive: false });
+          this.canvas.addEventListener('touchend', end, { passive: false });
+        }
+        window.addEventListener('resize', () => {
+          if (!self.signatureModalOpen || !self.canvas) return;
+          const existing = self.dataUrl;
+          self.resizeCanvas();
+          if (existing && self.ctx) {
+            const img = new Image();
+            img.onload = () => {
+              self.ctx.drawImage(img, 0, 0, self.canvas.clientWidth, self.canvas.clientHeight);
+            };
+            img.src = existing;
+          }
+        });
+        this.listenersBound = true;
+      },
+      resizeCanvas() {
+        this.canvas = this.canvas || document.getElementById('cdp-creator-signature-canvas');
+        if (!this.canvas) return;
+        const wrap = this.canvas.closest('.signature-canvas-wrap');
+        const cssW = wrap && wrap.clientWidth > 0 ? wrap.clientWidth : 700;
+        const cssH = 280;
+        const dpr = Math.max(window.devicePixelRatio || 1, 1);
+        this.canvas.width = Math.floor(cssW * dpr);
+        this.canvas.height = Math.floor(cssH * dpr);
+        this.canvas.style.width = cssW + 'px';
+        this.canvas.style.height = cssH + 'px';
+        this.ctx = this.canvas.getContext('2d');
+        if (!this.ctx) return;
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.ctx.strokeStyle = '#000';
+        this.ctx.lineWidth = 2.25;
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
+      },
+      init() {
+        // Canvas is created in the modal; bind when first opened.
+      },
+      clearCanvas() {
+        if (!this.ctx || !this.canvas) return;
+        this.ctx.save();
+        this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.ctx.restore();
+        this.dataUrl = '';
+        const fileEl = document.getElementById('cdp-creator-sig-file');
+        if (fileEl) fileEl.value = '';
+      },
+      creatorBeforeSubmit(e) {
+        e.preventDefault();
+        this.creatorSignError = '';
+        const fileEl = document.getElementById('cdp-creator-sig-file');
+        const hasFile = fileEl && fileEl.files && fileEl.files[0];
+        if (!hasFile && !this.dataUrl) {
+          this.creatorSignError = 'Draw a signature or choose an image file.';
+          return;
+        }
+        const signFlag = document.getElementById('sign_cdp_after_save');
+        if (signFlag) signFlag.value = '1';
+        const sigH = document.getElementById('cdp-main-signature-data');
+        if (hasFile) {
+          if (fileEl) fileEl.setAttribute('name', 'signature_file');
+          if (sigH) {
+            sigH.removeAttribute('name');
+            sigH.value = '';
+          }
+        } else {
+          if (fileEl) fileEl.removeAttribute('name');
+          if (sigH) {
+            sigH.setAttribute('name', 'signature_data');
+            sigH.value = this.dataUrl;
+          }
+        }
+        this.signatureModalOpen = false;
+        const formEl = document.getElementById('cdp-form');
+        const pageHost = formEl ? formEl.closest('.page') : document.querySelector('.page');
+        let editScope = null;
+        if (pageHost && typeof Alpine !== 'undefined' && typeof Alpine.$data === 'function') {
+          try {
+            editScope = Alpine.$data(pageHost);
+          } catch (err) {
+            editScope = null;
+          }
+        }
+        if (editScope && typeof editScope.submitForm === 'function') {
+          editScope.submitForm();
+        } else {
+          this.creatorSignError = 'Could not submit the CDP form. Reload the page and try again.';
+        }
+      },
+    };
+  });
+});
+</script>
+{% endblock %}

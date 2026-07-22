@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Request student correction · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Request student correction</h1>
+      <p class="muted">{{ template.specialization }} · {{ template.semester }} {{ template.academic_year }}</p>
+      <p class="muted">
+        {% if proposals_back_url %}
+        <a href="{{ proposals_back_url }}">{{ proposals_back_label }}</a>
+        {% endif %}
+        {% if detail_back_url %}
+        · <a href="{{ detail_back_url }}">Back to proposal detail</a>
+        {% endif %}
+        · <a href="{% url 'final_year_projects:student_assignments' proposal.pk %}">Back to manage students</a>
+      </p>
+      <p class="muted small">
+        Workspace is active. Student changes now require a correction request.
+        Level Project Coordinator review comes first, then Program Coordinator or Unit Project Coordinator applies the approved change.
+      </p>
+    </div>
+
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Proposal</h2></div>
+      <p class="muted small">{{ proposal.assignment.supervisor.get_full_name|default:proposal.assignment.supervisor.username }} · {{ proposal.assignment.get_level_display }} · slot {{ proposal.slot }}</p>
+      {% if proposal.title %}<p>{{ proposal.title }}</p>{% endif %}
+    </div>
+
+    <form method="post" class="form" id="student-correction-form">
+      {% csrf_token %}
+
+      <div id="student-correction-editor">
+        <div class="card" style="margin-bottom: var(--space-lg);">
+          <div class="card__head"><h2>Current students</h2></div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Student ID</th>
+                <th>Name</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="correction-students-tbody">
+              {% for s in students %}
+              <tr data-student-pk="{{ s.pk }}">
+                <td>{{ s.student_id }}</td>
+                <td>{{ s.student_name }}</td>
+                <td style="text-align:right;">
+                  <button type="button" class="btn btn--small js-correction-update-open" data-student-pk="{{ s.pk }}">Update</button>
+                  <button type="button" class="btn btn--small js-correction-remove-open" data-student-pk="{{ s.pk }}">Remove</button>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="3" class="muted">No students currently assigned.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p style="margin-top: var(--space-md);">
+            <button type="button" class="btn" id="correction-add-open">Add student</button>
+          </p>
+        </div>
+
+        <div class="card" style="margin-bottom: var(--space-lg);">
+          <div class="card__head"><h2>Reason / summary</h2></div>
+          <div>
+            {{ reason_form.reason.label_tag }}
+            {{ reason_form.reason }}
+            {% if reason_form.reason.errors %}<p class="form-error small">{{ reason_form.reason.errors|striptags }}</p>{% endif %}
+          </div>
+        </div>
+
+        <div class="card" id="correction-pending-card" style="margin-bottom: var(--space-lg);" hidden>
+          <div class="card__head"><h2>Requested changes</h2></div>
+          <div id="correction-pending-list"></div>
+        </div>
+
+        <p id="correction-submit-help" class="muted small">
+          Add, update, or remove at least one student before submitting.
+        </p>
+        <button type="submit" class="btn btn--primary" id="correction-submit-btn" disabled>Submit correction request</button>
+      </div>
+
+      <div id="correction-formset-hidden" hidden aria-hidden="true">
+        {{ item_formset.management_form }}
+        <div id="correction-formset-rows"></div>
+      </div>
+
+      {% if item_formset.non_form_errors %}
+      <p class="form-error small">{{ item_formset.non_form_errors }}</p>
+      {% endif %}
+
+      <details class="card" style="margin-top: var(--space-lg);">
+        <summary class="muted small" style="cursor:pointer; padding: var(--space-md);">Advanced manual entry</summary>
+        <div style="padding: 0 var(--space-md) var(--space-md);">
+          <p class="muted small">Use only if the guided editor above is unavailable. Each row needs an operation and the required fields.</p>
+          {{ manual_formset.management_form }}
+          {% for form in manual_formset %}
+          <div style="border-top:1px solid var(--border); padding:0.75rem 0;">
+            <p class="muted small" style="margin:0 0 0.5rem;">Manual row {{ forloop.counter }}</p>
+            {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+            <div style="display:grid; gap:0.5rem;">
+              <div>
+                {{ form.operation.label_tag }}
+                {{ form.operation }}
+              </div>
+              <div>
+                {{ form.student.label_tag }}
+                {{ form.student }}
+              </div>
+              <div>
+                {{ form.student_id.label_tag }}
+                {{ form.student_id }}
+              </div>
+              <div>
+                {{ form.student_name.label_tag }}
+                {{ form.student_name }}
+              </div>
+              <div>
+                {{ form.note.label_tag }}
+                {{ form.note }}
+              </div>
+              {% if form.errors %}<p class="form-error small">{{ form.errors }}</p>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </details>
+    </form>
+  </div>
+
+  {{ students_for_editor|json_script:"student-correction-students" }}
+  {% include "final_year_projects/partials/student_correction_editor_modals.html" %}
+  {% include "final_year_projects/partials/student_correction_editor_script.html" %}
+{% endblock %}

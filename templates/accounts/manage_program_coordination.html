@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}Manage Program Coordination · UTAS Companion{% endblock %}
+
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Manage Program Coordination</h1>
+      <p class="muted">
+        Update Program Coordinator and Deputy Program Coordinator assignments for your branch and unit.
+      </p>
+    </div>
+
+    {% if not role_keys_present.PROGRAM_COORDINATOR or not role_keys_present.DEPUTY_PC %}
+      <section class="card" style="margin-bottom: var(--space-lg); border-color: var(--warning, #c90);">
+        <p class="muted small" style="margin:0;">
+          {% if not role_keys_present.PROGRAM_COORDINATOR %}
+            <strong>Setup:</strong> Role <code>PROGRAM_COORDINATOR</code> is missing — run
+            <code>python manage.py seed_roles</code> before assigning Program Coordinators.
+          {% endif %}
+          {% if not role_keys_present.DEPUTY_PC %}
+            {% if not role_keys_present.PROGRAM_COORDINATOR %}<br>{% endif %}
+            <strong>Setup:</strong> Role <code>DEPUTY_PC</code> is missing — run
+            <code>python manage.py seed_roles</code> before assigning Deputy Program Coordinators.
+          {% endif %}
+        </p>
+      </section>
+    {% endif %}
+
+    {% if scope_mode == "SELECT" %}
+      <section class="card card--accent" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Select branch and unit</h2>
+        </div>
+        <form method="post" class="form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="select_scope">
+          <label for="scope-branch">Branch</label>
+          <select class="form__select" id="scope-branch" name="branch" required>
+            <option value="">— Select —</option>
+            {% for value, label in staff_branch_choices %}
+              <option value="{{ value }}" {% if branch == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <label for="scope-unit">Unit</label>
+          <input
+            class="form__input"
+            id="scope-unit"
+            type="text"
+            name="unit"
+            value="{{ unit }}"
+            required
+            placeholder="Unit name"
+            list="unit-suggestions"
+          />
+          <datalist id="unit-suggestions">
+            {% for u in unit_choices %}
+              <option value="{{ u }}"></option>
+            {% endfor %}
+          </datalist>
+          <p class="muted small">Enter the unit label as used on staff profiles or courses.</p>
+          <button class="btn btn--primary" type="submit">Show staff</button>
+        </form>
+      </section>
+    {% else %}
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Scope</h2>
+        </div>
+        <p class="muted small" style="margin:0;">
+          <strong>Branch:</strong> {{ branch }}
+          · <strong>Unit:</strong> {{ unit }}
+        </p>
+        {% if scope_mode == "SELECTED" %}
+          <p style="margin-top: var(--space-sm);">
+            <a class="btn btn--ghost" href="{% url 'manage_program_coordination' %}">Change branch or unit</a>
+          </p>
+        {% endif %}
+      </section>
+
+      {% if warnings %}
+        <section class="card" style="margin-bottom: var(--space-lg);">
+          <div class="card__head">
+            <h2>Coverage notes</h2>
+          </div>
+          <ul class="list" style="margin:0;">
+            {% for warning in warnings %}
+              <li class="muted small" style="padding: var(--space-xs) 0;">
+                {% if warning.level == "warning" %}
+                  <span class="badge">Review</span>
+                {% else %}
+                  <span class="badge badge--muted">Info</span>
+                {% endif %}
+                {{ warning.message }}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section class="card" style="margin-bottom: var(--space-lg);">
+        <div class="card__head">
+          <h2>Filters</h2>
+        </div>
+        <form method="get" class="form">
+          {% if scope_mode == "SELECTED" %}
+            <input type="hidden" name="branch" value="{{ branch }}">
+            <input type="hidden" name="unit" value="{{ unit }}">
+          {% endif %}
+          <label for="filter-q">Search name or email</label>
+          <input class="form__input" id="filter-q" type="search" name="q" value="{{ filter_q }}" placeholder="Search…" />
+          <label for="filter-spec">Specialization</label>
+          <select class="form__select" id="filter-spec" name="specialization">
+            <option value="">All specializations</option>
+            {% for spec in specialization_choices %}
+              <option value="{{ spec }}" {% if filter_spec == spec %}selected{% endif %}>{{ spec }}</option>
+            {% endfor %}
+          </select>
+          <label for="filter-role">Role</label>
+          <select class="form__select" id="filter-role" name="role">
+            <option value="">All roles</option>
+            {% for role in role_choices %}
+              <option value="{{ role.key }}" {% if filter_role == role.key %}selected{% endif %}>{{ role.name }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn--primary" type="submit">Apply filters</button>
+          {% if filter_q or filter_spec or filter_role %}
+            <a class="btn btn--ghost" href="{% url 'manage_program_coordination' %}{% if scope_mode == 'SELECTED' %}?branch={{ branch|urlencode }}&unit={{ unit|urlencode }}{% endif %}">Clear filters</a>
+          {% endif %}
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2>Staff in scope</h2>
+        </div>
+        {% if staff_rows %}
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Current role</th>
+                  <th>Specialization</th>
+                  <th>Update</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for profile in staff_rows %}
+                  <tr>
+                    <td>{{ profile.name }}</td>
+                    <td>{{ profile.email }}</td>
+                    <td>{{ profile.role.name|default:"—" }}</td>
+                    <td>{{ profile.specialization|default:"—" }}</td>
+                    <td>
+                      <form method="post" class="form" style="min-width: 220px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_staff">
+                        <input type="hidden" name="staff_user_id" value="{{ profile.user_id }}">
+                        {% if scope_mode == "SELECTED" %}
+                          <input type="hidden" name="branch" value="{{ branch }}">
+                          <input type="hidden" name="unit" value="{{ unit }}">
+                        {% endif %}
+                        <input type="hidden" name="q" value="{{ filter_q }}">
+                        <input type="hidden" name="specialization" value="{{ filter_spec }}">
+                        <input type="hidden" name="role" value="{{ filter_role }}">
+                        <label class="muted small" for="role-{{ profile.pk }}">Role</label>
+                        <select class="form__select" id="role-{{ profile.pk }}" name="role_id" required>
+                          <option value="">— Select role —</option>
+                          {% for role in role_choices %}
+                            <option value="{{ role.pk }}" {% if profile.role_id == role.pk %}selected{% endif %}>{{ role.name }}</option>
+                          {% endfor %}
+                        </select>
+                        <label class="muted small" for="spec-{{ profile.pk }}">Specialization</label>
+                        <select class="form__select" id="spec-{{ profile.pk }}" name="specialization">
+                          <option value="">— Blank —</option>
+                          {% for spec in specialization_choices %}
+                            <option value="{{ spec }}" {% if profile.specialization == spec %}selected{% endif %}>{{ spec }}</option>
+                          {% endfor %}
+                          {% if profile.specialization and profile.specialization not in specialization_choices %}
+                            <option value="{{ profile.specialization }}" selected>{{ profile.specialization }}</option>
+                          {% endif %}
+                        </select>
+                        <button class="btn btn--primary" type="submit" style="margin-top: var(--space-sm);">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted">No active staff match the current scope and filters.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

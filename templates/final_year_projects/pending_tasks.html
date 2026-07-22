@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Pending FYP Tasks · UTAS Companion{% endblock %}
+{% block content %}
+  <div class="page">
+    <div class="page__header">
+      <h1>Pending FYP Tasks</h1>
+      <p class="muted"><a href="{% url 'final_year_projects:home' %}">FYP home</a> · <a href="{% url 'dashboard_home' %}">Dashboard</a></p>
+    </div>
+
+    <div class="card">
+      {% if tasks %}
+        <ul class="list">
+          {% for row in tasks %}
+            {% with t=row.task %}
+            <li class="list__row" style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; flex-wrap:wrap;">
+              <div>
+                <div class="list__title">
+                  <a href="{% if t.task_type == 'FYP_HOU_APPROVAL' and fyp_hou_approval and t.payload.fyp_template_id %}{% url 'final_year_projects:hou_review' t.payload.fyp_template_id %}{% elif t.task_type == 'FYP_SUPERVISOR_PROPOSALS' and fyp_supervisor_proposals and t.payload.fyp_supervisor_assignment_id %}{% url 'final_year_projects:supervisor_proposals' t.payload.fyp_supervisor_assignment_id %}{% elif t.task_type == 'FYP_COORDINATOR_PROPOSAL_DECISION' and fyp_coordinator_proposal_review and t.payload.fyp_proposal_id and t.payload.fyp_template_id and t.payload.fyp_cycle_id %}{% url 'final_year_projects:specialization_proposal_detail' t.payload.fyp_cycle_id t.payload.fyp_template_id t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_PANEL_REVIEW_PROPOSAL' and fyp_supervisor_proposals and fyp_panel_review and t.payload.fyp_proposal_id %}{% url 'final_year_projects:panel_review' t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_INTERIM_PRESENTATION_MARKS_ENTRY' and fyp_student_assignment and t.payload.fyp_interim_submission_id %}{% url 'final_year_projects:interim_submission_edit' t.payload.fyp_interim_submission_id %}{% elif t.task_type == 'FYP_FINAL_PRESENTATION_MARKS_ENTRY' and fyp_student_assignment and t.payload.fyp_final_submission_id %}{% url 'final_year_projects:final_submission_edit' t.payload.fyp_final_submission_id %}{% elif t.task_type == 'FYP_REPORT_REVIEW_REVIEWER_1' and fyp_student_assignment and t.payload.fyp_workspace_id %}{% url 'final_year_projects:report_review_reviewer_1' t.payload.fyp_workspace_id %}{% elif t.task_type == 'FYP_REPORT_REVIEW_REVIEWER_2' and fyp_student_assignment and t.payload.fyp_workspace_id %}{% url 'final_year_projects:report_review_reviewer_2' t.payload.fyp_workspace_id %}{% elif t.task_type == 'FYP_SUPERVISOR_PROPOSAL_REVISION' and fyp_supervisor_proposals and t.payload.fyp_proposal_id %}{% url 'final_year_projects:proposal_revision' t.payload.fyp_proposal_id %}{% elif t.task_type == 'FYP_STUDENT_CORRECTION_LPC_REVIEW' and t.payload.fyp_correction_request_id %}{% url 'final_year_projects:correction_detail' t.payload.fyp_correction_request_id %}{% elif t.task_type == 'FYP_STUDENT_CORRECTION_APPLY' and t.payload.fyp_correction_request_id %}{% url 'final_year_projects:correction_detail' t.payload.fyp_correction_request_id %}{% else %}{% url 'task_detail' t.id %}{% endif %}">{{ row.display_title|default:t.title }}</a>
+                </div>
+                {% if t.task_type == 'FYP_COORDINATOR_PROPOSAL_DECISION' and row.object_label %}
+                <div class="muted small">{{ row.object_label }}</div>
+                {% if row.context_line %}
+                <div class="muted small">{{ row.context_line }}</div>
+                {% endif %}
+                {% if row.requester_line %}
+                <div class="muted small">{{ row.requester_line }}</div>
+                {% endif %}
+                {% elif t.task_type == 'FYP_SUPERVISOR_PROPOSALS' and row.object_label %}
+                <div class="muted small">{{ row.object_label }}</div>
+                {% if row.context_line %}
+                <div class="muted small">{{ row.context_line }}</div>
+                {% endif %}
+                {% if row.requester_line %}
+                <div class="muted small">{{ row.requester_line }}</div>
+                {% endif %}
+                {% elif t.task_type == 'FYP_SUPERVISOR_PROPOSAL_REVISION' and row.object_label %}
+                <div class="muted small">{{ row.object_label }}</div>
+                {% if row.context_line %}
+                <div class="muted small">{{ row.context_line }}</div>
+                {% endif %}
+                {% if row.requester_line %}
+                <div class="muted small">{{ row.requester_line }}</div>
+                {% endif %}
+                {% elif t.task_type == 'FYP_STUDENT_CORRECTION_LPC_REVIEW' or t.task_type == 'FYP_STUDENT_CORRECTION_APPLY' %}
+                {% if row.object_label %}
+                <div class="muted small">{{ row.object_label }}</div>
+                {% endif %}
+                {% if row.context_line %}
+                <div class="muted small">{{ row.context_line }}</div>
+                {% endif %}
+                {% if row.details_line %}
+                <div class="muted small">{{ row.details_line }}</div>
+                {% endif %}
+                {% if row.requester_line %}
+                <div class="muted small">{{ row.requester_line }}</div>
+                {% endif %}
+                {% endif %}
+                <div class="muted small">{{ t.created_at|date:"d M Y, g:i A" }}</div>
+              </div>
+              <span class="badge badge--{{ t.status|lower }}">{{ t.status }}</span>
+            </li>
+            {% endwith %}
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No pending FYP tasks assigned to you.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

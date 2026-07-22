@@ -1,0 +1,16 @@
+BUILD WEEK FICTIONAL MATERIAL - CURRENT LABORATORY
+
+Course: DEMO1101 Introduction to Programming
+Purpose: Public judging demonstration only. This is not an actual UTAS lab manual.
+
+Laboratory sequence
+1. Configure the development environment and run a supplied program.
+2. Build a selection-based calculator and submit a trace table.
+3. Implement an iteration task with boundary tests.
+4. Refactor repeated logic into functions and record test evidence.
+
+Assessment evidence
+Each activity produces source code, a short test record and an instructor checkpoint.
+
+Action for the fictional audit
+Add a formal bibliography entry for the language reference used in Lab 4.

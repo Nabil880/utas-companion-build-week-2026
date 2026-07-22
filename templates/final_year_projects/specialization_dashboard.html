@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ dashboard_title }} · Final Year Projects{% endblock %}
+{% block content %}
+  <style>
+    .fyp-metric-grid, .fyp-primary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    @media (max-width: 700px) {
+      .fyp-metric-grid, .fyp-primary-grid { grid-template-columns: 1fr; }
+    }
+    .fyp-metric-card, .fyp-primary-card {
+      padding: var(--space-lg);
+      min-height: 0;
+    }
+    .fyp-primary-card h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1.1rem;
+    }
+    .fyp-metric-card h3 {
+      margin: 0 0 0.25rem;
+      font-size: 0.95rem;
+    }
+    .fyp-progress-panel {
+      padding: var(--space-md) var(--space-lg);
+      margin-bottom: var(--space-lg);
+    }
+    .fyp-progress-panel__bar {
+      height: 8px;
+      background: var(--border, #e5e7eb);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.5rem 0 0;
+    }
+    .fyp-progress-panel__fill {
+      height: 100%;
+      background: var(--color-accent, #2d6a4f);
+    }
+    .fyp-detail-collapse summary{cursor:pointer;list-style:none;}
+    .fyp-detail-collapse summary::-webkit-details-marker{display:none;}
+    .fyp-detail-collapse .card__chevron{transition:transform .2s ease;}
+    .fyp-detail-collapse[open] .card__chevron{transform:rotate(180deg);}
+    .fyp-detail-collapse summary.card__head{margin-bottom:0;}
+    .fyp-detail-collapse__body{padding:0 var(--space-lg) var(--space-lg);}
+  </style>
+  <div class="page">
+    <div class="page__header">
+      <h1>{{ dashboard_title }}</h1>
+      <p class="muted">{{ cycle.display_name }} · {{ template.unit }} · {{ template.get_branch_display }}</p>
+      <p class="muted">
+        <a href="{% url 'final_year_projects:home' %}">FYP home</a>
+        · <a href="{% url 'final_year_projects:cycle_detail' cycle.pk %}">{{ cycle.display_name }}</a>
+      </p>
+    </div>
+
+    <div class="card fyp-progress-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0; font-size:1rem;">Overall cycle progress</h2>
+          <p class="muted small" style="margin:0.35rem 0 0;">
+            Combines proposal review, project setup, workspace, and assessment stages for this specialization.
+          </p>
+          {% if metrics.progress_label %}
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ metrics.progress_label }}</p>
+          {% endif %}
+        </div>
+        <div style="font-size:1.5rem; font-weight:600;">{{ metrics.progress_percent }}%</div>
+      </div>
+      <div class="fyp-progress-panel__bar" aria-hidden="true">
+        <div class="fyp-progress-panel__fill" style="width: {{ metrics.progress_percent }}%;"></div>
+      </div>
+    </div>
+
+    <details class="card fyp-detail-collapse" style="margin-bottom: var(--space-lg);">
+      <summary class="card__head card__head--expandable">
+        <div>
+          <h2 style="margin:0;">Metrics</h2>
+          <p class="muted small" style="margin:0.35rem 0 0;">
+            Lifecycle stage counts for this specialization
+          </p>
+        </div>
+        <span class="card__chevron" aria-hidden="true">▼</span>
+      </summary>
+      <div class="fyp-detail-collapse__body">
+        <p class="muted small" style="margin:0 0 var(--space-md);">
+          Counts reflect current proposal requests and active workspaces; archived history is excluded.
+        </p>
+        <div class="fyp-metric-grid" style="margin-top: var(--space-md);">
+          <div class="card fyp-metric-card">
+            <h3>Proposal requests</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.proposal_requests }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Submitted proposals</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.submitted_proposals }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Approved proposals</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.approved_proposals }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Active workspaces</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.active_workspaces }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Interim assessment</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.interim_assessment }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Logbook assessment</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.logbook_assessment }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Supervisor assessment</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.supervisor_assessment }}</p>
+          </div>
+          <div class="card fyp-metric-card">
+            <h3>Final assessment</h3>
+            <p style="margin:0; font-size:1.25rem;">{{ metrics.stage_metrics.final_assessment }}</p>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    {% if hou_package_card %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head" style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+        <div>
+          <h2 style="margin:0; font-size:1rem;">Head of Unit package</h2>
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package_card.state_label }}</p>
+          {% if hou_package_card.decision_counts_line %}
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package_card.decision_counts_line }}</p>
+          {% endif %}
+          {% if hou_package_card.package_review_note %}
+          <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package_card.package_review_note }}</p>
+          {% endif %}
+          {% if hou_package_card.returned_remarks %}
+          <p class="muted small" style="margin:0.35rem 0 0;">Return remarks: {{ hou_package_card.returned_remarks|truncatechars:200 }}</p>
+          {% endif %}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:0.35rem;">
+          <a class="btn btn--small" href="{{ hou_package_card.proposals_url }}">Open proposals</a>
+          {% if hou_package_card.can_submit %}
+          <form method="post" action="{{ hou_package_card.submit_url }}" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ hou_package_card.proposals_url }}" />
+            <button type="submit" class="btn btn--small btn--primary">Submit HoU package</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      <p class="muted small" style="margin:0;">
+        {{ hou_package_card.selected_count }} included · {{ hou_package_card.eligible_count }} coordinator-approved eligible
+      </p>
+      {% if hou_package_card.submit_disabled_reason and not hou_package_card.can_submit %}
+      <p class="muted small" style="margin:0.35rem 0 0;">{{ hou_package_card.submit_disabled_reason }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="fyp-primary-grid" style="margin-bottom: var(--space-lg);">
+      {% for card in primary_cards %}
+      <div class="card fyp-primary-card">
+        <h3>{{ card.title }}{% if card.badge %} <span class="pill">{{ card.badge }}</span>{% endif %}</h3>
+        <p class="muted small" style="margin:0 0 var(--space-md);">{{ card.description }}</p>
+        <a class="btn btn--primary" href="{{ card.url }}">Open {{ card.title }}</a>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if can_manage_coordinators %}
+    <div class="card" style="margin-bottom: var(--space-lg);">
+      <div class="card__head"><h2>Assign Level Project Coordinators</h2></div>
+      <p class="muted small" style="margin:0 0 var(--space-md);">
+        Assign coordinators by level for proposal handling and workspace assessment support.
+      </p>
+      <a class="btn" href="{{ coordinator_manage_url }}">Manage coordinators</a>
+    </div>
+    {% endif %}
+
+    {% if can_access_setup %}
+    <div class="card">
+      <div class="card__head"><h2>Admin tools</h2></div>
+      <p class="muted small">Support-only legacy template configuration.</p>
+      <p style="margin-top:0.5rem;">
+        <a class="btn btn--small" href="{% url 'final_year_projects:list' %}">Legacy template list</a>
+        <a class="btn btn--small" href="{% url 'final_year_projects:detail' template.pk %}">Legacy template detail</a>
+      </p>
+    </div>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,106 @@
+<style>
+  .fyp-correction-dialog {
+    border: 1px solid rgba(57, 89, 168, 0.4);
+    border-radius: var(--radius);
+    max-width: min(100%, 520px);
+    padding: 0;
+    background: var(--surface, #fff);
+    color: inherit;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  }
+  .fyp-correction-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .fyp-correction-dialog__body {
+    padding: var(--space-lg);
+  }
+  .fyp-correction-dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space);
+    margin-top: var(--space-lg);
+    align-items: center;
+  }
+  .fyp-correction-pending-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .fyp-correction-pending-row:first-child {
+    border-top: none;
+  }
+</style>
+
+<dialog id="correction-add-dialog" class="fyp-correction-dialog">
+  <div class="fyp-correction-dialog__body">
+    <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem;">Add student</h2>
+    <div class="form">
+      <div>
+        <label for="correction-add-student-id">Student ID</label>
+        <input id="correction-add-student-id" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <div>
+        <label for="correction-add-student-name">Student name</label>
+        <input id="correction-add-student-name" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <div>
+        <label for="correction-add-note">Item note <span class="muted small">(optional)</span></label>
+        <input id="correction-add-note" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <p id="correction-add-error" class="form-error small" style="display:none; margin-top:0.5rem;"></p>
+      <div class="fyp-correction-dialog__actions">
+        <button type="button" class="btn btn--ghost js-correction-dialog-cancel">Cancel</button>
+        <button type="button" class="btn btn--primary" id="correction-add-confirm">Add to requested changes</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="correction-update-dialog" class="fyp-correction-dialog">
+  <div class="fyp-correction-dialog__body">
+    <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem;">Update student</h2>
+    <div class="form">
+      <input type="hidden" id="correction-update-student-pk" value="" />
+      <div>
+        <label for="correction-update-student-id">Student ID</label>
+        <input id="correction-update-student-id" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <div>
+        <label for="correction-update-student-name">Student name</label>
+        <input id="correction-update-student-name" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <div>
+        <label for="correction-update-note">Item note <span class="muted small">(optional)</span></label>
+        <input id="correction-update-note" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <p id="correction-update-error" class="form-error small" style="display:none; margin-top:0.5rem;"></p>
+      <div class="fyp-correction-dialog__actions">
+        <button type="button" class="btn btn--ghost js-correction-dialog-cancel">Cancel</button>
+        <button type="button" class="btn btn--primary" id="correction-update-confirm">Add update to requested changes</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="correction-remove-dialog" class="fyp-correction-dialog">
+  <div class="fyp-correction-dialog__body">
+    <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem;">Remove student from correction request</h2>
+    <p id="correction-remove-message" class="muted small" style="margin: 0 0 var(--space-md);"></p>
+    <input type="hidden" id="correction-remove-student-pk" value="" />
+    <div class="form">
+      <div>
+        <label for="correction-remove-note">Item note <span class="muted small">(optional)</span></label>
+        <input id="correction-remove-note" class="form__input" type="text" autocomplete="off" />
+      </div>
+      <p id="correction-remove-error" class="form-error small" style="display:none; margin-top:0.5rem;"></p>
+      <div class="fyp-correction-dialog__actions">
+        <button type="button" class="btn btn--ghost js-correction-dialog-cancel">Cancel</button>
+        <button type="button" class="btn btn--primary" id="correction-remove-confirm">Add remove request</button>
+      </div>
+    </div>
+  </div>
+</dialog>
